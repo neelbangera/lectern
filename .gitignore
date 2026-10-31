@@ -1,0 +1,20 @@
+# Lecture media and outputs (personal copies, never commit)
+media/
+*.mp4
+*.m4a
+*.mkv
+*.mov
+*.wav
+*.mp3
+*.flac
+*.srt
+*.vtt
+*.har
+
+# Tooling
+.DS_Store
+.venv/
+node_modules/
+dist/
+build/
+.env
