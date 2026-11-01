@@ -8,7 +8,8 @@ Stores everything: app state locally, and course content in the
 
 - **Local database** at `~/Library/Application Support/Lectern/lectern.sqlite`:
   courses, recordings, playback-info cache, job queue, settings (discussion
-  choice, slide folders), owner renames. Schema migrations.
+  choice, slide folders), owner renames. Schema migrations. See
+  [Database/](Database/README.md).
 - **Local files** under `~/Library/Application Support/Lectern/`:
   disposable audio, temporary transcripts, whiteboard image cache, logs (no
   transcript text or tokens).
@@ -25,7 +26,8 @@ Stores everything: app state locally, and course content in the
 - **Publishing:** write files, commit with a clear message, push via
   `/usr/bin/git` using the owner's existing GitHub credentials (fallback: a
   fine-grained token in the Keychain). Batched, debounced, and retried when
-  offline. Renames use `git mv` and update indexes.
+  offline. Renames use `git mv` and update indexes. See
+  [Publishing/](Publishing/README.md).
 - **Migration** (one time): import `~/Documents/lecture-transcripts` (read
   only) into the new layout.
 
