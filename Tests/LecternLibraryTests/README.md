@@ -8,4 +8,6 @@ Unit tests for `LecternLibrary`. See [../README.md](../README.md) for what each 
 - `LocalDatabaseSchemaTests`: every table exists, the job table's (kind, key) uniqueness, and a file database keeps its data after reopening.
 - `LocalDatabaseRepositoryTests`: courses, settings, recordings, owner state kept across upserts, and the playback cache, against in-memory databases.
 - `LocalDatabaseTestData.swift`: made-up recordings, a seeded in-memory database, and a temporary folder helper that removes itself. Used by the local database tests.
+- `LibraryPublisherTests.swift`: the publisher against a bare repository in a temporary folder: batching, debounce, final-transcript and hidden-section filtering, `git mv` renames, offline retry, and path safety. Waits use a fake clock.
+- `PublishingTestSupport.swift`: the temporary checkout and bare remote, and the fake clock, for the publisher tests only.
 - `LecternLibraryTests.swift`: smoke test that the target builds.
