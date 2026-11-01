@@ -1,3 +1,11 @@
 # LecternCoreTests
 
 Unit tests for `LecternCore`. See [../README.md](../README.md) for what each test target covers and the rule against real data in fixtures.
+
+| File | Covers |
+| --- | --- |
+| `ModelCodingTests.swift` | JSON round trip for every model in `Sources/LecternCore/Models/`, the one-string `DiscussionChoice` form, and a Detroit-time `Recording` start |
+| `RectTests.swift` | `Rect.normalized(in:)` scaling, and nil for an empty frame |
+| `LecternCoreTests.swift` | smoke test that the target builds |
+
+Test data is made up (`example.invalid` URLs, `FAKE-` ids, `Example` titles).

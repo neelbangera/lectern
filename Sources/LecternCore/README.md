@@ -6,10 +6,10 @@ IMPLEMENTATION_PLAN.md §3.
 
 ## Owns
 
-- **Models:** `Course`, `Recording`, `PlaybackInfo` (MP4, panel rectangles,
-  slide times, whiteboard images, captions), `TranscriptSegment`,
-  `SlideDeck`, `DiscussionChoice` (all, none, or a section), settings
-  values.
+- **Models** in [Models/](Models/): `Course`, `Recording`, `PlaybackInfo` (MP4,
+  panel rectangles, slide times, whiteboard images, captions),
+  `TranscriptSegment`, `SlideDeck`, `DiscussionChoice` (all, none, or a
+  section), settings values. Data only, see its README.
 - **Naming rules** (ported from the extension's `identity-derivation.ts`):
   - kind and section from `fileUnder` (`Lecture - 001`, `Discussion - 012`,
     or `EECS 491 011`, where 001–009 = lecture and 010+ = discussion),
