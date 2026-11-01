@@ -197,7 +197,7 @@ v1.
   (or a loopback redirect on `127.0.0.1` if a custom URL scheme is awkward
   without Xcode). Tokens in the Keychain. Needs a Google Cloud project with
   the Drive API and a desktop or iOS/macOS client id (setup steps in
-  `docs/SETUP.md`, to be written).
+  `docs/SETUP.md`).
 - **Scope:** narrowest that can read the instructor's shared folders, likely
   `drive.readonly`. Confirm during setup whether the owner-only app stays
   signed in or Google's testing mode forces a re-sign-in every 7 days, and
