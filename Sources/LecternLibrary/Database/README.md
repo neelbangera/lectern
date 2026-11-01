@@ -6,7 +6,7 @@ The app's local state in SQLite, through GRDB 7's `DatabaseQueue`. Lives at
 
 Holds courses, recordings, per-course settings (discussion choice, slide
 folder), owner renames and hidden flags, the playback-info cache (JSON), and
-the `jobs` table that the queue (T-15) will drive. Only this folder imports
+the `jobs` table that `LecternWorker`'s queue drives. Only this folder imports
 GRDB.
 
 | File | Contents |
@@ -18,6 +18,8 @@ GRDB.
 | `LocalDatabase+Settings.swift` | `courseSettings`, `setCourseSettings` |
 | `LocalDatabase+Recordings.swift` | upsert from Leccap, list by course, transcript state, hidden flag, rename |
 | `LocalDatabase+PlaybackCache.swift` | `cachePlaybackInfo`, `cachedPlaybackInfo` |
+| `JobRecord.swift` | `JobRecord` (one `jobs` row), `JobState` |
+| `LocalDatabase+Jobs.swift` | `enqueueJob`, `requeueJob`, `claimJob`, `finishJob`, `failJob`, `recoverRunningJobs`, `dueJobKinds`, `job` |
 
 ## Rules
 
@@ -27,7 +29,9 @@ GRDB.
   `setCourseSettings`.
 - Schema changes are new migrations at the end of `LocalDatabaseSchema.swift`.
   Never edit a shipped migration.
-- The `jobs` table has (kind, key) unique and no API yet; T-15 adds the queue.
+- `jobs` has (kind, key) unique. `enqueueJob` dedupes against a row in any
+  state. Only `requeueJob` reuses a succeeded or failed row. `claimJob` returns
+  nil while a job of the same kind is running.
 - Calls are synchronous and block on the queue. Run them off the main thread.
 - Tests use `LocalDatabase.inMemory()`. File tests use a temporary folder that
   is removed afterwards.

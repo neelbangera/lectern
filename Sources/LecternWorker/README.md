@@ -3,6 +3,17 @@
 Runs everything that happens in the background, reliably and in order. Plan:
 IMPLEMENTATION_PLAN.md §6.
 
+## Files
+
+| File | Contents |
+| --- | --- |
+| `RetryPolicy.swift` | `RetryPolicy`: exponential backoff with a cap and a maximum number of failed runs |
+| `JobRunner.swift` | `JobRunner`: recovers interrupted jobs at launch and runs due jobs, one at a time per kind, with an injectable executor |
+| `JobScheduler.swift` | `PeriodicJob`, `JobScheduler`: queues periodic jobs when they come due |
+
+The queue itself (rows, dedupe, claims) is in `LecternLibrary`'s database
+folder. No job bodies exist yet, so nothing is scheduled by the app.
+
 ## Owns
 
 - **Durable job queue** stored in the local database (via
