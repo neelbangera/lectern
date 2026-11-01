@@ -21,7 +21,7 @@ Tests that read timestamps must use the **`America/Detroit`** time zone.
 | `product-captions-pending.json` | same with `captionStatus: processing`, no captions, no whiteboard | caption polling, no-whiteboard case |
 | `okta-redirect.html` | the page a request gets when the session expired | expiry detection |
 | `slides/` | tiny generated PDFs (3 decks: text, blank pages, locked); see [slides/README.md](slides/README.md) | slide text extraction (T-12) |
-| `leccap-transcript.md` | made-up Leccap transcript for `TEST 101`, 80 rows: a 5-word loop said 4 times, "Okay." 6 times, a stutter ("I- I think"), misheard terms ("MangoDB", "Mango DB", "Quorbit", "Zan thrux", a misspelled instructor name), and normal repetition that must survive ("We try, we try", "No, no, no, no") | input for the cleanup reference (T-07) |
+| `leccap-transcript.md` | made-up Leccap transcript for `TEST 101`, 80 rows: a 6-word loop said 4 times, "Okay." 6 times, a stutter ("I- I think"), misheard terms ("MangoDB", "Mango DB", "Quorbit", "Zan thrux", a misspelled instructor name), and normal repetition that must survive ("We try, we try", "No, no, no, no") | input for the cleanup reference (T-07) |
 | `leccap-transcript.cleaned.md` | Python reference output for the transcript above, unedited | cleanup parity (T-07) |
 | `leccap-transcript.changes.txt` | Python reference change list for the transcript above, unedited | cleanup parity (T-07) |
 | `leccap-context/` | fake course context: `glossary.txt`, `names.txt`, `corrections.tsv` | cleanup parity (T-07) |
