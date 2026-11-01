@@ -4,11 +4,17 @@ import Foundation
 public enum WordFrequency {
     /// Loads the bundled list and returns wordfreq's `zipf_frequency(word, "en")`. Unknown words and values below 2.0 read as 0.
     public static func englishZipf() throws -> (String) -> Double {
-        guard let url = Bundle.module.url(forResource: "en-zipf", withExtension: "tsv") else {
+        guard let url = resourceBundle.url(forResource: "en-zipf", withExtension: "tsv") else {
             throw CocoaError(.fileNoSuchFile)
         }
         let table = try parse(String(contentsOf: url, encoding: .utf8))
         return { zipf(of: $0, in: table) }
+    }
+
+    /// The target's resources: inside `Lectern.app/Contents/Resources` when built with `tools/build-app.sh`, else SwiftPM's. `Bundle.module` alone looks beside the app and crashes if the build folder is gone.
+    private static var resourceBundle: Bundle {
+        Bundle.main.url(forResource: "Lectern_LecternTranscripts", withExtension: "bundle").flatMap(Bundle.init(url:))
+            ?? .module
     }
 
     /// Reads "word<TAB>zipf" rows, skipping "#" comment lines.

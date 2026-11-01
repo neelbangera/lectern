@@ -9,6 +9,6 @@ Swift port of `transcription/context.py`. Ranks distinctive terms, acronyms, cod
 | [TermRules.swift](TermRules.swift) | Token, acronym, code, phrase, and name rules; the word-frequency lookup is injected here |
 | [SurfaceForms.swift](SurfaceForms.swift) | How the slides spell each term, so the chosen display form matches context.py |
 
-The frequency lookup is `zipfFrequency: (String) -> Double`, which must return the same values as wordfreq's `zipf_frequency(word, "en")`. The package does not ship one yet. The tests fill it from `Tests/Fixtures/vocabulary/zipf-en.tsv`.
+The frequency lookup is `zipfFrequency: (String) -> Double`, which must return the same values as wordfreq's `zipf_frequency(word, "en")`. The app gets it from `WordFrequency.englishZipf()`. The tests fill it from `Tests/Fixtures/vocabulary/zipf-en.tsv`.
 
 Tests are in [../../../Tests/LecternTranscriptsTests/VocabularyBuilderTests.swift](../../../Tests/LecternTranscriptsTests/VocabularyBuilderTests.swift), and the decks and expected output are in [../../../Tests/Fixtures/vocabulary](../../../Tests/Fixtures/vocabulary/README.md).

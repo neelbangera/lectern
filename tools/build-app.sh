@@ -10,12 +10,16 @@ cd "${0:A:h}/.."
 
 CONFIG="${1:-release}"
 swift build -c "$CONFIG" --product Lectern
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/Lectern"
+BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+BIN="$BIN_DIR/Lectern"
 
 APP="build/Lectern.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Lectern"
+# SwiftPM resources, such as the word-frequency list. The bundle must exist:
+# skipping it would crash at runtime, not here.
+cp -R "$BIN_DIR/Lectern_LecternTranscripts.bundle" "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
