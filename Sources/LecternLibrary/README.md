@@ -20,7 +20,8 @@ Stores everything: app state locally, and course content in the
   - `<term>/<course>/discussions/<section>/NN-topic.md`
   - `<term>/<course>/slides/NN-topic.pdf` and `.md`
   - `<term>/<course>/readings/`, `notes/`, `context/`
-  - generated `README.md` indexes per course and at the root
+  - generated `README.md` indexes per course and at the root (text written by
+    [Files/](Files/README.md), which does no I/O)
 - **Publishing:** write files, commit with a clear message, push via
   `/usr/bin/git` using the owner's existing GitHub credentials (fallback: a
   fine-grained token in the Keychain). Batched, debounced, and retried when
