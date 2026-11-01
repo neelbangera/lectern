@@ -12,8 +12,8 @@ background: `docs/TRANSCRIPTION.md`. Plan: IMPLEMENTATION_PLAN.md §7.
   on the lecture's audio, with a timeout, and reads its JSON segments.
 - **Cleanup pipeline** (Swift port of `transcription/fix_transcript.py`,
   same behavior):
-  1. repeat filter (3+ word phrase repeated 3+ times in a row, or 1–2 words
-     5+ times → one copy),
+  1. repeat filter, in `Cleanup/RepeatFilter.swift` (3+ word phrase repeated
+     3+ times in a row, or 1–2 words 5+ times → one copy),
   2. vocabulary check against the course glossary, with guards against
      changing ordinary words,
   3. owner corrections from `corrections.tsv`.
