@@ -5,4 +5,6 @@ Unit tests for `LecternLibrary`. See [../README.md](../README.md) for what each 
 - `LibrarySlugTests`, `LibraryPathTests`, `LibraryEntryTests`, `LibraryIndexTests`: golden text for slugs, paths, lecture and discussion Markdown, and README indexes, all in the test files as string literals.
 - `LibraryFormatTests`: dates in the course time zone, `mm:ss` clocks, YAML quoting, and table cells.
 - `LibraryTestData.swift`: made-up course and dates shared by those tests. Don't add real course material here.
+- `LibraryPublisherTests.swift`: the publisher against a bare repository in a temporary folder: batching, debounce, final-transcript and hidden-section filtering, `git mv` renames, offline retry, and path safety. Waits use a fake clock.
+- `PublishingTestSupport.swift`: the temporary checkout and bare remote, and the fake clock, for the publisher tests only.
 - `LecternLibraryTests.swift`: smoke test that the target builds.
