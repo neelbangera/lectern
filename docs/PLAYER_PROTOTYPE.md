@@ -28,8 +28,11 @@ Prove the core experience works before building the library or ingest:
   executable SwiftUI target, minimum macOS 15. If something truly needs Xcode
   (an `.app` bundle with Info.plist, entitlements), say so instead of working
   around it badly. A small script that wraps the binary in an `.app` is fine.
-- Put the package at the repository root or in `app/`. Keep it small: no
-  third-party dependencies unless clearly needed.
+- Use the planned structure: `Package.swift` at the repository root, player
+  code in `Sources/LecternPlayer`, the window in `Sources/LecternApp`, shared
+  models in `Sources/LecternCore` (see each folder's README and
+  IMPLEMENTATION_PLAN.md, milestones M0 and M1). No third-party dependencies
+  unless clearly needed.
 - The owner uses Brave, never Chrome, for anything browser-related.
 
 ## Test lecture

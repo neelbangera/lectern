@@ -5,8 +5,21 @@ recordings. Lectern streams lectures from Leccap into its own player with
 resizable camera, slides, and whiteboard panels, with cleaner transcripts than
 Leccap's built-in captions.
 
-> Status: planning. No app code yet. See [docs/HANDOFF.md](docs/HANDOFF.md)
-> for full context and next steps.
+> Status: planned, no app code yet. Read [docs/OVERVIEW.md](docs/OVERVIEW.md)
+> (what it does) and [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+> (how it's built).
+
+## Project structure
+
+```text
+Sources/          Swift package targets (app, core, Leccap, player, worker,
+                  transcripts, slides, library); each folder has a README
+Tests/            unit tests per target and synthetic fixtures
+tools/            build script and the Parakeet helper
+transcription/    Python reference for the transcript fixes
+docs/             overview, implementation plan, research, briefs
+media/            local test media and captures (git-ignored)
+```
 
 ## Planned features
 
@@ -22,7 +35,7 @@ Leccap's built-in captions.
   repeated loops removed and course terms corrected using vocabulary from the
   slide PDFs (see [docs/TRANSCRIPTION.md](docs/TRANSCRIPTION.md)). Leccap posts
   it a few hours after the lecture; until then Lectern shows a temporary
-  transcript made locally with Parakeet. The transcript is searchable, and clicking a line jumps to
+  transcript made locally with Parakeet. Clicking a transcript line jumps to
   that moment.
 - **Export for VLC.** A `.mkv` with embedded subtitles and slide chapters for
   watching in VLC or IINA.
@@ -86,15 +99,11 @@ needed for ingest; its Leccap parsing logic will be ported to Swift. See
   local Parakeet transcript is shown (see docs/TRANSCRIPTION.md).
 - **Discussion section:** asked at first launch, changeable in Settings.
 - **Never open Leccap:** Lectern signs in and finds recordings itself.
-- **No Google Drive.** Video is streamed from Leccap; audio and transcripts
-  are kept locally.
-
-## Open decisions
-
-- **Slide source for Lectern:** Google Drive sign-in, Canvas files, or a
-  more frequent sync.
-- **Backup:** whether local audio and transcripts need a backup beyond Time
-  Machine.
+- **Storage:** video streamed from Leccap; audio kept locally with no backup
+  (disposable); transcripts and slides mirrored to `lectern-library`.
+- **Slides:** Google Drive sign-in inside Lectern (read-only).
+- **Not planned:** notes, summaries, flashcards, in-app search (AI chats over
+  `lectern-library` cover search).
 
 ## Reuse from lecture-transcripts-extension
 

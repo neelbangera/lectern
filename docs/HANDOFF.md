@@ -59,11 +59,19 @@ Claude subscription, one git worktree per agent).
   to a **new** private GitHub repo, `lectern-library`, for AI chats to read, with only the chosen
   discussion section. `lecture-transcripts` is archived after migration. See [COURSE_REPO.md](COURSE_REPO.md).
 
+- **Slides: Google Drive sign-in inside Lectern** (read-only), replacing the
+  daily sync (see LIBRARY_AND_INGEST.md).
+- **No notes, summaries, or flashcards.**
+- **No backup needed for local audio.** It's disposable; transcripts and
+  slides live in `lectern-library` on GitHub anyway.
+
+- **No in-app search.** The owner searches with AI chats over
+  `lectern-library` instead.
+
 ## Still undecided (ask the owner)
 
-1. **Backup** of local audio and transcripts beyond Time Machine, if any.
-2. **Features beyond playing and transcripts:** search across lectures, summaries,
-   timestamped notes, flashcards?
+Nothing major. Remaining unknowns are technical (see LIBRARY_AND_INGEST.md
+"Still needed").
 
 ## Materials still needed from the owner
 

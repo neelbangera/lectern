@@ -139,17 +139,20 @@ with Drive file IDs in `.drive-sync.json`).
   accounts only).
 - Lectern should check for new slides itself, on launch and before each
   lecture, so topics and vocabulary are ready when the recording lands.
-- Options (still to choose):
-  1. **Google sign-in in Lectern, read-only Drive access** to the course
-     folders. This is the most direct. Google treats full read-only Drive
-     access as a restricted permission; for one user in testing mode, expect
-     to sign in again weekly. Check whether picking the course folders with
-     narrower access works instead.
-  2. ~~Canvas files~~: ruled out. EECS 484 and EECS 491 have no Canvas Files
-     tab.
-  3. **Keep the existing sync but run it more often** (for example hourly
-     on lecture days), and have Lectern read `~/Documents/lecture-transcripts`.
-     The least work, but it depends on that sync.
+- **Decided (owner, 2026-10-31): Google Drive sign-in inside Lectern.**
+  - Sign in with Google once (in-app browser window, PKCE OAuth), read-only
+    Drive access, token in the Keychain. The owner picks each course's slide
+    folder once (a course setting).
+  - Lectern checks those folders on launch and before each lecture, downloads
+    new or updated files (converting PowerPoint to PDF as `drive_sync.py`
+    does), extracts slide text, and adds them to the library and
+    `lectern-library`.
+  - Needs a free Google Cloud project with the Drive API enabled and a macOS
+    OAuth client. Full read-only Drive access is a "restricted" scope: confirm
+    during setup whether the owner-only app can stay signed in, or whether
+    Google's testing mode forces a re-sign-in every 7 days, and pick the
+    narrowest scope that can read the instructor's shared folders.
+  - Replaces the daily `drive_sync.py` routine once working.
 - Wherever they come from, keep the same naming (`NNN-topic.pdf`, lecture
   ranges like `002-003-…`) so `lecture-transcripts` and Lectern agree.
 

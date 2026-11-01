@@ -1,0 +1,35 @@
+# LecternLibrary
+
+Stores everything: app state locally, and course content in the
+`lectern-library` git repository. Plan: IMPLEMENTATION_PLAN.md §9; layout:
+`docs/COURSE_REPO.md`.
+
+## Owns
+
+- **Local database** at `~/Library/Application Support/Lectern/lectern.sqlite`:
+  courses, recordings, playback-info cache, job queue, settings (discussion
+  choice, slide folders), owner renames. Schema migrations.
+- **Local files** under `~/Library/Application Support/Lectern/`:
+  disposable audio, temporary transcripts, whiteboard image cache, logs (no
+  transcript text or tokens).
+- **Content store:** `~/Documents/lectern-library` (checkout of the private
+  `neelbangera/lectern-library` repository):
+  - `<term>/<course>/lectures/NN-topic.md`: front matter (course, term,
+    kind, number, topic, date, instructor, duration, slides, slide_text,
+    transcript_source) + `## Transcript` with `[mm:ss]` lines
+  - `<term>/<course>/discussions/<section>/NN-topic.md`
+  - `<term>/<course>/slides/NN-topic.pdf` and `.md`
+  - `<term>/<course>/readings/`, `notes/`, `context/`
+  - generated `README.md` indexes per course and at the root
+- **Publishing:** write files, commit with a clear message, push via
+  `/usr/bin/git` using the owner's existing GitHub credentials (fallback: a
+  fine-grained token in the Keychain). Batched, debounced, and retried when
+  offline. Renames use `git mv` and update indexes.
+- **Migration** (one time): import `~/Documents/lecture-transcripts` (read
+  only) into the new layout.
+
+## Rules
+
+- Only final transcripts and the chosen discussion section are published.
+- Never publish audio, video, temporary transcripts, or anything outside the
+  library layout.

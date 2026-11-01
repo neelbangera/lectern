@@ -2,9 +2,11 @@
 
 ## Start here
 
-New session? Read [docs/HANDOFF.md](docs/HANDOFF.md) first. It has the
-owner's goals, decisions made so far, open questions, and the state of the
-transcription benchmark.
+New session? Read [docs/OVERVIEW.md](docs/OVERVIEW.md) (product and
+decisions), [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+(architecture and milestones), and [docs/HANDOFF.md](docs/HANDOFF.md)
+(history). Each folder under `Sources/`, `Tests/`, and `tools/` has a README
+saying what belongs there; keep it current when you change that folder.
 
 ## Browser: Brave only
 
@@ -28,7 +30,8 @@ Lectern's ignored `media/` folder.
 
 ## Related project
 
-The Leccap browser side lives in `../lecture-transcripts-extension`. Reuse its
-parsing and uploader code rather than rewriting it. Leccap findings are in
+The browser extension in `../lecture-transcripts-extension` is left as is and
+isn't part of Lectern's plans. Its naming rules (`identity-derivation.ts`)
+and queue design are worth porting. Leccap findings are in
 `docs/LECCAP_NOTES.md`; update that file when you learn something new about
 Leccap.
