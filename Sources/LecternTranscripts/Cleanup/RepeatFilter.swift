@@ -83,7 +83,7 @@ public enum RepeatFilter {
     }
 
     /// Seconds as `mm:ss`, or `h:mm:ss` from one hour on, the style of the transcript rows.
-    private static func clock(_ seconds: Double) -> String {
+    static func clock(_ seconds: Double) -> String {
         let total = seconds.isFinite ? max(0, Int(seconds)) : 0
         let hours = total / 3600
         let minutes = pad(total % 3600 / 60)

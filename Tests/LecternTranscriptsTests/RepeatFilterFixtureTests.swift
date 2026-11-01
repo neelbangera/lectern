@@ -4,7 +4,7 @@ import Testing
 @testable import LecternTranscripts
 
 /// A file in Tests/Fixtures, found from this file's location.
-private func fixture(_ name: String) throws -> String {
+func fixture(_ name: String) throws -> String {
     try String(
         contentsOf: URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -16,7 +16,7 @@ private func fixture(_ name: String) throws -> String {
 }
 
 /// Segments from `[mm:ss] text` rows, the format fix_transcript.py reads. Other lines are skipped.
-private func segments(fromRows text: String) -> [TranscriptSegment] {
+func segments(fromRows text: String) -> [TranscriptSegment] {
     text.split(whereSeparator: \.isNewline).compactMap { line in
         guard let match = line.wholeMatch(of: #/\[((?:\d+:)?\d+:\d+)\]\s*(.*)/#) else {
             return nil

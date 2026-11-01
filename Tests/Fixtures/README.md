@@ -26,6 +26,10 @@ Tests that read timestamps must use the **`America/Detroit`** time zone.
 | `leccap-transcript.cleaned.md` | Python reference output for the transcript above, unedited | cleanup parity (T-07) |
 | `leccap-transcript.changes.txt` | Python reference change list for the transcript above, unedited | cleanup parity (T-07) |
 | `leccap-context/` | fake course context: `glossary.txt`, `names.txt`, `corrections.tsv` | cleanup parity (T-07) |
+| `cleanup/zipf-parity.tsv` | wordfreq's `zipf_frequency` on 477 strings: English words, hyphens, apostrophes, digits, unknown words. Words only, no transcript text | bundled word list parity (T-09) |
+| `cleanup/fuzzy-ratio.tsv` | rapidfuzz `fuzz.ratio` on 568 pairs of letter-and-digit strings, including three at exactly 85.0 | fuzzy ratio parity (T-09) |
+
+The two `cleanup/` tables are regenerated, with the bundled word list, by `uv run tools/export-cleanup-tables.py` from the repo root. Don't edit them by hand.
 
 ## Cleanup reference (T-07)
 
