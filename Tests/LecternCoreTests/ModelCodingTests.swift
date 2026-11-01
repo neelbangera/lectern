@@ -40,7 +40,7 @@ private func detroitDate(
         sections: [
             CourseSection(
                 number: "011",
-                usualWeekday: .friday,
+                usualWeekdays: [.friday],
                 usualStart: ClockTime(hour: 12, minute: 30)
             ),
             CourseSection(number: "012"),

@@ -47,25 +47,33 @@ public struct Course: Codable, Sendable, Hashable {
     }
 }
 
-/// A discussion section of a course and its usual meeting time.
+/// A lecture or discussion section of a course and its usual meeting time.
 public struct CourseSection: Codable, Sendable, Hashable {
     /// Three-digit section number, such as `012`.
     public var number: String
-    /// Weekday the section usually meets.
-    public var usualWeekday: Weekday?
-    /// Usual start time on that weekday, in local time.
+    /// Whether the section is a lecture or a discussion.
+    public var kind: RecordingKind
+    /// Weekdays the section usually meets, Monday first.
+    public var usualWeekdays: [Weekday]
+    /// Usual start time on those weekdays, in local time.
     public var usualStart: ClockTime?
 
     /// Creates a course section.
-    public init(number: String, usualWeekday: Weekday? = nil, usualStart: ClockTime? = nil) {
+    public init(
+        number: String,
+        kind: RecordingKind = .discussion,
+        usualWeekdays: [Weekday] = [],
+        usualStart: ClockTime? = nil
+    ) {
         self.number = number
-        self.usualWeekday = usualWeekday
+        self.kind = kind
+        self.usualWeekdays = usualWeekdays
         self.usualStart = usualStart
     }
 }
 
-/// A day of the week.
-public enum Weekday: String, Codable, Sendable, Hashable {
+/// A day of the week, Monday first.
+public enum Weekday: String, Codable, Sendable, Hashable, CaseIterable {
     case monday, tuesday, wednesday, thursday, friday, saturday, sunday
 }
 

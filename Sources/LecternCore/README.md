@@ -20,7 +20,8 @@ IMPLEMENTATION_PLAN.md §3.
   - display name, subtitle, and library id
     (`eecs484/fall-2026/lecture/005`),
   - owner rename overrides.
-- **Section filter:** which recordings are shown, processed, and published.
+- **Section rules** in [Sections/](Sections/): usual meeting times and which
+  recordings are shown, processed, and published.
 - **Slide deck mapping:** instructor file names (`lec07-lec8-SQL.pdf`) →
   lecture ranges and standard names (`07-08-sql.pdf`).
 - **Course and term slugs** matching the extension (`eecs484`, `fall-2026`).

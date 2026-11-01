@@ -1,22 +1,23 @@
 import Foundation
 
-/// Rules for a course's discussion sections: usual meeting times, when a choice is needed, new sections, and which recordings a choice keeps.
+/// Rules for a course's sections: usual meeting times, when a choice is needed, new sections, and which recordings a choice keeps.
 public enum SectionRules {
-    /// Usual weekday and start of each discussion section, in section-number order.
+    /// Usual weekdays and start of each lecture and discussion section, in section-number order.
     ///
-    /// Each is the most common value among the section's recordings, with a tie going to the earlier meeting. Junk and recordings without a section are skipped. Local times use `timeZone`, America/Detroit unless one is passed in.
+    /// A weekday is usual when it comes up more than half as often as the most common one, so a Tue/Thu lecture keeps both days and a one-off makeup is dropped. The start is the most common one, with a tie going to the earlier meeting. Junk and recordings without a section are skipped. Local times use `timeZone`, America/Detroit unless one is passed in.
     public static func sections(
         in recordings: [Recording],
         timeZone: TimeZone = TimeZone(identifier: "America/Detroit") ?? .current
     ) -> [CourseSection] {
-        let meetings = recordings.sorted { $0.start < $1.start }.filter { $0.kind == .discussion && !$0.isJunk }
+        let meetings = recordings.sorted { $0.start < $1.start }.filter { !$0.isJunk }
         let bySection = Dictionary(grouping: meetings, by: \.section)
         return bySection.compactMap { number, sectionMeetings -> CourseSection? in
-            guard let number else { return nil }
+            guard let number, let kind = sectionMeetings.first?.kind else { return nil }
             let starts = sectionMeetings.map { localStart($0.start, in: timeZone) }
             return CourseSection(
                 number: number,
-                usualWeekday: mode(starts.map { $0.weekday }),
+                kind: kind,
+                usualWeekdays: usualWeekdays(starts.map { $0.weekday }),
                 usualStart: mode(starts.map { $0.time })
             )
         }
@@ -25,13 +26,13 @@ public enum SectionRules {
 
     /// Whether a course has more than one discussion section, so the owner has to pick one.
     public static func needsSectionChoice(_ sections: [CourseSection]) -> Bool {
-        sections.count > 1
+        sections.filter { $0.kind == .discussion }.count > 1
     }
 
-    /// Sections in `current` whose numbers were not in `offered`, such as a section that appeared since the owner was asked.
+    /// Discussion sections in `current` whose numbers were not in `offered`, such as a section that appeared since the owner was asked.
     public static func newSections(_ current: [CourseSection], offered: [CourseSection]) -> [CourseSection] {
         let offeredNumbers = Set(offered.map(\.number))
-        return current.filter { !offeredNumbers.contains($0.number) }
+        return current.filter { $0.kind == .discussion && !offeredNumbers.contains($0.number) }
     }
 
     /// Recordings a course shows, processes, and publishes under a discussion choice, in input order.
@@ -62,6 +63,13 @@ public enum SectionRules {
         let weekdays: [Weekday] = [.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday]
         let weekday = weekdays[(parts.weekday ?? 1) - 1]
         return (weekday, ClockTime(hour: parts.hour ?? 0, minute: parts.minute ?? 0))
+    }
+
+    /// Weekdays seen more than half as often as the most common one, Monday first.
+    private static func usualWeekdays(_ weekdays: [Weekday]) -> [Weekday] {
+        let counts = weekdays.reduce(into: [Weekday: Int]()) { $0[$1, default: 0] += 1 }
+        let top = counts.values.max() ?? 0
+        return Weekday.allCases.filter { (counts[$0] ?? 0) * 2 > top }
     }
 
     /// The most common value; a tie goes to whichever appears first.

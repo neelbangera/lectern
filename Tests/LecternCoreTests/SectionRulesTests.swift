@@ -82,21 +82,21 @@ private func meeting(_ id: Int, section: String?, start: Date, isJunk: Bool = fa
 
 /// A section's usual meeting in the answer key's `usual` form, such as `Fri 12:29 PM`.
 private func usualLabel(_ section: CourseSection) -> String {
-    guard let weekday = section.usualWeekday, let start = section.usualStart else { return "unknown" }
+    guard !section.usualWeekdays.isEmpty, let start = section.usualStart else { return "unknown" }
+    let days = section.usualWeekdays.map { String($0.rawValue.prefix(3)).capitalized }.joined(separator: "/")
     let hour = start.hour % 12 == 0 ? 12 : start.hour % 12
     let minute = String(format: "%02d", start.minute)
-    return "\(String(weekday.rawValue.prefix(3)).capitalized) \(hour):\(minute) \(start.hour < 12 ? "AM" : "PM")"
+    return "\(days) \(hour):\(minute) \(start.hour < 12 ? "AM" : "PM")"
 }
 
-/// Checks a site page's discussion sections and choice flag against its answer key.
+/// Checks a site page's sections and choice flag against its answer key.
 private func expectSections(page: String, courseCode: String) throws {
     let key = try JSONDecoder().decode(
         AnswerKey.self, from: Data(contentsOf: fixtureURL("\(page).expected.json"))
     )
     let sections = SectionRules.sections(in: try storedRecordings(page, courseCode: courseCode))
-    // The answer key's lecture rows are left out: `CourseSection` holds one usual weekday and no kind.
-    let expected = key.course.sections.filter { $0.kind == "discussion" }.map { "\($0.section) \($0.usual)" }
-    #expect(sections.map { "\($0.number) \(usualLabel($0))" } == expected)
+    let expected = key.course.sections.map { "\($0.section) \($0.kind) \($0.usual)" }
+    #expect(sections.map { "\($0.number) \($0.kind.rawValue) \(usualLabel($0))" } == expected)
     #expect(SectionRules.needsSectionChoice(sections) == key.course.needsSectionChoice)
 }
 
@@ -119,7 +119,7 @@ private func expectSections(page: String, courseCode: String) throws {
         meeting(5, section: nil, start: try detroitDate(2026, 9, 18, 9, 0)),
     ]
     let sections = SectionRules.sections(in: recordings)
-    #expect(sections == [CourseSection(number: "012", usualWeekday: .friday, usualStart: ClockTime(hour: 12, minute: 30))])
+    #expect(sections == [CourseSection(number: "012", usualWeekdays: [.friday], usualStart: ClockTime(hour: 12, minute: 30))])
 }
 
 @Test func tiedStartGoesToTheEarlierMeeting() throws {
@@ -170,4 +170,8 @@ private func expectSections(page: String, courseCode: String) throws {
     #expect(SectionRules.newSections(current, offered: offered).map(\.number) == ["013", "016"])
     #expect(SectionRules.newSections(current, offered: []).count == 4)
     #expect(SectionRules.newSections(offered, offered: current).isEmpty)
+    // A lecture section never prompts for a discussion choice.
+    let lecture = CourseSection(number: "001", kind: .lecture)
+    #expect(SectionRules.newSections([lecture], offered: []).isEmpty)
+    #expect(!SectionRules.needsSectionChoice([lecture, CourseSection(number: "012")]))
 }
