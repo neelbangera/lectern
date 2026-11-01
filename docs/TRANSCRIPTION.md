@@ -4,6 +4,71 @@ Goal: transcripts that are clearly better than Leccap's, especially on
 course-specific words (technical terms, acronyms, names, code and SQL
 identifiers) that generic speech recognition mishears.
 
+## Decision (owner, 2026-10-31)
+
+**Use Leccap's own transcript plus free local fixes. No transcription model
+for now, and no Claude or other cloud calls from scripts.**
+
+- **Source:** Leccap's captions, from the product API (`info.captions`) or the
+  `lecture-transcripts` repository. **Leccap posts them a few hours after the
+  lecture**, so a fresh recording has no transcript at first.
+- **Fixes** (`transcription/fix_transcript.py`, free, a few seconds per
+  lecture):
+  1. **Repeat filter:** collapses Leccap's loops ("Can I ask you a question?"
+     many times, "Okay." eight times). A phrase of 3+ words repeated 3+ times
+     in a row, or 1–2 words repeated 5+ times, becomes one copy. It also
+     collapses real stutters ("and, and, and" → "and"), and doesn't remove
+     break chatter that doesn't repeat.
+  2. **Vocabulary check:** corrects near-misses of course terms from the
+     slides ("MangoDB" → "MongoDB", "Rydal Momani" → "Raed Almomani"), with
+     guards against changing ordinary words. Vocabulary comes from
+     `transcription/context.py`, built from the slide PDFs.
+  3. **Hand corrections:** recurring errors go in
+     `media/courses/<course>/context/corrections.tsv` (heard, tab, correct),
+     applied to every lecture.
+- Output: `media/courses/<course>/transcripts/<NNN>.md` (same `[mm:ss]`
+  format) plus `<NNN>.changes.txt` listing every change.
+  Run: `uv run transcription/fix_transcript.py eecs484 1`.
+- **Known limits:** errors every source shares ("table" for "tuple", "an order"
+  for "unordered", "ACS 484" for "EECS 484") stay unless added to
+  `corrections.tsv`.
+
+**Before Leccap's transcript arrives (decided): a temporary Parakeet
+transcript.**
+- When a new recording is found, Lectern downloads its audio and runs
+  **Parakeet TDT v2** (`parakeet-mlx`) locally: free, about 2 minutes per
+  lecture, no network or Claude calls. The same free fixes run on its output.
+- The transcript panel and captions show it right away, labeled as
+  temporary.
+- When Leccap's captions become ready (`captionStatus: ready` in the product
+  API), Lectern cleans them with the free fixes and **replaces** the
+  temporary transcript. The Parakeet version can be discarded.
+- Only recordings the owner follows get this (not hidden discussion sections
+  or junk recordings).
+
+Parakeet v2 is also the fallback if a lecture never gets a Leccap transcript,
+if word-level timing for click-to-seek becomes important (Leccap times lines,
+not words), or if Leccap proves worse for other lecturers or rooms.
+
+### Benchmark summary (partial; see `media/benchmark/`)
+
+- Stopped early by the owner. Finished on 7 windows: Parakeet v2 and v3, MLX
+  Whisper turbo, large-v3, and distil; Qwen3 partly. Not run: whisper.cpp
+  (partly), Granite, faster-whisper, WhisperX, chunked prompting, and the
+  full-lecture runs. Skipped: Cohere (license not accepted), Apple's
+  recognizer (Dictation off). `docs/BENCHMARK_RESULTS.md` was not written.
+- **Caveat:** the reference transcripts were assembled from the engines' own
+  outputs (no one listened to the audio), so error-rate differences under
+  about 1% are noise.
+- On these windows, Leccap was about as accurate as the best local model on
+  everyday speech (roughly 1.2% vs 0.8–1.3% for Parakeet v2). Leccap's real
+  weaknesses were course terms and break-time loops, which the free fixes
+  address. Parakeet v2 was the best and fastest local model (about 40x
+  real time, little break-time junk).
+- LLM cleanup: local Gemma 12B was slow and harmful. Claude Haiku sometimes
+  fixed shared errors ("tuple", "EECS 484") but inconsistently between runs,
+  and made some bad edits ("give it a name" → "give it a schema"). Dropped.
+
 Core idea: **store context for each course**, built from the lecture slide
 PDFs, and use it to prime and correct transcription.
 

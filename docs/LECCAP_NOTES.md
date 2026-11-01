@@ -1,9 +1,106 @@
 # Leccap media notes
 
-Observed on 2026-10-31 from EECS 484 Fall 2026, lecture "01 Intro, Almomani",
-using the saved player pages in `lecture-transcripts-extension` (`open.html`,
-`closed.html`) and the media file itself. One lecture only; confirm on other
-courses and rooms before relying on any of this.
+Observed on 2026-10-31 from EECS 484 Fall 2026, lecture "01 Intro, Almomani"
+(saved pages, the media file, and live browser research with the Chrome
+DevTools MCP), plus EECS 491's recording list. **The "Leccap API" section below
+is the authoritative source;** older estimates further down are kept only
+where the API agrees.
+
+## Leccap API (found 2026-10-31)
+
+### Sign-in and Cloudflare
+
+- Leccap sign-in is **UMich Okta** (OpenID Connect). Unauthenticated API calls
+  get `302` to `okta.umich.edu/oauth2/default/v1/authorize?...`, redirecting
+  back to `leccap.engin.umich.edu/auth/redirect_uri`.
+- The session is a `PHPSESSID` cookie on `leccap.engin.umich.edu` (plus
+  analytics cookies). Launching Leccap from Canvas also sets it.
+- `leccap.engin.umich.edu` sits behind **Cloudflare**, and pages load a
+  Cloudflare challenge script (`/cdn-cgi/challenge-platform/...`). Requests
+  from a real browser engine (a `WKWebView`) are safest; plain `URLSession`
+  calls may need the WebView's cookies and could still be challenged. Test
+  before relying on `URLSession`.
+- S3 media (MP4, slide thumbnails, whiteboard images) needs **no** sign-in.
+
+### Canvas: course list and the Leccap link
+
+- `GET https://umich.instructure.com/api/v1/courses?enrollment_state=active&include[]=term`
+  works with the Canvas session cookie (responses start with `while(1);`,
+  which must be stripped before parsing JSON). Returns id, `course_code`
+  (`EECS 484 FA 2026`), and term name (`Fall 2026`).
+- `GET /api/v1/courses/<id>/tabs` lists course navigation. Leccap is the
+  external tool **"Lecture Recordings", tool id `1262`**
+  (`/courses/<id>/external_tools/1262`). Courses without recordings (for
+  example GERMAN 364) don't have it.
+- That tab makes Canvas POST a signed LTI 1.1 form to
+  `https://leccap.engin.umich.edu/leccap_api/lti`. Lectern can't sign it
+  itself, so it opens the Canvas tab in a WebView, which also signs it in to
+  Leccap. The LTI response is the course's site page (below).
+- Neither EECS course has a Canvas Files tab, so slides are not on Canvas.
+
+### Course recording list
+
+- The LTI response and `GET /leccap/site/<sitekey>` (with a session) both
+  embed the full list as JSON in the page:
+
+  ```js
+  var recordings = [{"id":535071,"title":"01 Intro, Almomani",
+    "date":"9/1/2026 • 4:29 PM","timestamp":1788294541,
+    "fileUnder":"Lecture - 001","description":"","captions":true,
+    "url":"/leccap/player/r/<rk>","topics":[]}, ...];
+  var liveRecordings = [];
+  ```
+
+  `timestamp` is the Unix start time. `url` holds the recording key `rk`.
+- **`fileUnder` formats differ by course.** EECS 484 uses `Lecture - 001` /
+  `Discussion - 012`. EECS 491 uses `EECS 491 001` (lecture) and
+  `EECS 491 011`…`016` (discussions) with no kind word, so the kind must come
+  from the section number (UMich: 001–009 lectures, 010+ discussions) when
+  the word is missing. The site title lists the sections:
+  `EECS 491 001 / 002 / 011 / … / 016 - Fall 2026`.
+- Titles are unreliable: EECS 491's are all `Lecture recorded on <date>`,
+  even for discussions. EECS 484 has junk entries (`DISREGARD -- Empty
+  discussion`, `Empty Lecture`, `Empty Discussion`). The `Empty Lecture` on
+  10/22 is probably why transcript 013 is missing.
+- Learn the `sitekey` once from Canvas (via the product API's `sitekey`
+  field), then fetch the site page directly.
+
+### Recording details: the product API
+
+`GET /leccap/player/api/product/?rk=<rk>` (needs a session) returns JSON with
+everything the player needs:
+
+- `sitekey`, `sitename`, `recordingkey`, `title`, `date`, `published`,
+  `mediaPrefix` (`//s3.amazonaws.com/leccap.engin.umich.edu/media/`).
+- `info.products[0]`:
+  - `movie_exported_name` (`<recordingId>`), `movie_type` (`mp4`),
+    duration, file size, bitrates, `viewer_name`
+    (`Video and Slides (720p max)`). MP4 URL =
+    `https:` + `mediaPrefix` + `sitekey` + `/` + `movie_exported_name` + `.mp4`.
+  - **Exact layout:** `movie_exported_video_{left,top,width,height}` =
+    0, 0, 640, 480 and `movie_exported_slides_{left,top,width,height}` =
+    640, 0, 1280, 800 (the 4:3 slides are letterboxed inside that area),
+    plus `_present` flags. Use these, never hard-coded rectangles.
+  - `slides_folder`, `has_aux_sources`, `movie_audio_channel_count`.
+- `info.thumbnails`: slide-change list of `[n, seconds]`, for example
+  `[1213, 4978]`, so thumbnail `t1213.jpg` is at 4978 s. Folder:
+  `mediaPrefix + sitekey + "/" + thumbnails_folder + "/t<n>.jpg"` (160x120).
+- `info.aux_sources`: extra views that are **not in the MP4**:
+  - `kind: writing-surface`, `name: Whiteboard`: an **image sequence**,
+    `images: [["a1-0.jpg", 0], ["a1-1.jpg", 5], ...]` (file, seconds),
+    about one every 3 s (1,659 images for 83 min), 3166x847 JPEGs, in the
+    same folder. In this room it is a wide shot of the projection screens,
+    with the instructor's pen annotations. Also `thumbnails` at 448x120.
+  - `kind: display-screen`, `name: Second Projector`: empty here.
+  - `info.showWhiteboard`: whether the player shows it by default.
+- `info.captions`: Leccap's transcript, `[{text, intime, outtime}]` in
+  seconds (1,473 entries), plus `captionStatus` (`ready`). No need to scrape
+  the transcript panel.
+- `info.words` (empty here) and `words_reviewed`.
+- `statsURL` (`/leccap_api/view/update/<sitekey>/<id>`) is the player's
+  view-tracking endpoint. Lectern should not call it.
+
+
 
 ## Video file
 
@@ -22,6 +119,9 @@ courses and rooms before relying on any of this.
   string) and supports range requests (`Accept-Ranges: bytes`). UMich could
   change this at any time, so ingest must also work from the signed-in browser.
 - Streams: H.264 1920x800 at 30 fps, and AAC 44.1 kHz stereo.
+- Fast start: the `moov` index comes right after `ftyp` at the start of the
+  file, so players can start and seek over HTTP without downloading it all.
+  `AVPlayer` can play the S3 URL directly.
 - Size: 862,830,153 bytes for 4979.7 s (83 min), about 10 MB per minute.
 - Audio only (`ffmpeg -vn -c:a copy`): 48 MB.
 
@@ -32,16 +132,15 @@ Whiteboard sizes are applied in the browser by cropping regions onto canvases,
 so user settings never change the stored file. The layout was identical at
 10:00 and 60:00.
 
-Approximate regions, estimated from frames, not from Leccap's data:
+Superseded by the product API's exact `movie_exported_*` fields (see above). Original estimates:
 
 | View | Region (x, y, w, h) | Notes |
 | --- | --- | --- |
 | Camera | 0, 0, 640, 480 | Instructor camera |
 | Slides | ~746, 0, ~1067, 800 | 4:3, native size of the slides |
-| Whiteboard | bottom-left, below camera | Black in this lecture (Whiteboard was off); unverified |
+| Whiteboard | not in the MP4 | Separate image sequence (`aux_sources`); the black area is just empty |
 
-The exact crop rectangles probably come from a request the player makes. A HAR
-capture from Brave DevTools while a lecture plays should reveal them.
+The exact rectangles come from the product API.
 
 ## Player page DOM
 
@@ -64,9 +163,8 @@ The observed folder is `1788294541-303-O-c7-r1a1OcbNm`: it shares the
 recording ID prefix and adds a token. This lecture had 96 thumbnails, `t0`
 through `t1213`.
 
-- **`<n>` is not seconds.** `t1213` shows the idle projector screen that
-  appears at about 4850 s, near the end of the 4980 s lecture. A factor of
-  about 4 fits the end but did not match exactly at `t142`. Unresolved.
+- **`<n>` is not seconds.** The product API's `info.thumbnails` maps each
+  `n` to seconds (`[1213, 4978]`). Solved.
 - Thumbnails are 160x120, too small for OCR. Use the owner's slide PDFs for
   slide text, and video frames (slides region) if per-slide timing is needed.
 
