@@ -1,0 +1,9 @@
+[02:14] repeat x4 cut to one: So the thing to remember is,
+[02:52] repeat x6 cut to one: Okay.
+[00:13] Examplesen -> Exampleson
+[01:25] corrections.tsv: \bQuorbit\b -> Quorblet
+[02:38] corrections.tsv: \bMango\ DB\b -> MongoDB
+[04:44] MangoDB -> MongoDB
+[04:58] Examplesen -> Exampleson
+[07:25] Zan thrux -> Zanthrax
+[08:21] Examplesen -> Exampleson

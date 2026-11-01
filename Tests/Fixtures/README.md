@@ -21,9 +21,24 @@ Tests that read timestamps must use the **`America/Detroit`** time zone.
 | `product-captions-pending.json` | same with `captionStatus: processing`, no captions, no whiteboard | caption polling, no-whiteboard case |
 | `okta-redirect.html` | the page a request gets when the session expired | expiry detection |
 | `slides/` | tiny generated PDFs (3 decks: text, blank pages, locked); see [slides/README.md](slides/README.md) | slide text extraction (T-12) |
+| `leccap-transcript.md` | made-up Leccap transcript for `TEST 101`, 80 rows: a 5-word loop said 4 times, "Okay." 6 times, a stutter ("I- I think"), misheard terms ("MangoDB", "Mango DB", "Quorbit", "Zan thrux", a misspelled instructor name), and normal repetition that must survive ("We try, we try", "No, no, no, no") | input for the cleanup reference (T-07) |
+| `leccap-transcript.cleaned.md` | Python reference output for the transcript above, unedited | cleanup parity (T-07) |
+| `leccap-transcript.changes.txt` | Python reference change list for the transcript above, unedited | cleanup parity (T-07) |
+| `leccap-context/` | fake course context: `glossary.txt`, `names.txt`, `corrections.tsv` | cleanup parity (T-07) |
 
-Still to add (see `docs/ORCHESTRATION.md`):
+## Cleanup reference (T-07)
 
-- `leccap-transcript.md` + `leccap-transcript.cleaned.md` + `.changes.txt`:
-  a made-up transcript and the Python reference output, for cleanup parity
-  (task T-07).
+The last three rows are the output of `transcription/fix_transcript.py`, run
+with the fixture flags from the repo root:
+
+```text
+uv run transcription/fix_transcript.py "TEST 101" 1 \
+  --input Tests/Fixtures/leccap-transcript.md \
+  --context Tests/Fixtures/leccap-context \
+  --out Tests/Fixtures/leccap-transcript.cleaned.md \
+  --changes Tests/Fixtures/leccap-transcript.changes.txt
+```
+
+Regenerate both outputs with that command; don't edit them by hand. The change
+list should show the two loops and the misheard terms. The stutter and the
+normal repetition should not be in it, and should survive in the cleaned file.

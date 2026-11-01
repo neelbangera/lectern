@@ -15,8 +15,13 @@ Run (self-contained `uv` scripts, no venv needed):
 ```text
 uv run transcription/context.py eecs484
 uv run transcription/fix_transcript.py eecs484 1
+uv run transcription/fix_transcript.py "TEST 101" 1 --input FILE --context DIR --out FILE --changes FILE
 ```
 
 Inputs are read from `~/Documents/lecture-transcripts` (read only). Outputs
 go to `~/Documents/lectern/media/courses/<course>/` (git-ignored). These
 paths change to the Lectern library once the app exists.
+
+`fix_transcript.py`'s `--input`, `--context`, `--out`, and `--changes` flags
+point it at any files. The cleanup fixture in `Tests/Fixtures` uses them. Left
+out, they default to the course folders above.

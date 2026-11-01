@@ -17,8 +17,11 @@ Writes  ~/Documents/lectern/media/courses/<course>/transcripts/<NNN>.md
         and <NNN>.changes.txt listing every change.
 
 Usage: uv run transcription/fix_transcript.py eecs484 1
+       uv run transcription/fix_transcript.py "TEST 101" 1 --input FILE
+           --context DIR --out FILE --changes FILE
+       (the last form reads and writes any files; the test fixture uses it)
 """
-import re, sys
+import argparse, re
 from pathlib import Path
 
 from rapidfuzz import fuzz, process
@@ -94,11 +97,7 @@ def collapse(s):
     return re.sub(r"[^a-z0-9]", "", s.lower().replace("+", "plus"))
 
 
-def load_terms(course, lecture):
-    ctx = OUT / course / "context"
-    if not (ctx / "glossary.txt").exists():
-        import context
-        context.main(course)
+def load_terms(ctx, lecture):
     lec = ctx / "lectures" / f"{lecture:03d}.txt"
     terms = lec.read_text().splitlines() if lec.exists() else []
     terms += (ctx / "names.txt").read_text().splitlines()[:80]
@@ -170,21 +169,37 @@ def correct(text, index, corrections, log, ts):
     return "".join(out)
 
 
-def main(course, lecture):
-    src = SRC / course / "timestamped" / f"{lecture:03d}.md"
+def main(course, lecture, src=None, ctx=None, out=None, changes=None):
+    """Any path left as None defaults to the course's folder in the library."""
+    dst = OUT / course / "transcripts"
+    src = src or SRC / course / "timestamped" / f"{lecture:03d}.md"
+    if ctx is None:
+        ctx = OUT / course / "context"
+        if not (ctx / "glossary.txt").exists():
+            import context
+            context.main(course)
+    out = out or dst / f"{lecture:03d}.md"
+    changes = changes or dst / f"{lecture:03d}.changes.txt"
     rows = read_rows(src)
     log = []
     rows = drop_repeats(rows, log)
-    index, corrections = load_terms(course, lecture)
+    index, corrections = load_terms(ctx, lecture)
     rows = [[ts, correct(text, index, corrections, log, ts)] for ts, text in rows]
-    dst = OUT / course / "transcripts"
-    dst.mkdir(parents=True, exist_ok=True)
-    (dst / f"{lecture:03d}.md").write_text(
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
         "## Timestamped transcript (Leccap, with Lectern's fixes)\n\n"
         + "\n".join(f"[{ts}] {text}" for ts, text in rows) + "\n")
-    (dst / f"{lecture:03d}.changes.txt").write_text("\n".join(log) + "\n")
-    print(f"{course} {lecture:03d}: {len(log)} changes -> {dst / f'{lecture:03d}.md'}")
+    changes.write_text("\n".join(log) + "\n")
+    print(f"{course} {lecture:03d}: {len(log)} changes -> {out}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]))
+    p = argparse.ArgumentParser(description="Clean a Leccap transcript with free, local fixes.")
+    p.add_argument("course")
+    p.add_argument("lecture", type=int)
+    p.add_argument("--input", type=Path, help="timestamped transcript to read")
+    p.add_argument("--context", type=Path, help="folder with glossary.txt, names.txt, corrections.tsv")
+    p.add_argument("--out", type=Path, help="cleaned transcript to write")
+    p.add_argument("--changes", type=Path, help="change list to write")
+    a = p.parse_args()
+    main(a.course, a.lecture, a.input, a.context, a.out, a.changes)

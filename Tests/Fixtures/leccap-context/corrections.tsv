@@ -1,0 +1,4 @@
+# Whole-word, case-insensitive replacements, applied before the vocabulary check
+# Format: heard<tab>right
+Mango DB	MongoDB
+Quorbit	Quorblet
