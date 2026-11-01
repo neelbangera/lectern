@@ -60,6 +60,15 @@ when" check twice, reassign it to S rather than retrying.
 | --- | --- |
 | ✅ | **T-00 M0 skeleton:** `Package.swift` (8 targets, 5 test targets, GRDB 7), placeholder sources, smoke tests, `tools/build-app.sh` |
 | ✅ | **T-01 fixtures (part 1):** Canvas, two site pages with naming answer keys, product API (ready and pending), Okta expiry page. See `Tests/Fixtures/README.md` |
+| ✅ | **T-02 core models** |
+| ✅ | **T-03 Leccap and Canvas parsing:** tested on fake fixtures only; the raw type is `SiteRecording`, which T-17 maps to `LecternCore.RawRecording`. Confirm Okta detection on real responses in T-16 |
+| ✅ | **T-04 naming rules:** no short-duration junk rule, because inputs have no duration and the plan gives no threshold |
+| ✅ | **T-05 section rules** |
+| ✅ | **T-06 deck names:** names with spaces (`Lec 06 RA.pdf`) aren't recognized; T-12 titles can be nil |
+| ✅ | **T-12 slide text** |
+| ✅ | **T-13 library files:** single line breaks render as one paragraph on GitHub; revisit in T-22 |
+| ✅ | **T-18 parakeet helper:** on the benchmark lecture, one segment spans about 200 s and the faint last 240 s came out sparse and unstable; T-19 should check this |
+| ⏳ | **T-08 repeat filter:** Haiku card, blocked on T-07 |
 
 ## Dependency waves
 

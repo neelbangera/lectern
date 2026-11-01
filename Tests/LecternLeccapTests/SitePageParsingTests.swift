@@ -6,7 +6,7 @@ import Testing
     let page = try parseSitePage(html: fixtureText("site-page-101.html"))
     #expect(page.title == "TEST 101 - Fall 2026")
     #expect(page.recordings.count == 9)
-    #expect(page.recordings.first == RawRecording(
+    #expect(page.recordings.first == SiteRecording(
         id: 1,
         title: "01 Intro, Exampleson",
         start: Date(timeIntervalSince1970: 1_788_294_541),

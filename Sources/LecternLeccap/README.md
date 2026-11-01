@@ -2,7 +2,8 @@
 
 Talks to UMich systems: the signed-in session, Canvas, and Leccap. Facts
 behind every call are in `docs/LECCAP_NOTES.md` ("Leccap API"). Plan:
-IMPLEMENTATION_PLAN.md §4.
+IMPLEMENTATION_PLAN.md §4. Pure parsers for Canvas and Leccap responses are
+in `Parsing/`.
 
 ## Owns
 

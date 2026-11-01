@@ -1,7 +1,7 @@
 import Foundation
 
 /// A recording as a course site page lists it, before naming rules apply.
-public struct RawRecording: Sendable, Hashable {
+public struct SiteRecording: Sendable, Hashable {
     /// Leccap recording id.
     public var id: Int
     /// Title as Leccap has it.
@@ -34,7 +34,7 @@ public struct RawRecording: Sendable, Hashable {
 }
 
 /// Parses a course site page: its `<title>` and the `var recordings = [...]` list it embeds.
-public func parseSitePage(html: String) throws -> (title: String, recordings: [RawRecording]) {
+public func parseSitePage(html: String) throws -> (title: String, recordings: [SiteRecording]) {
     guard let title = pageTitle(in: html) else {
         throw LeccapParseError.malformed("page title")
     }
@@ -49,7 +49,7 @@ public func parseSitePage(html: String) throws -> (title: String, recordings: [R
         else {
             throw LeccapParseError.malformed("recording URL")
         }
-        return RawRecording(
+        return SiteRecording(
             id: response.id,
             title: response.title,
             start: Date(timeIntervalSince1970: response.timestamp),
