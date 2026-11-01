@@ -1,0 +1,18 @@
+hash
+Hash Table
+redundancy
+B+
+ER
+denormalization
+dependency
+determines
+diagrams
+edu
+lookups
+normalization
+normalize
+relational
+removes
+schema
+trades
+www
