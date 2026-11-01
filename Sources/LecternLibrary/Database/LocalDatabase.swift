@@ -29,6 +29,8 @@ public struct LocalDatabase: Sendable {
 public enum LocalDatabaseError: Error, Equatable {
     /// No saved recording has this Leccap id.
     case unknownRecording(id: Int)
+    /// No running job has this id.
+    case jobNotRunning(id: Int)
     /// A stored value is not one the app can read, such as an unknown enum name.
     case invalidValue(column: String)
 }
