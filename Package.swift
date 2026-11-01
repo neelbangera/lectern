@@ -14,7 +14,11 @@ let package = Package(
         .target(name: "LecternCore"),
         .target(name: "LecternLeccap", dependencies: ["LecternCore"]),
         .target(name: "LecternPlayer", dependencies: ["LecternCore"]),
-        .target(name: "LecternTranscripts", dependencies: ["LecternCore"]),
+        .target(
+            name: "LecternTranscripts",
+            dependencies: ["LecternCore"],
+            resources: [.process("Resources/en-zipf.tsv")]
+        ),
         .target(name: "LecternSlides", dependencies: ["LecternCore"]),
         .target(
             name: "LecternLibrary",

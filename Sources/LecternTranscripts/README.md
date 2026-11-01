@@ -17,7 +17,12 @@ background: `docs/TRANSCRIPTION.md`. Plan: IMPLEMENTATION_PLAN.md §7.
   2. vocabulary check against the course glossary, with guards against
      changing ordinary words,
   3. owner corrections from `corrections.tsv`.
-  Returns cleaned segments and a change log.
+  Returns cleaned segments and a change log. Entry point:
+  `TranscriptCleanup.clean(_:context:)`; files are in [Cleanup/](Cleanup/README.md).
+- **Bundled word frequencies** in [Resources/](Resources/README.md):
+  `WordFrequency.englishZipf()` loads wordfreq's English Zipf values (words at
+  2.0 or more) for the cleanup and the vocabulary builder. The data is CC BY-SA
+  4.0, with attribution in that README.
 - **Vocabulary builder** (Swift port of `transcription/context.py`): ranks
   distinctive terms, acronyms, and names from slide text into
   `glossary.txt`, per-lecture term lists, and `names.txt`. Never overwrites
