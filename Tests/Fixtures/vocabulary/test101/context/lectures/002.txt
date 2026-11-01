@@ -1,0 +1,23 @@
+rows
+SQL Basics
+SELECT
+aggregates
+joins
+sid
+C++
+DB
+ER
+ORM
+SUM
+columns
+combine
+console
+deptId
+dept_id
+diagram
+Enrollments
+gpa
+Java
+mapping
+matching
+query

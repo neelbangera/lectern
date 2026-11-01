@@ -1,0 +1,23 @@
+relational
+DB
+ER
+edu
+Enrollments
+schema
+hash
+Hash Table
+relational model
+rows
+SELECT
+SQL
+ada
+aggregates
+attribute
+Basics
+Codd
+edgar
+Edgar Codd
+joins
+redundancy
+sid
+SQL Basics

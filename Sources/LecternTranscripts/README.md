@@ -21,7 +21,7 @@ background: `docs/TRANSCRIPTION.md`. Plan: IMPLEMENTATION_PLAN.md §7.
 - **Vocabulary builder** (Swift port of `transcription/context.py`): ranks
   distinctive terms, acronyms, and names from slide text into
   `glossary.txt`, per-lecture term lists, and `names.txt`. Never overwrites
-  `corrections.tsv`.
+  `corrections.tsv`. Code is in [Vocabulary/](Vocabulary/README.md).
 
 ## Never
 

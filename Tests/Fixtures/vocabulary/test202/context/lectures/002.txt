@@ -1,0 +1,20 @@
+routing
+Distance vector
+BGP
+routers
+LSAs
+OSPF
+algorithm
+autonomous
+boundary
+computes
+dijkstra
+dijkstra's
+exchanges
+floods
+infinity
+packet
+prefix
+protocols
+shortest
+topology

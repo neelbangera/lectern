@@ -1,0 +1,17 @@
+relational
+relational model
+Edgar Codd
+ada
+attribute
+DB
+char
+constraint
+domains
+edu
+enforce
+Enrollments
+identifies
+integer
+Lovelace
+schema
+tuple
