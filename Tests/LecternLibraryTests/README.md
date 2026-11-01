@@ -10,4 +10,7 @@ Unit tests for `LecternLibrary`. See [../README.md](../README.md) for what each 
 - `LocalDatabaseTestData.swift`: made-up recordings, a seeded in-memory database, and a temporary folder helper that removes itself. Used by the local database tests.
 - `LibraryPublisherTests.swift`: the publisher against a bare repository in a temporary folder: batching, debounce, final-transcript and hidden-section filtering, `git mv` renames, offline retry, and path safety. Waits use a fake clock.
 - `PublishingTestSupport.swift`: the temporary checkout and bare remote, and the fake clock, for the publisher tests only.
+- `MigrationTranscriptTests.swift`, `MigrationNamingTests.swift`, `MigrationPlanTests.swift`, `MigrationWriteTests.swift`: the migration from `lecture-transcripts` (T-23), on made-up old folders in temporary folders. The write step is tested only there.
+- `MigrationTestData.swift`: made-up old folder, transcripts, and a fake recording link that must never reach the output. Used by the migration tests.
+- `MigrationDryRunTests.swift`: the dry run against the owner's real folder. It does nothing unless `LECTERN_MIGRATION_DRY_RUN=1` is set, and it prints the summary only.
 - `LecternLibraryTests.swift`: smoke test that the target builds.
