@@ -4,7 +4,8 @@
 
 New session? Read [docs/OVERVIEW.md](docs/OVERVIEW.md) (product and
 decisions), [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
-(architecture and milestones), and [docs/HANDOFF.md](docs/HANDOFF.md)
+(architecture and milestones), [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md)
+(task cards and worker rules), and [docs/HANDOFF.md](docs/HANDOFF.md)
 (history). Each folder under `Sources/`, `Tests/`, and `tools/` has a README
 saying what belongs there; keep it current when you change that folder.
 
@@ -35,3 +36,9 @@ isn't part of Lectern's plans. Its naming rules (`identity-derivation.ts`)
 and queue design are worth porting. Leccap findings are in
 `docs/LECCAP_NOTES.md`; update that file when you learn something new about
 Leccap.
+
+## Build and test
+
+- `swift build`, `swift test` (Swift Testing; XCTest isn't installed).
+- `tools/build-app.sh debug && open build/Lectern.app` to run the app.
+- The first build in a fresh worktree compiles GRDB (about 8 minutes).

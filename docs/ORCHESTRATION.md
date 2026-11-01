@@ -1,0 +1,363 @@
+# Orchestration guide and task cards
+
+For an **orchestrator agent** that hands tasks to worker agents (for example
+Haiku for narrow tasks, stronger models for hard ones), each in its own T3
+Code worktree. Read [OVERVIEW.md](OVERVIEW.md) and
+[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) first.
+
+## Model tiers
+
+| Tier | Model | Use for |
+| --- | --- | --- |
+| **H** | Haiku 4.5 (`claude-haiku-4-5`) | Pure functions with fixtures and an answer key; formatting; small scripts with a fixed interface |
+| **S** | Sonnet 5.5 (`claude-sonnet-5-5`) | Multi-file work, ports needing judgment, storage, queues, subprocesses |
+| **O** | Opus 5.5 (`claude-opus-5-5`) | Apple frameworks with unknowns (AVFoundation sync, WebKit sessions, OAuth), debugging without Xcode |
+
+The orchestrator itself should be **S or O**. If an H task fails its "done
+when" check twice, reassign it to S rather than retrying.
+
+## Rules every worker gets (paste into each task)
+
+1. Work only in the files and folders the card lists. Don't edit
+   `Package.swift`, other targets, or shared fixtures unless the card says
+   so. Ask the orchestrator if you need to.
+2. Before finishing, run the card's check command (always at least
+   `swift build` plus the listed tests), and report the output.
+3. Update the README of every folder you changed if what it contains
+   changed.
+4. Never commit media, real recording URLs or keys, site keys, cookies,
+   tokens, emails, or real transcript text. Fixtures are fake. Real captures
+   in `~/Documents/lectern/media/` (git-ignored, absent from worktrees; use
+   absolute paths) are for manual checks only.
+5. No Claude, cloud, or network calls from code or scripts, except the ones
+   the card names (Leccap, Canvas, S3, Google Drive, GitHub).
+6. `~/Documents/lecture-transcripts` is read only.
+7. Tests use Swift Testing (`import Testing`). XCTest isn't installed. Tests
+   that read timestamps use the `America/Detroit` time zone.
+8. Keep public APIs small and documented with a one-line doc comment. Match
+   existing style.
+9. Final report: what changed (files), check output, anything unfinished or
+   uncertain.
+
+## Practical notes for the orchestrator
+
+- **Build time:** the first `swift build` in a fresh worktree compiles GRDB
+  (about 8 minutes on this Mac). Workers on targets that don't need
+  `LecternLibrary` can iterate with `swift build --target <Target>`, but must
+  run the full `swift build && swift test` once before reporting.
+- **Merging:** merge one task at a time into `main`; rebuild and run `swift
+  test` on `main` after each merge. Resolve `Package.swift` changes yourself.
+- **Parallel safety:** tasks in the same wave touch different folders. Two
+  tasks that both need a new file in `LecternCore/Models/` should be
+  sequenced, not parallel.
+- **Owner time:** the owner prefers short, plain updates and dislikes long
+  waits and wasted usage. Don't poll; don't run long jobs without a reason;
+  ask before anything that costs money or uploads data.
+
+## Status
+
+| Done | Item |
+| --- | --- |
+| ✅ | **T-00 M0 skeleton:** `Package.swift` (8 targets, 5 test targets, GRDB 7), placeholder sources, smoke tests, `tools/build-app.sh` |
+| ✅ | **T-01 fixtures (part 1):** Canvas, two site pages with naming answer keys, product API (ready and pending), Okta expiry page. See `Tests/Fixtures/README.md` |
+
+## Dependency waves
+
+```text
+Wave 1 (parallel):  T-02 models  ·  T-06 deck names  ·  T-07 cleanup fixture  ·  T-11 player prototype
+                    T-12 slide text  ·  T-18 parakeet helper  ·  T-20a Google Cloud setup (owner)
+Wave 2 (parallel):  T-03 parsing  ·  T-04 naming  ·  T-08 repeat filter  ·  T-13 library files  ·  T-14 database
+Wave 3:             T-05 sections  ·  T-09 vocab check  ·  T-10 vocab builder  ·  T-15 job queue  ·  T-19 audio
+Wave 4:             T-16 UMich session  →  T-17 discovery  ·  T-20 Google sign-in  →  T-21 slide sync
+Wave 5:             T-22 publish  ·  T-23 migration  ·  T-24 app shell and onboarding
+Wave 6:             T-25 end to end wiring  ·  T-26 polish
+```
+
+---
+
+## Task cards
+
+Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
+**done when**.
+
+### T-02 Core models · H · depends: none
+- **Touch:** `Sources/LecternCore/Models/` (new), `Tests/LecternCoreTests/`.
+- **Do:** Define `Codable`, `Sendable`, `Hashable` value types from
+  IMPLEMENTATION_PLAN.md §3: `Course`, `Recording` (+ `RecordingKind`
+  lecture/discussion, `TranscriptState` none/temporary/final),
+  `DiscussionChoice` (all, none, section(String)), `Rect` (x, y, w, h in
+  pixels plus `normalized(in:)`), `PlaybackInfo` (mp4URL, frameSize,
+  videoRect?, slidesRect?, slideTimes [(n, seconds)], whiteboard
+  [(file, seconds)] + folder URL, captions), `TranscriptSegment` (start,
+  end?, text, source leccap/parakeet), `SlideDeck`. No parsing logic here.
+- **Done when:** `swift build && swift test --filter LecternCoreTests`
+  passes with round-trip encode/decode tests for each type.
+
+### T-03 Leccap and Canvas parsing · H · depends: T-02
+- **Touch:** `Sources/LecternLeccap/Parsing/`, `Tests/LecternLeccapTests/`.
+- **Do:** Pure functions:
+  - `parseCanvasCourses(_ data: Data) -> [CanvasCourse]` (strip
+    `while(1);`, keep code, id, term name trimmed),
+  - `findRecordingsTool(tabsData:) -> URL path?` (label "Lecture
+    Recordings", any tool id),
+  - `parseSitePage(html:) -> (title: String, recordings: [RawRecording])`
+    (extract `var recordings = [...]`, handle `\/` escapes),
+  - `parseProduct(_ data: Data) -> PlaybackInfo` (MP4 URL = `https:` +
+    mediaPrefix + sitekey + "/" + movie_exported_name + ".mp4"; rects from
+    `movie_exported_*` only when `_present` is 1; whiteboard from the
+    `writing-surface` aux source; captions),
+  - `isSessionExpired(responseBody:finalURL:) -> Bool` (Okta page or
+    redirect host contains `okta`).
+- **Done when:** tests over every file in `Tests/Fixtures/` pass (add fixtures
+  to the test target's resources by asking the orchestrator to edit
+  `Package.swift`, or read them via `#filePath`-relative paths).
+
+### T-04 Naming rules · H · depends: T-02
+- **Touch:** `Sources/LecternCore/Naming/`, `Tests/LecternCoreTests/`.
+- **Do:** Implement IMPLEMENTATION_PLAN.md §3 rules 1–6 as pure functions
+  over a course's raw recordings: kind and section from `fileUnder` (both
+  formats), junk, numbering, topic (title → deck topic → "Untitled"),
+  instructor, display name, subtitle, library id, rename override. Inputs:
+  course code and term, raw recordings (id, title, timestamp, fileUnder),
+  optional `[lectureNumber: topic]` from decks, optional renames.
+- **Done when:** output for `site-page-101.html` and `site-page-202.html`
+  exactly matches `site-page-101.expected.json` and
+  `site-page-202.expected.json`, plus a test that a deck topic replaces
+  "Untitled" and a rename overrides the display name. (Tests may decode the
+  site page JSON with a small helper rather than waiting for T-03.)
+
+### T-05 Section rules and prompt data · H · depends: T-04
+- **Touch:** `Sources/LecternCore/Sections/`, `Tests/LecternCoreTests/`.
+- **Do:** From a course's recordings: list sections with kind and usual
+  weekday(s) and time (mode of local start times), `needsSectionChoice`
+  (more than one discussion section), and a filter: given a
+  `DiscussionChoice`, which recordings are visible, processed, and
+  published (lectures always; junk never; discussions only for the chosen
+  section, all, or none). Also detect "new section appeared" given a
+  previously offered list.
+- **Done when:** matches the `course.sections` and `needsSectionChoice`
+  blocks in both expected files, and filter tests pass for all/none/section.
+
+### T-06 Slide deck name mapping · H · depends: none
+- **Touch:** `Sources/LecternCore/Slides/`, `Tests/LecternCoreTests/`.
+- **Do:** Parse instructor file names into lecture ranges and a standard file
+  stem. Real examples: `lec01-intro.pdf` → 1, `01-intro`;
+  `lec02-lec03_ER.pdf` → 2–3; `lec04-reln.pdf` → 4;
+  `lec05-ER2reln.pdf` → 5; `lec06-RA.pdf` → 6; `lec07-lec8-SQL.pdf` → 7–8,
+  `07-08-…`. Discussion decks like `01-er-diagrams-p1-intro.pdf`,
+  `05.5-midterm-review.pdf`. Non-lecture decks (`midterm-review.pdf`) map to
+  no lecture. The topic for the stem comes from a supplied deck title (first
+  slide's text, from T-12) when the file name is an abbreviation; slugify it
+  (`Relational Algebra` → `relational-algebra`).
+- **Done when:** table-driven tests for all examples above pass.
+
+### T-07 Cleanup fixture and reference output · S · depends: none
+- **Touch:** `Tests/Fixtures/` (new files only), `transcription/` (only to
+  add input/output path flags if needed; keep default behavior).
+- **Do:** Write a short **made-up** Leccap-style transcript
+  `leccap-transcript.md` (`[mm:ss] text` lines, about 80 lines) that
+  includes: a 3+ word loop repeated 4+ times, a 1-word loop ("Okay.") 6+
+  times, a real stutter, misheard course terms for a fake glossary
+  ("MangoDB", a misspelled fake instructor name), and normal repetition that
+  must survive. Add `glossary.txt`, `names.txt`, `corrections.tsv` for the
+  fake course. Run the Python reference (`transcription/fix_transcript.py`)
+  on it and save `leccap-transcript.cleaned.md` and
+  `leccap-transcript.changes.txt`.
+- **Done when:** the files exist, contain no real data, and the README in
+  `Tests/Fixtures` lists them with the exact command used.
+
+### T-08 Repeat filter in Swift · H · depends: T-02, T-07
+- **Touch:** `Sources/LecternTranscripts/Cleanup/RepeatFilter.swift`,
+  `Tests/LecternTranscriptsTests/`.
+- **Do:** Port the repeat filter from `transcription/fix_transcript.py`
+  exactly (3+ word phrase repeated 3+ times in a row, or 1–2 words 5+ times →
+  one copy), on `[TranscriptSegment]`, returning segments plus change
+  records.
+- **Done when:** on the T-07 fixture, the loop removals match the Python
+  `.changes.txt` entries of that kind, and unit tests cover edge cases
+  (normal repetition kept).
+
+### T-09 Vocabulary check and corrections in Swift · S · depends: T-08
+- **Touch:** `Sources/LecternTranscripts/Cleanup/`,
+  `Sources/LecternTranscripts/Resources/` (new), `Tests/LecternTranscriptsTests/`.
+- **Do:** Port the vocabulary check (fuzzy matching against glossary and
+  names, with the same guards) and `corrections.tsv` handling. Python uses
+  `rapidfuzz` and `wordfreq`. Implement the needed fuzzy ratio in Swift and
+  ship a word-frequency list as a bundled resource (export from `wordfreq`
+  with a one-off script in `tools/`; ask the orchestrator to add the
+  resource to `Package.swift`).
+- **Done when:** full Swift cleanup of the T-07 fixture produces exactly
+  `leccap-transcript.cleaned.md` and the same change list.
+
+### T-10 Vocabulary builder in Swift · S · depends: T-12
+- **Touch:** `Sources/LecternTranscripts/Vocabulary/`, tests.
+- **Do:** Port `transcription/context.py`: rank distinctive terms, acronyms,
+  and names from slide text (Markdown from T-12) into `glossary.txt`,
+  per-lecture lists, `names.txt`; create `corrections.tsv` only if missing.
+- **Done when:** on generated slide-text fixtures, output matches the Python
+  script's output for the same input (add those fixtures).
+
+### T-11 Player prototype (M1) · O · depends: none
+- **Touch:** `Sources/LecternPlayer/`, `Sources/LecternApp/` (a temporary
+  dev window), `docs/PLAYER_NOTES.md` (new).
+- **Do:** Everything in [PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md). Use
+  `Tests/Fixtures/product.json` shapes; for real playback read the local
+  dev config and saved response under `~/Documents/lectern/media/`. Define
+  any temporary model types locally in `LecternPlayer`, then switch to
+  T-02's types after it merges.
+- **Done when:** the brief's "done when" list, demonstrated with
+  `tools/build-app.sh debug && open build/Lectern.app`.
+
+### T-12 Slide text extraction · H · depends: none
+- **Touch:** `Sources/LecternSlides/TextExtraction/`,
+  `Tests/LecternSlidesTests/`, `Tests/Fixtures/slides/` (new).
+- **Do:** PDFKit: PDF → Markdown with `## Slide N` per page, trimmed
+  whitespace, empty pages kept as empty sections; also return the first
+  slide's title line (for T-06). Generate 2–3 tiny fake PDFs for fixtures
+  (for example with a script in `tools/` using PDFKit or `cupsfilter`).
+- **Done when:** extraction tests on the fixture PDFs pass.
+
+### T-13 Library file generation · H · depends: T-02
+- **Touch:** `Sources/LecternLibrary/Files/`, `Tests/LecternLibraryTests/`.
+- **Do:** Pure functions producing text: lecture and discussion Markdown
+  (YAML front matter exactly as in [COURSE_REPO.md](COURSE_REPO.md), then
+  `# title`, `## Transcript`, `[mm:ss]` or `[h:mm:ss]` lines), course
+  `README.md` index (table of lectures and discussions with date, topic,
+  links), root `README.md`, and relative paths
+  (`fall-2026/eecs484/lectures/05-mapping-er-to-relational.md`). Slugs:
+  lowercase, ASCII, hyphens.
+- **Done when:** golden-file tests (expected outputs written by hand in the
+  test target) pass.
+
+### T-14 Local database · S · depends: T-02
+- **Touch:** `Sources/LecternLibrary/Database/`, `Tests/LecternLibraryTests/`.
+- **Do:** GRDB `DatabaseQueue` at a given path (tests use in-memory),
+  migrations for courses, recordings, playback cache (JSON blob), settings
+  (discussion choice, slide folder per course), renames, jobs (for T-15).
+  Small repository APIs: upsert recordings, list by course, update
+  transcript state, get/set settings.
+- **Done when:** migration and CRUD tests pass; reopening a file database
+  keeps data.
+
+### T-15 Job queue and scheduler · S · depends: T-14
+- **Touch:** `Sources/LecternWorker/`, tests (add a `LecternWorkerTests`
+  target via the orchestrator).
+- **Do:** Durable jobs (kind, key, state, attempts, next run, last error),
+  dedupe by (kind, key), exponential backoff, a runner with concurrency 1
+  per kind and an injectable executor; a scheduler that enqueues periodic
+  jobs. No real job bodies yet. Model it on the extension's Go queue
+  (`../lecture-transcripts-extension/uploader/internal/queue/`).
+- **Done when:** tests for enqueue/dedupe/retry/backoff/restart recovery
+  pass with a fake clock.
+
+### T-16 UMich session (WebKit) · O · depends: T-03
+- **Touch:** `Sources/LecternLeccap/Session/`, a dev menu item in
+  `Sources/LecternApp/`.
+- **Do:** Persistent `WKWebsiteDataStore(forIdentifier:)`; a sign-in view
+  that opens Canvas and reports success when `/api/v1/users/self` returns
+  200; a hidden worker `WKWebView` that runs `fetch` via
+  `callAsyncJavaScript` on Canvas or Leccap origins and returns body and
+  final URL; expiry detection with T-03's `isSessionExpired`. Requires the
+  owner to sign in once (UMich and Duo) when testing.
+- **Done when:** in the built app, after sign-in, a dev action prints the
+  owner's current course codes and the number of recordings in one Leccap
+  course, and relaunching keeps the session. Record in
+  `docs/LECCAP_NOTES.md` whether plain `URLSession` with copied cookies
+  passes Cloudflare.
+
+### T-17 Discovery · S · depends: T-16, T-04, T-05, T-14
+- **Touch:** `Sources/LecternLeccap/Discovery/`, tests with fakes.
+- **Do:** Canvas courses → courses with the recordings tool → first contact
+  (open the tool page so Canvas signs the LTI launch; read recordings; one
+  product call for `sitekey`) → periodic site page fetch → upsert recordings
+  with names and section rules → return new recordings. One request at a
+  time, polite delays, never call `statsURL`.
+- **Done when:** unit tests with a fake fetcher pass, and a manual run lists
+  real EECS 484 and 491 recordings with correct names.
+
+### T-18 Parakeet helper · H · depends: none
+- **Touch:** `tools/parakeet/`.
+- **Do:** `transcribe.py` as specified in `tools/parakeet/README.md` (inline
+  `uv` dependencies, model `mlx-community/parakeet-tdt-0.6b-v2`, JSON
+  segments with word timestamps). Start from
+  `~/Documents/lectern/media/benchmark/eng_parakeet.py`.
+- **Done when:** `uv run tools/parakeet/transcribe.py
+  ~/Documents/lectern/media/benchmark/audio.m4a /tmp/out.json` finishes in
+  under 5 minutes and the JSON validates against the README's shape. Don't
+  commit the output.
+
+### T-19 Audio fetch and compression · S · depends: T-15
+- **Touch:** `Sources/LecternTranscripts/Audio/` (or `LecternWorker` jobs as
+  the orchestrator decides).
+- **Do:** Download only the audio track from the S3 MP4 (`ffmpeg -vn -c:a
+  copy` over HTTP), then compress to speech quality (mono, low bitrate, for
+  example AAC 32 kbps or Opus), with timeouts and a check for missing
+  `ffmpeg`. Then run the Parakeet helper (T-18) and parse its JSON into
+  segments.
+- **Done when:** a manual run on the real lecture produces a compressed file
+  of about 15–20 MB and a temporary transcript.
+
+### T-20a Google Cloud project · owner, with an S agent writing steps
+- **Do:** Write `docs/SETUP.md` with exact steps: create project, enable
+  Drive API, OAuth consent (internal or external testing), create client
+  (desktop or iOS/macOS type), choose scope. The owner follows them and
+  stores the client id in an ignored local config.
+
+### T-20 Google sign-in and Drive client · O · depends: T-20a
+- **Touch:** `Sources/LecternSlides/Google/`.
+- **Do:** OAuth 2.0 with PKCE (`ASWebAuthenticationSession` with a custom
+  scheme registered in `tools/build-app.sh`'s Info.plist, or a loopback
+  redirect), token refresh, Keychain storage, minimal Drive client
+  (`files.list` by folder, `files.get` metadata, download, export Google
+  Slides to PDF).
+- **Done when:** in the built app, the owner signs in and a dev action lists
+  the EECS 484 slide folder. Record whether Google forces re-sign-in after 7
+  days.
+
+### T-21 Slide sync · S · depends: T-20, T-06, T-12, T-14
+- **Touch:** `Sources/LecternSlides/Sync/`.
+- **Do:** Per course folder, diff by file id and `modifiedTime`, download
+  new or changed files, convert `.pptx` with LibreOffice if present (else
+  report), extract text (T-12), map names (T-06), store deck records,
+  trigger vocabulary refresh and topic fill-in.
+- **Done when:** unit tests with a fake Drive client pass, and a manual sync
+  of EECS 484 produces the same decks as `~/Documents/lecture-transcripts`.
+
+### T-22 Publishing to lectern-library · S · depends: T-13
+- **Touch:** `Sources/LecternLibrary/Publishing/`.
+- **Do:** Write generated files into a checkout path, `git add`, commit with
+  a clear message, `git push`, via `/usr/bin/git` subprocesses; batch and
+  debounce; retry when offline; `git mv` on renames; never publish temporary
+  transcripts or hidden sections.
+- **Done when:** tests against a temporary local bare repository pass
+  (commit and push happen, file layout correct).
+
+### T-23 Migration from lecture-transcripts · S · depends: T-04, T-06, T-12, T-13, T-22
+- **Touch:** `Sources/LecternLibrary/Migration/` (and a dev action).
+- **Do:** Read `~/Documents/lecture-transcripts` (read only), merge plain and
+  timestamped transcripts into one file per lecture with front matter, map
+  slides and extract text, discussions only for the chosen section, generate
+  indexes, write into `~/Documents/lectern-library`. Show a dry-run summary
+  before writing; push only after the owner approves.
+- **Done when:** the dry run lists every EECS 484 and 491 item with its new
+  path, and after approval `lectern-library` on GitHub shows both courses.
+
+### T-24 App shell and onboarding · S · depends: T-05, T-14, T-16
+- **Touch:** `Sources/LecternApp/`.
+- **Do:** Library window (courses sidebar, recordings list with standard
+  names and transcript state, "Show hidden", "Show all sections"),
+  onboarding (UMich sign-in → courses → discussion section per course →
+  Google sign-in and folders), Settings, banners. Player window hosts T-11.
+- **Done when:** a fresh launch walks through onboarding and shows the real
+  library; relaunch skips onboarding.
+
+### T-25 End-to-end wiring · O · depends: T-15, T-17, T-19, T-21, T-22, T-24
+- **Do:** Connect real job bodies: discover → resolve → fetch audio →
+  temporary transcript → check captions → final transcript (cleanup) →
+  publish; slide sync on schedule. Verify the temporary → final swap on a
+  fresh lecture.
+- **Done when:** the manual checklist in IMPLEMENTATION_PLAN.md §12 passes.
+
+### T-26 Polish · S · depends: T-25
+- Error states, layout memory per course, launch checks for `ffmpeg`, `uv`,
+  `git`, and LibreOffice, and documentation updates.

@@ -271,10 +271,12 @@ logs/                          no transcript text, no tokens
 
 - Apple frameworks: SwiftUI, AVFoundation, AVKit, WebKit,
   AuthenticationServices, PDFKit, Security (Keychain), SQLite3.
-- **Database:** GRDB.swift (mature SQLite wrapper, migrations), unless
-  avoiding dependencies is preferred, in which case a thin wrapper over
-  SQLite3. SwiftData is avoided because of macro/Xcode uncertainty with
-  Command Line Tools.
+- **Database: GRDB.swift 7** (decided 2026-10-31; SQLite wrapper with
+  migrations and Codable records). Verified to build with Command Line Tools
+  in M0. Only `LecternLibrary` depends on it. SwiftData is avoided (macro and
+  Xcode uncertainty).
+- **Tests: Swift Testing** (`import Testing`, `@Test`, `#expect`). XCTest is
+  not available with Command Line Tools only.
 - **External tools:** `ffmpeg` (Homebrew, installed), `uv` (installed) for the
   Parakeet helper, `git`, optional LibreOffice for `.pptx`.
 - Check at launch for missing tools and show a clear message.
@@ -294,12 +296,14 @@ logs/                          no transcript text, no tokens
 
 ## 13. Milestones
 
+Task-level breakdown for agents: [ORCHESTRATION.md](ORCHESTRATION.md).
+
 Each is a mergeable unit, roughly in order; ★ marks ones that can run in
 parallel in separate T3 Code worktrees.
 
 | # | Milestone | Done when |
 | --- | --- | --- |
-| M0 | **Skeleton:** `Package.swift`, empty targets, `tools/build-app.sh` makes `Lectern.app`, CI-free test run | `swift build` and `swift test` pass; app opens an empty window |
+| M0 ✅ | **Skeleton:** `Package.swift`, empty targets, `tools/build-app.sh` makes `Lectern.app`, smoke tests (done 2026-10-31) | `swift build` and `swift test` pass; app opens an empty window |
 | M1 ★ | **Player prototype** ([PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md)) from a local config and a saved product response | streams lecture 01 with camera, slides, whiteboard panels and a clickable transcript |
 | M2 ★ | **Core rules:** models, naming, section and junk rules, with tests | all naming cases from both courses pass |
 | M3 ★ | **Transcript cleanup in Swift** + vocabulary builder, matching the Python output on lecture 01 | same changes as `fix_transcript.py` |

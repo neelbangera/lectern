@@ -1,0 +1,103 @@
+{
+ "id": 900001,
+ "title": "01 Intro, Exampleson",
+ "date": "9/1/2026",
+ "sitekey": "testsitekey0000000",
+ "sitename": "TEST 101 - Fall 2026",
+ "orgLogo": null,
+ "enable_playlist": 1,
+ "show_site_title": 1,
+ "recordingkey": "AbCdEf",
+ "description": "[No Description]",
+ "statsURL": "/leccap_api/view/update/testsitekey0000000/900001",
+ "error": null,
+ "published": true,
+ "sendPostInterval": 1000,
+ "canManage": false,
+ "viewerUID": "FAKEVIEWERUID",
+ "search_token": null,
+ "mediaPrefix": "//s3.amazonaws.com/leccap.example.invalid/media/",
+ "info": {
+  "products": [
+   {
+    "movie_exported_video_layout": "custom",
+    "audio_waveform_image": null,
+    "grind_time_total": 700,
+    "movie_length_as_recorded": 120.5,
+    "audio_detect_end": null,
+    "audio_detected": null,
+    "movie_exported_width": 1920,
+    "movie_exported_slides_present": 1,
+    "force_lecture_copy_complete": 1,
+    "slides_folder": "1700000000-000-O-c0-tok12345",
+    "movie_exported_duration": 120.5,
+    "movie_exported_video_left": 0,
+    "movie_exported_video_width": 640,
+    "has_aux_sources": 0,
+    "movie_exported_filesize": 20000000,
+    "product_total_filesize": 20010000,
+    "movie_type": "mp4",
+    "preservation_movie_name": null,
+    "grinder_build": 268,
+    "movie_exported_name": "1700000000-000-O-c0-13",
+    "audio_waveform_map": "1700000000-000-O-c0-waveform.audiomap",
+    "grinder_version": 9,
+    "movie_exported_video_top": 0,
+    "raw_total_filesize": 40000000,
+    "grinder_sha_short": "0000000",
+    "movie_exported_audio_bitrate_kbps": 96,
+    "movie_exported_height": 800,
+    "audio_detect_start": null,
+    "preservation_slides_size": 1000000,
+    "movie_exported_video_height": 480,
+    "audio_length": null,
+    "movie_exported_video_present": 1,
+    "slide_count": null,
+    "movie_exported_visual_bitrate_kbps": 1300,
+    "has_content_motion": 1,
+    "thumbnail_count": null,
+    "movie_audio_channel_count": 4,
+    "movie_exported_slides_left": 640,
+    "movie_exported_slides_width": 1280,
+    "movie_exported_slides_height": 800,
+    "movie_exported_slides_top": 0,
+    "used_content_motion": null,
+    "used_movie_visual_bitrate_fallback": null,
+    "viewer_name": "Video and Slides (720p max)",
+    "codec_id": 13,
+    "codec_order": 30,
+    "codec_description": "Video and slides at standard system quality."
+   }
+  ],
+  "thumbnails_folder": "1700000000-000-O-c0-tok12345",
+  "thumbnails": [
+   [
+    0,
+    0
+   ],
+   [
+    8,
+    33
+   ],
+   [
+    9,
+    37
+   ],
+   [
+    25,
+    101
+   ],
+   [
+    30,
+    120
+   ]
+  ],
+  "aux_sources": [],
+  "captionStatus": "processing",
+  "captions": [],
+  "cid": 100001,
+  "words": [],
+  "words_reviewed": false,
+  "showWhiteboard": false
+ }
+}

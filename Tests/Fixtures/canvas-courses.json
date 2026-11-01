@@ -1,0 +1,47 @@
+while(1);[
+ {
+  "id": 100001,
+  "course_code": "TEST 101 FA 2026",
+  "name": "TEST 101 FA 2026",
+  "term": {
+   "name": "Fall 2026 "
+  },
+  "start_at": null
+ },
+ {
+  "id": 100002,
+  "course_code": "TEST 202 001 FA 2026",
+  "name": "TEST 202 001 FA 2026",
+  "term": {
+   "name": "Fall 2026 "
+  },
+  "start_at": null
+ },
+ {
+  "id": 100003,
+  "course_code": "LANG 300 001 FA 2026",
+  "name": "LANG 300 001 FA 2026",
+  "term": {
+   "name": "Fall 2026 "
+  },
+  "start_at": null
+ },
+ {
+  "id": 100004,
+  "course_code": "OLD 100 600 WN 2026",
+  "name": "OLD 100 600 WN 2026",
+  "term": {
+   "name": "Winter 2026"
+  },
+  "start_at": "2026-01-05T05:00:00Z"
+ },
+ {
+  "id": 100005,
+  "course_code": "Running Club",
+  "name": "Running Club",
+  "term": {
+   "name": "No Term"
+  },
+  "start_at": "2016-08-24T01:20:00Z"
+ }
+]

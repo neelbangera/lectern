@@ -1,19 +1,29 @@
 # Fixtures
 
-Synthetic or scrubbed test data shared by the test targets.
+Synthetic test data shared by the test targets. **Everything here is fake:**
+course codes (`TEST 101`, `TEST 202`), ids, keys, names (`Exampleson`), and
+transcript text. The shapes match the real responses documented in
+`docs/LECCAP_NOTES.md`. Never copy real values in; real captures stay in
+`media/` (git-ignored).
 
-Planned files:
+Tests that read timestamps must use the **`America/Detroit`** time zone.
 
-- `canvas-courses.json`, `canvas-tabs.json`: Canvas API responses (fake ids).
-- `site-page-484.html`, `site-page-491.html`: Leccap site pages with an
-  embedded `var recordings = [...]`, covering both `fileUnder` formats
-  (`Lecture - 001` and `EECS 491 011`), junk titles, missing lecture numbers,
-  and several discussion sections.
-- `product.json`: a product API response with fake keys, a short caption
-  list, panel rectangles, thumbnails, and a small whiteboard image list.
-- `leccap-transcript.md`: a short made-up transcript with repeated loops and
-  misspelled course terms, plus the expected cleaned output.
-- `slides/`: tiny generated PDFs for text extraction tests.
+| File | Shape of | Used for |
+| --- | --- | --- |
+| `canvas-courses.json` | `GET /api/v1/courses?...&include[]=term`, with the `while(1);` prefix | course list parsing, current-term filter |
+| `canvas-tabs-with-recordings.json` | `GET /api/v1/courses/<id>/tabs`, includes "Lecture Recordings" tool 1262 | finding the Leccap tab |
+| `canvas-tabs-without-recordings.json` | same, without the tool | courses with no recordings are skipped |
+| `site-page-101.html` | Leccap site page with `var recordings = [...]` (escaped `\/` like the real page); `Lecture - 001` / `Discussion - 012` format; junk titles (`DISREGARD`, `Empty Lecture`); untitled lectures; a discussion titled "Lecture recorded on…"; a lecture with captions not ready; a different instructor | recording parsing and naming |
+| `site-page-101.expected.json` | expected kind, section, junk, number, topic, instructor, display name, library id per recording | naming rules answer key (M2) |
+| `site-page-202.html` | site page in the `TEST 202 011` format (no kind word): one lecture section and four discussion sections, two sharing Fri 12:30 | section rules, discussion prompt |
+| `site-page-202.expected.json` | expected naming and sections, `needsSectionChoice: true` | answer key (M2) |
+| `product.json` | product API response: panel rectangles, thumbnails `[n, seconds]`, whiteboard images, captions with loops and a misheard term ("MangoDB") | PlaybackInfo parsing, player, cleanup |
+| `product-captions-pending.json` | same with `captionStatus: processing`, no captions, no whiteboard | caption polling, no-whiteboard case |
+| `okta-redirect.html` | the page a request gets when the session expired | expiry detection |
 
-Build these from the real captures in `media/har/` by replacing every
-identifier and all transcript text. Never copy real values in.
+Still to add (see `docs/ORCHESTRATION.md`):
+
+- `leccap-transcript.md` + `leccap-transcript.cleaned.md` + `.changes.txt`:
+  a made-up transcript and the Python reference output, for cleanup parity
+  (task T-07).
+- `slides/`: tiny generated PDFs for text extraction (task T-12).

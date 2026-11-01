@@ -131,21 +131,11 @@ make Claude/cloud calls from scripts without asking the owner.
 - `DESIGN.md`: color tokens with light and dark modes, if the two tools should
   look related.
 
-## Suggested parallel tasks (one T3 Code session each)
+## Next work
 
-The framework is decided, so these can start now. Each one needs its own worktree, and
-worktrees need at least one commit in the repo.
-
-1. **Ingest (in `lectern`):** research is done (LECCAP_NOTES.md, "Leccap
-   API"). Build the in-app sign-in, Canvas course discovery, recording list
-   parsing, product API client, and standard naming in Swift. See
-   [LIBRARY_AND_INGEST.md](LIBRARY_AND_INGEST.md).
-2. **Player prototype (in `lectern`):** see
-   [PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md).
-3. **Transcript cleanup (in `lectern`):** wire `transcription/context.py` and
-   `transcription/fix_transcript.py` into the app's worker: when Leccap's
-   captions appear (product API), clean them and save the result. Port to
-   Swift or run the scripts as a helper.
+M0 (the package skeleton) and the first fixtures are done. All remaining work
+is broken into task cards with model tiers and dependency waves in
+[ORCHESTRATION.md](ORCHESTRATION.md).
 
 ## Owner preferences
 

@@ -1,7 +1,9 @@
 # Sources
 
-The Lectern macOS app, as Swift package targets (one folder per target). No
-code yet; see [../docs/IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md).
+The Lectern macOS app, as Swift package targets (one folder per target,
+declared in `../Package.swift`). Each target has only a placeholder file so
+far; see [../docs/IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) and
+[../docs/ORCHESTRATION.md](../docs/ORCHESTRATION.md).
 
 | Target | Job | Depends on |
 | --- | --- | --- |

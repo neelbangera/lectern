@@ -1,0 +1,237 @@
+{
+ "_note": "Expected naming for site-page-202.html (fileUnder without a kind word: 001-009 lecture, 010+ discussion), no slides, time zone America/Detroit.",
+ "course": {
+  "code": "TEST 202",
+  "slug": "test202",
+  "term": "Fall 2026",
+  "termSlug": "fall-2026",
+  "sections": [
+   {
+    "section": "001",
+    "kind": "lecture",
+    "usual": "Mon/Wed 10:30 AM"
+   },
+   {
+    "section": "011",
+    "kind": "discussion",
+    "usual": "Fri 11:30 AM"
+   },
+   {
+    "section": "012",
+    "kind": "discussion",
+    "usual": "Fri 12:30 PM"
+   },
+   {
+    "section": "013",
+    "kind": "discussion",
+    "usual": "Fri 1:30 PM"
+   },
+   {
+    "section": "016",
+    "kind": "discussion",
+    "usual": "Fri 12:30 PM"
+   }
+  ],
+  "needsSectionChoice": true
+ },
+ "recordings": [
+  {
+   "id": 100,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 1,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Lecture 01 · Untitled",
+   "libraryId": "test202/fall-2026/lecture/001"
+  },
+  {
+   "id": 101,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 2,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Lecture 02 · Untitled",
+   "libraryId": "test202/fall-2026/lecture/002"
+  },
+  {
+   "id": 102,
+   "kind": "discussion",
+   "section": "011",
+   "junk": false,
+   "number": 1,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 01 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/011/01"
+  },
+  {
+   "id": 103,
+   "kind": "discussion",
+   "section": "012",
+   "junk": false,
+   "number": 1,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 01 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/012/01"
+  },
+  {
+   "id": 104,
+   "kind": "discussion",
+   "section": "013",
+   "junk": false,
+   "number": 1,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 01 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/013/01"
+  },
+  {
+   "id": 105,
+   "kind": "discussion",
+   "section": "016",
+   "junk": false,
+   "number": 1,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 01 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/016/01"
+  },
+  {
+   "id": 106,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 3,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Lecture 03 · Untitled",
+   "libraryId": "test202/fall-2026/lecture/003"
+  },
+  {
+   "id": 107,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 4,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Lecture 04 · Untitled",
+   "libraryId": "test202/fall-2026/lecture/004"
+  },
+  {
+   "id": 108,
+   "kind": "discussion",
+   "section": "011",
+   "junk": false,
+   "number": 2,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 02 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/011/02"
+  },
+  {
+   "id": 109,
+   "kind": "discussion",
+   "section": "012",
+   "junk": false,
+   "number": 2,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 02 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/012/02"
+  },
+  {
+   "id": 110,
+   "kind": "discussion",
+   "section": "013",
+   "junk": false,
+   "number": 2,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 02 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/013/02"
+  },
+  {
+   "id": 111,
+   "kind": "discussion",
+   "section": "016",
+   "junk": false,
+   "number": 2,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 02 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/016/02"
+  },
+  {
+   "id": 112,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 5,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Lecture 05 · Untitled",
+   "libraryId": "test202/fall-2026/lecture/005"
+  },
+  {
+   "id": 113,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 6,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Lecture 06 · Untitled",
+   "libraryId": "test202/fall-2026/lecture/006"
+  },
+  {
+   "id": 114,
+   "kind": "discussion",
+   "section": "011",
+   "junk": false,
+   "number": 3,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 03 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/011/03"
+  },
+  {
+   "id": 115,
+   "kind": "discussion",
+   "section": "012",
+   "junk": false,
+   "number": 3,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 03 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/012/03"
+  },
+  {
+   "id": 116,
+   "kind": "discussion",
+   "section": "013",
+   "junk": false,
+   "number": 3,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 03 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/013/03"
+  },
+  {
+   "id": 117,
+   "kind": "discussion",
+   "section": "016",
+   "junk": false,
+   "number": 3,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 202 · Discussion 03 · Untitled",
+   "libraryId": "test202/fall-2026/discussion/016/03"
+  }
+ ]
+}

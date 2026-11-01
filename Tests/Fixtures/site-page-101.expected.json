@@ -1,0 +1,115 @@
+{
+ "_note": "Expected naming for site-page-101.html with no slide decks available and time zone America/Detroit. Untitled topics would be filled from slides when present.",
+ "course": {
+  "code": "TEST 101",
+  "slug": "test101",
+  "term": "Fall 2026",
+  "termSlug": "fall-2026",
+  "sections": [
+   {
+    "section": "001",
+    "kind": "lecture",
+    "usual": "Tue/Thu 4:29 PM"
+   },
+   {
+    "section": "012",
+    "kind": "discussion",
+    "usual": "Fri 12:29 PM"
+   }
+  ],
+  "needsSectionChoice": false
+ },
+ "recordings": [
+  {
+   "id": 1,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 1,
+   "topic": "Intro",
+   "instructor": "Exampleson",
+   "displayName": "TEST 101 · Lecture 01 · Intro",
+   "libraryId": "test101/fall-2026/lecture/001"
+  },
+  {
+   "id": 2,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 2,
+   "topic": "The Entity-Relationship Model",
+   "instructor": "Exampleson",
+   "displayName": "TEST 101 · Lecture 02 · The Entity-Relationship Model",
+   "libraryId": "test101/fall-2026/lecture/002"
+  },
+  {
+   "id": 3,
+   "kind": "discussion",
+   "section": "012",
+   "junk": true,
+   "number": null
+  },
+  {
+   "id": 4,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 3,
+   "topic": "The Entity-Relationship Model Continued",
+   "instructor": "Exampleson",
+   "displayName": "TEST 101 · Lecture 03 · The Entity-Relationship Model Continued",
+   "libraryId": "test101/fall-2026/lecture/003"
+  },
+  {
+   "id": 5,
+   "kind": "discussion",
+   "section": "012",
+   "junk": false,
+   "number": 1,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 101 · Discussion 01 · Untitled",
+   "libraryId": "test101/fall-2026/discussion/012/01"
+  },
+  {
+   "id": 6,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 4,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 101 · Lecture 04 · Untitled",
+   "libraryId": "test101/fall-2026/lecture/004"
+  },
+  {
+   "id": 7,
+   "kind": "discussion",
+   "section": "012",
+   "junk": false,
+   "number": 2,
+   "topic": "Untitled",
+   "instructor": null,
+   "displayName": "TEST 101 · Discussion 02 · Untitled",
+   "libraryId": "test101/fall-2026/discussion/012/02"
+  },
+  {
+   "id": 8,
+   "kind": "lecture",
+   "section": "001",
+   "junk": true,
+   "number": null
+  },
+  {
+   "id": 9,
+   "kind": "lecture",
+   "section": "001",
+   "junk": false,
+   "number": 5,
+   "topic": "Hash-based Indexing",
+   "instructor": "Otherprof",
+   "displayName": "TEST 101 · Lecture 05 · Hash-based Indexing",
+   "libraryId": "test101/fall-2026/lecture/005"
+  }
+ ]
+}

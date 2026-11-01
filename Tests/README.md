@@ -1,6 +1,8 @@
 # Tests
 
-Unit tests, one folder per target, run with `swift test`. No code yet; see
+Unit tests, one folder per target, run with `swift test`. Written with
+**Swift Testing** (`import Testing`); XCTest isn't available with Command
+Line Tools. Each target currently has one smoke test. See
 IMPLEMENTATION_PLAN.md §12.
 
 | Folder | Covers |

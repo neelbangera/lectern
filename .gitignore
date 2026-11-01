@@ -12,6 +12,9 @@ media/
 *.har
 
 # Tooling
+.build/
+.swiftpm/
+*.app
 .DS_Store
 .venv/
 node_modules/

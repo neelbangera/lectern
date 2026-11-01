@@ -1,0 +1,26 @@
+while(1);[
+ {
+  "id": "home",
+  "label": "Home",
+  "type": "internal",
+  "html_url": "/courses/100001"
+ },
+ {
+  "id": "syllabus",
+  "label": "Syllabus",
+  "type": "internal",
+  "html_url": "/courses/100001/assignments/syllabus"
+ },
+ {
+  "id": "context_external_tool_1262",
+  "label": "Lecture Recordings",
+  "type": "external",
+  "html_url": "/courses/100001/external_tools/1262"
+ },
+ {
+  "id": "context_external_tool_21621",
+  "label": "Teaching Evaluations",
+  "type": "external",
+  "html_url": "/courses/100001/external_tools/21621"
+ }
+]
