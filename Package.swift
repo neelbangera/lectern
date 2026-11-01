@@ -33,5 +33,6 @@ let package = Package(
         .testTarget(name: "LecternTranscriptsTests", dependencies: ["LecternTranscripts"]),
         .testTarget(name: "LecternSlidesTests", dependencies: ["LecternSlides"]),
         .testTarget(name: "LecternLibraryTests", dependencies: ["LecternLibrary"]),
+        .testTarget(name: "LecternWorkerTests", dependencies: ["LecternWorker"]),
     ]
 )

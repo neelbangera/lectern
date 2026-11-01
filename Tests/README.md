@@ -11,6 +11,7 @@ Line Tools. See IMPLEMENTATION_PLAN.md §12.
 | [LecternTranscriptsTests](LecternTranscriptsTests/) | Repeat filter, vocabulary check, corrections, parity with the Python scripts |
 | [LecternSlidesTests](LecternSlidesTests/) | Drive listing diff, slide text extraction, naming |
 | [LecternLibraryTests](LecternLibraryTests/) | Front matter, indexes, file layout, publish decisions, migration mapping |
+| [LecternWorkerTests](LecternWorkerTests/) | Job queue and scheduler |
 | [Fixtures](Fixtures/) | Shared synthetic test data |
 
 `LecternPlayer` and `LecternApp` are checked by hand with the milestone
