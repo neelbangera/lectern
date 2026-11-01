@@ -13,7 +13,8 @@ them into files Lectern and AI chats can use. Plan: IMPLEMENTATION_PLAN.md
   `modifiedTime` with what's stored, download new or changed files. Google
   Slides are exported as PDF; PowerPoint files are converted with LibreOffice
   when available.
-- **Text extraction:** PDFKit → Markdown with `## Slide N` per page.
+- **Text extraction:** PDFKit → Markdown with `## Slide N` per page, plus the
+  first slide's title line. Code is in [TextExtraction/](TextExtraction/).
 - **Naming:** instructor names (`lec06-RA.pdf`, `lec07-lec8-SQL.pdf`) →
   standard names and lecture ranges (`06-relational-algebra.pdf`,
   `07-08-sql.pdf`), using rules from `LecternCore`. The owner can fix a
