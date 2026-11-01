@@ -20,10 +20,10 @@ Tests that read timestamps must use the **`America/Detroit`** time zone.
 | `product.json` | product API response: panel rectangles, thumbnails `[n, seconds]`, whiteboard images, captions with loops and a misheard term ("MangoDB") | PlaybackInfo parsing, player, cleanup |
 | `product-captions-pending.json` | same with `captionStatus: processing`, no captions, no whiteboard | caption polling, no-whiteboard case |
 | `okta-redirect.html` | the page a request gets when the session expired | expiry detection |
+| `slides/` | tiny generated PDFs (3 decks: text, blank pages, locked); see [slides/README.md](slides/README.md) | slide text extraction (T-12) |
 
 Still to add (see `docs/ORCHESTRATION.md`):
 
 - `leccap-transcript.md` + `leccap-transcript.cleaned.md` + `.changes.txt`:
   a made-up transcript and the Python reference output, for cleanup parity
   (task T-07).
-- `slides/`: tiny generated PDFs for text extraction (task T-12).
