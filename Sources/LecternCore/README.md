@@ -10,7 +10,7 @@ IMPLEMENTATION_PLAN.md §3.
   panel rectangles, slide times, whiteboard images, captions),
   `TranscriptSegment`, `SlideDeck`, `DiscussionChoice` (all, none, or a
   section), settings values. Data only, see its README.
-- **Naming rules** (ported from the extension's `identity-derivation.ts`):
+- **Naming rules** in [Naming/](Naming/) (ported from the extension's `identity-derivation.ts`):
   - kind and section from `fileUnder` (`Lecture - 001`, `Discussion - 012`,
     or `EECS 491 011`, where 001–009 = lecture and 010+ = discussion),
   - junk detection (`DISREGARD`, `Empty Lecture`, `Empty Discussion`, very
