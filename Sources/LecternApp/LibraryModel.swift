@@ -47,6 +47,23 @@ final class LibraryModel {
         await reload()
     }
 
+    /// Saves the owner's name for one recording of the loaded course. Blank text clears the rename, so the standard name shows again.
+    func rename(recordingID: Int, to text: String) async {
+        do {
+            try await store.setRenameOverride(Self.renameOverride(from: text), recordingID: recordingID)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        await reload()
+    }
+
+    /// The rename that typed text stands for: the trimmed text, or nil when nothing is left.
+    static func renameOverride(from text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     /// Reads the loaded course's recordings again.
     private func reload() async {
         guard let courseID else { return }

@@ -1,10 +1,13 @@
 import LecternCore
 import SwiftUI
 
-/// Settings: the two sign-ins, which courses are followed, and each course's discussion section and slide folder.
+/// Settings: the two sign-ins, the library folder and GitHub repository, which courses are followed, and each course's discussion section and slide folder.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var folders: [SlideFolder] = []
+    @State private var libraryFolder = ""
+    @State private var repository = ""
+    @State private var libraryError: String?
 
     var body: some View {
         Form {
@@ -28,6 +31,23 @@ struct SettingsView: View {
                             Button("Sign In") { Task { await app.signInGoogle() } }
                         }
                     }
+                }
+            }
+            Section("Library") {
+                LabeledContent("Folder") {
+                    TextField("Folder", text: $libraryFolder, prompt: Text("/path/to/lectern-library"))
+                        .onSubmit(saveLibrary)
+                }
+                LabeledContent("GitHub") {
+                    TextField("Repository", text: $repository, prompt: Text("owner/lectern-library"))
+                        .onSubmit(saveLibrary)
+                }
+                HStack {
+                    if let libraryError {
+                        Text(libraryError).foregroundStyle(.red)
+                    }
+                    Spacer()
+                    Button("Save") { saveLibrary() }
                 }
             }
             Section("Courses") {
@@ -59,6 +79,24 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520, height: 540)
         .task(id: app.googleSignedIn) { folders = await app.slideFolders() }
+        .onAppear { loadLibraryFields() }
+    }
+
+    /// Fills the library fields with the saved values.
+    private func loadLibraryFields() {
+        libraryFolder = app.librarySettings.folderPath ?? ""
+        repository = app.librarySettings.repository ?? ""
+    }
+
+    /// Checks and saves the library fields. A refused value shows its reason; a saved one is shown as stored.
+    private func saveLibrary() {
+        do {
+            try app.saveLibrarySettings(folder: libraryFolder, repository: repository)
+            libraryError = nil
+            loadLibraryFields()
+        } catch {
+            libraryError = error.localizedDescription
+        }
     }
 
     /// Whether a course is followed, as a toggle.

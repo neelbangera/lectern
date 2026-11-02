@@ -7,6 +7,8 @@ struct LibraryRow: Identifiable, Hashable {
     let id: Int
     /// `FAKE 101 · Lecture 01 · Topic`, or the owner's rename.
     let displayName: String
+    /// The owner's rename, or nil when the standard name shows.
+    let rename: String?
     /// Date and instructor or section, such as `Tue Sep 4 · Sample Instructor`.
     let subtitle: String
     let transcriptState: TranscriptState
@@ -47,6 +49,7 @@ enum LibraryListing {
                 return LibraryRow(
                     id: recording.id,
                     displayName: name?.displayName ?? recording.rawTitle,
+                    rename: recording.renameOverride,
                     subtitle: name?.subtitle ?? "",
                     transcriptState: recording.transcriptState,
                     isHidden: recording.isHidden

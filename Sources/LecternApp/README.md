@@ -13,20 +13,21 @@ without changing the views.
 | File | Contents |
 | --- | --- |
 | `LecternApp.swift` | `@main` `LecternApp`: the main window, the player window, Settings |
-| `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, Settings actions |
+| `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, Settings actions |
+| `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
 | `AppEnvironment.swift` | `AppEnvironment`: database path and services for this run; `live`, `current()`, `supportFolder` |
 | `LibraryStore.swift` | `LibraryStore` actor: runs `LocalDatabase` calls off the main thread, opens the file on first use |
 | `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; unavailable stand-ins for real runs |
 | `RootView.swift` | Banners above whichever screen the phase shows |
 | `AppBanner.swift` | `AppBanner` (which banners apply) and `BannerView` |
-| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names, section and hidden filters, newest first |
-| `LibraryModel.swift` | `LibraryModel`: the selected course's recordings and the two toggles |
-| `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open and hide |
+| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, section and hidden filters, newest first |
+| `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the two toggles, hide, and rename |
+| `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open, hide, rename (sheet) |
 | `PlayerPlaceholderView.swift` | Stands in for the player window until T-11 |
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
-| `SettingsView.swift` | Accounts, follow toggles, each course's discussion section and slide folder |
+| `SettingsView.swift` | Accounts, library folder and GitHub repository, follow toggles, each course's discussion section and slide folder |
 | `DevelopmentMode.swift` | Debug only: `LECTERN_DEV_HOME`, the development environment |
 | `DevelopmentStubs.swift` | Debug only: `StubUMichSession`, `StubGoogleDriveSession` |
 | `SampleCatalog.swift` | Debug only: fake courses `FAKE 101` and `FAKE 202`, with fake recordings |
@@ -43,10 +44,12 @@ without changing the views.
   saved before Finish, so quitting mid-onboarding starts it again.
 - **Library window:** followed courses, the chosen course's recordings with
   standard names and transcript state, Show hidden, Show all sections. Double-click
-  or Open goes to the player window. Hide and Show are in the context menu.
+  or Open goes to the player window. Hide, Show, and Rename are in the context
+  menu. Rename saves the owner's name; a blank name clears it.
 - **Player window:** placeholder only.
-- **Settings:** sign-ins, follow toggles, each course's discussion section and
-  slide folder.
+- **Settings:** sign-ins, the library folder and GitHub repository (checked, then
+  saved in UserDefaults; no tokens), follow toggles, each course's discussion
+  section and slide folder.
 - **Banners:** development run, failed action, UMich sign-in expired, Google
   sign-in needed.
 
@@ -81,8 +84,7 @@ stand-ins, so onboarding stops at UMich sign-in until T-16 exists.
 - The player (T-11). The window is a placeholder.
 - Banners for new discussion sections (no record of the sections the owner
   was offered) and for failed publishing (no publisher yet).
-- Settings for the library folder and "Open lectern-library on GitHub".
-- Renaming a recording from the library.
+- The "Open lectern-library on GitHub" link in Settings.
 - Hidden handling lives in `LibraryListing` (`!isHidden`). `SectionRules` has no
   hidden rule, and this target doesn't change `LecternCore`.
 
@@ -90,7 +92,6 @@ stand-ins, so onboarding stops at UMich sign-in until T-16 exists.
 
 - Built with `swift build`, then wrapped into `Lectern.app` by
   `tools/build-app.sh` (Info.plist, icon, bundle id).
-- This target has no test target, so the SwiftUI views and the listing,
-  onboarding, and settings logic are untested in `swift test`. The logic was
-  checked with a throwaway harness outside the repository.
+- Tests are in `Tests/LecternAppTests`: banners, offered sections, publish state,
+  renames, and library settings. The SwiftUI views are checked by hand.
 - Keyboard shortcuts: space, arrows, 1/2/3 for panels, as in Leccap (player, not built yet).

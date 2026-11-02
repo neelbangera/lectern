@@ -26,6 +26,11 @@ actor LibraryStore {
         try connect().setHidden(hidden, recordingID: recordingID)
     }
 
+    /// Saves the owner's name for a recording, or clears it with nil.
+    func setRenameOverride(_ name: String?, recordingID: Int) throws {
+        try connect().setRenameOverride(name, recordingID: recordingID)
+    }
+
     /// Follows or unfollows a course by saving it with the new flag.
     func setFollowed(_ followed: Bool, course: Course) throws {
         var updated = course

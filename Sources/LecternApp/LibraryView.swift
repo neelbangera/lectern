@@ -6,6 +6,8 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
     @State private var selectedCourseID: Int?
+    /// The recording being renamed, while its sheet is open.
+    @State private var renaming: LibraryRow?
 
     var body: some View {
         @Bindable var library = app.library
@@ -38,6 +40,16 @@ struct LibraryView: View {
             guard let selectedCourseID else { return }
             await library.load(courseID: selectedCourseID)
         }
+        .sheet(item: $renaming) { row in
+            RenameSheet(
+                row: row,
+                onSave: { name in
+                    renaming = nil
+                    Task { await app.library.rename(recordingID: row.id, to: name) }
+                },
+                onCancel: { renaming = nil }
+            )
+        }
     }
 
     /// Courses the owner follows, in code order.
@@ -66,6 +78,7 @@ struct LibraryView: View {
                             .onTapGesture(count: 2) { openWindow(id: "player", value: row.id) }
                             .contextMenu {
                                 Button("Open") { openWindow(id: "player", value: row.id) }
+                                Button("Rename…") { renaming = row }
                                 Button(row.isHidden ? "Show" : "Hide") {
                                     Task { await app.library.setHidden(!row.isHidden, recordingID: row.id) }
                                 }
@@ -101,5 +114,38 @@ struct LibraryView: View {
         case .temporary: "Temporary transcript"
         case .final: "Final transcript"
         }
+    }
+}
+
+/// Asks for a recording's new name. The field starts with the owner's current rename, and blank text clears it.
+private struct RenameSheet: View {
+    let onSave: (String) -> Void
+    let onCancel: () -> Void
+    @State private var name: String
+
+    init(row: LibraryRow, onSave: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
+        self.onSave = onSave
+        self.onCancel = onCancel
+        _name = State(initialValue: row.rename ?? "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Rename Recording").font(.headline)
+            TextField("Name", text: $name, prompt: Text("Standard name"))
+                .onSubmit { onSave(name) }
+            Text("Leave the name empty to show the standard name again.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") { onSave(name) }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 360)
     }
 }

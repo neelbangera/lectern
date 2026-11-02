@@ -29,6 +29,8 @@ final class AppModel {
     private(set) var onboarding: OnboardingModel?
     /// The discussion sections the owner has been offered, per course. A discussion section missing from this record is new.
     private(set) var offered: OfferedSections
+    /// The library folder and GitHub repository from Settings.
+    private(set) var librarySettings: LibrarySettings
 
     let environment: AppEnvironment
     let library: LibraryModel
@@ -42,6 +44,7 @@ final class AppModel {
         self.store = store
         self.defaults = defaults
         offered = OfferedSections(defaults: defaults)
+        librarySettings = LibrarySettings(defaults: defaults)
         library = LibraryModel(store: store)
         umichSignedIn = environment.umich.isSignedIn
         googleSignedIn = environment.google.isSignedIn
@@ -174,6 +177,13 @@ final class AppModel {
     /// Sets a course's slide folder, or clears it with nil.
     func setSlideFolder(_ folderID: String?, course: Course) async {
         await saveSettings(CourseSettings(discussionChoice: course.discussionChoice, slideFolderID: folderID), course: course)
+    }
+
+    /// Checks and saves the library folder and GitHub repository from Settings. When either value is refused, nothing is saved, and the error says why.
+    func saveLibrarySettings(folder: String, repository: String) throws {
+        let settings = try LibrarySettings.validated(folder: folder, repository: repository)
+        settings.save(to: defaults)
+        librarySettings = settings
     }
 
     /// Reads the saved courses again, then starts the offered record for followed courses that have none.
