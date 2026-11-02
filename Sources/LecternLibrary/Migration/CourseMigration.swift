@@ -9,6 +9,8 @@ struct CourseMigration {
     let legacy: LegacyFolder
     /// Every old path in `lecture-transcripts`, sorted. Only this course's folder is used.
     let paths: [String]
+    /// Leccap recordings of every course. Only this course's discussions are matched to them, by date.
+    let recordings: [Recording]
 
     /// What the course adds to the plan.
     struct Result {
@@ -135,13 +137,17 @@ struct CourseMigration {
             reasons.append("no slide deck, so the topic is Untitled")
         }
         var section: String?
+        var start = MigrationStatus.ready
         if recording == .discussion {
             switch course.discussionChoice {
             case .all:
                 reasons.append("lecture-transcripts doesn't record sections, so it's filed under unsorted")
             case .section(let chosen):
                 section = chosen
-                reasons.append("lecture-transcripts doesn't record sections, so it's assumed to be section \(chosen)")
+                let match = DiscussionSectionMatch(date: date, section: chosen, courseID: course.id, recordings: recordings)
+                if let reason = match.unmatchedReason {
+                    start = .unmatched(reason)
+                }
             case .none:
                 break
             }
@@ -159,7 +165,7 @@ struct CourseMigration {
             slideTextPath: deck?.textDestination,
             transcript: timed.segments
         )
-        let status = reasons.reduce(MigrationStatus.ready) { $0.adding($1) }
+        let status = reasons.reduce(start) { $0.adding($1) }
         return (MigrationItem(course: course.code, kind: kind, sources: sources, destination: entry.path, status: status), entry)
     }
 

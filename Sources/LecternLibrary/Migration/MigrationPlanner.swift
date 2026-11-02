@@ -7,6 +7,8 @@ struct MigrationPlanner {
     let courses: [MigrationCourse]
     /// The old folder, read only.
     let legacy: LegacyFolder
+    /// Leccap recordings, read only. Discussions filed under a section are matched to them by date.
+    let recordings: [Recording]
 
     /// Builds the plan from the files in the old folder.
     func plan() throws -> MigrationPlan {
@@ -24,7 +26,7 @@ struct MigrationPlanner {
                 items.append(MigrationItem(course: migration.course.code, kind: .other, sources: [migration.folder], destination: nil, status: .skipped("no folder named \(migration.folder) in lecture-transcripts")))
                 continue
             }
-            let result = try CourseMigration(migration: migration, legacy: legacy, paths: paths).plan()
+            let result = try CourseMigration(migration: migration, legacy: legacy, paths: paths, recordings: recordings).plan()
             items += result.items
             files += result.files
         }

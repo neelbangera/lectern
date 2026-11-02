@@ -108,7 +108,7 @@ private func reason(_ item: MigrationItem?) -> String? {
 
     let discussion = item(plan, "demo101/discussions/timestamped/001.md")
     #expect(discussion?.destination == "fall-2030/demo101/discussions/012/01-intro-lab.md")
-    #expect(reason(discussion)?.contains("assumed to be section 012") == true)
+    #expect(discussion?.status == .unmatched("no recording of section 012 on 2030-09-03 to match by date"))
 }
 
 @Test func noneChoiceLeavesOutEveryDiscussionAndDiscussionDeck() throws {

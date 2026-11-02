@@ -3,12 +3,12 @@ import LecternCore
 
 /// Plans the one-time import of `lecture-transcripts` into the `lectern-library` layout (T-23). Planning only reads the old folder. `MigrationPlan.write(to:slideText:)` is the only step that writes, and only when it is called.
 public enum LibraryMigration {
-    /// Plans every course in `courses` from its folder under `legacyRoot`. Throws when `legacyRoot` doesn't exist.
-    public static func plan(courses: [MigrationCourse], legacyRoot: URL) throws -> MigrationPlan {
+    /// Plans every course in `courses` from its folder under `legacyRoot`. `recordings` are the Leccap recordings, used to match section discussions by date; without them, every section discussion is unmatched. Throws when `legacyRoot` doesn't exist.
+    public static func plan(courses: [MigrationCourse], legacyRoot: URL, recordings: [Recording] = []) throws -> MigrationPlan {
         guard FileManager.default.fileExists(atPath: legacyRoot.path) else {
             throw MigrationError.missingSource(legacyRoot.path)
         }
-        return try MigrationPlanner(courses: courses, legacy: LegacyFolder(root: legacyRoot)).plan()
+        return try MigrationPlanner(courses: courses, legacy: LegacyFolder(root: legacyRoot), recordings: recordings).plan()
     }
 }
 
