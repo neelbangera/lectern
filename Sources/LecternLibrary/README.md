@@ -29,7 +29,7 @@ Stores everything: app state locally, and course content in the
   offline. Renames use `git mv` and update indexes. See
   [Publishing/](Publishing/README.md).
 - **Migration** (one time): import `~/Documents/lecture-transcripts` (read
-  only) into the new layout.
+  only) into the new layout. See [Migration/](Migration/README.md).
 
 ## Rules
 

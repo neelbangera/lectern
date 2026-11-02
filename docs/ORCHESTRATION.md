@@ -64,7 +64,7 @@ when" check twice, reassign it to S rather than retrying.
 | ✅ | **T-03 Leccap and Canvas parsing:** tested on fake fixtures only; the raw type is `SiteRecording`, which T-17 maps to `LecternCore.RawRecording`. Confirm Okta detection on real responses in T-16 |
 | ✅ | **T-04 naming rules:** no short-duration junk rule, because inputs have no duration and the plan gives no threshold |
 | ✅ | **T-05 section rules** |
-| ✅ | **T-06 deck names:** names with spaces (`Lec 06 RA.pdf`) aren't recognized; T-12 titles can be nil |
+| ✅ | **T-06 deck names:** names with spaces (`Lec 06 RA.pdf`) aren't recognized; a leading `005` without `lec` reads as a discussion, so T-21 must check Drive names; T-12 titles can be nil |
 | ✅ | **T-12 slide text** |
 | ✅ | **T-13 library files:** single line breaks render as one paragraph on GitHub; revisit in T-22 |
 | ✅ | **T-18 parakeet helper** |
@@ -76,6 +76,7 @@ when" check twice, reassign it to S rather than retrying.
 | ✅ | **T-15 job queue:** nothing calls `tick` or `runDue` yet. `lastError` stores error text as is, so job bodies must never throw errors containing tokens or URLs |
 | ✅ | **T-19 audio:** HTTP download not yet run on a real URL (T-25); 32 kbps gives 21.3 MB on the benchmark lecture. That lecture's Parakeet output has a 231 s stretch with no words and none in the last 228 s; silence or dropped speech isn't known |
 | ✅ | **T-20a setup steps:** `docs/SETUP.md`; the owner still follows them. Console names and the 7-day re-sign-in are unverified |
+| ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data: it needs the owner's discussion section per course and approval, and the caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional |
 | ✅ | **T-22 publishing:** real GitHub push untested. No pull or rebase (single writer), no file removal, retries stop after about 45 minutes, no Keychain token fallback, and a local failure drops its batch |
 
 ## Dependency waves
