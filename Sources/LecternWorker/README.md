@@ -10,6 +10,7 @@ IMPLEMENTATION_PLAN.md §6.
 | `RetryPolicy.swift` | `RetryPolicy`: exponential backoff with a cap and a maximum number of failed runs |
 | `JobRunner.swift` | `JobRunner`: recovers interrupted jobs at launch and runs due jobs, one at a time per kind, with an injectable executor |
 | `JobScheduler.swift` | `PeriodicJob`, `JobScheduler`: queues periodic jobs when they come due |
+| `ToolChecks/` | `ToolCheck`: launch check for `ffmpeg`, `uv`, and `git` (required) and `soffice` (optional), with an injected lookup. See its README |
 
 The queue itself (rows, dedupe, claims) is in `LecternLibrary`'s database
 folder. No job bodies exist yet, so nothing is scheduled by the app.

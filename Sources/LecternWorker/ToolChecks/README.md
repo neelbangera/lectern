@@ -1,0 +1,22 @@
+# ToolChecks
+
+Launch checks for the command-line tools that background jobs call.
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| `ToolCheck.swift` | `ToolCheck`: finds each tool with an injected lookup and reports the missing ones, split into required and optional |
+
+## Tools checked
+
+- Required: `ffmpeg`, `uv`, `git`.
+- Optional: `soffice` (LibreOffice). Slide sync already reports its absence, so a missing `soffice` only limits that feature.
+
+## Lookup
+
+`ToolCheck.systemLookup()` searches the process PATH, then `/opt/homebrew/bin` and `/usr/local/bin`, because GUI apps get a short PATH. Tests pass a fake lookup and never depend on the Mac's tools.
+
+## Doesn't own
+
+Showing the result in the UI, and running the tools. Nothing calls `ToolCheck` yet.
