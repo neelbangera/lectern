@@ -5,6 +5,10 @@ import LecternCore
 private let canvasHost = "https://umich.instructure.com"
 /// Leccap host for site pages and the product API.
 private let leccapHost = "https://leccap.engin.umich.edu"
+/// Courses per Canvas course-list page. A shorter page is the last one.
+private let canvasPageSize = 50
+/// Most course-list pages one pass reads. A server that keeps sending full pages ends the pass with `unexpectedResponse`.
+let canvasCoursePageLimit = 10
 
 /// One discovery pass: Canvas courses with the recordings tool, then Leccap's site page for each followed course.
 ///
@@ -121,15 +125,24 @@ private struct Requests {
     let pause: @Sendable (Duration) async throws -> Void
     var sent = 0
 
-    /// The Canvas course list, with terms.
+    /// The Canvas course list, with terms. Reads pages in order until one comes back short, and throws `unexpectedResponse` after `canvasCoursePageLimit` full pages.
     mutating func canvasCourses() async throws -> [CanvasCourse] {
-        let url = try requestURL(canvasHost, "/api/v1/courses", query: [
-            URLQueryItem(name: "enrollment_state", value: "active"),
-            URLQueryItem(name: "include[]", value: "term"),
-            URLQueryItem(name: "per_page", value: "50"),
-        ])
-        let data = try await fetch(url)
-        return try readable("course list") { try parseCanvasCourses(data) }
+        var courses: [CanvasCourse] = []
+        for page in 1...canvasCoursePageLimit {
+            let url = try requestURL(canvasHost, "/api/v1/courses", query: [
+                URLQueryItem(name: "enrollment_state", value: "active"),
+                URLQueryItem(name: "include[]", value: "term"),
+                URLQueryItem(name: "per_page", value: String(canvasPageSize)),
+                URLQueryItem(name: "page", value: String(page)),
+            ])
+            let data = try await fetch(url)
+            let batch = try readable("course list") { try parseCanvasCourses(data) }
+            courses += batch
+            if batch.count < canvasPageSize {
+                return courses
+            }
+        }
+        throw LeccapDiscoveryError.unexpectedResponse(step: "course list")
     }
 
     /// The path of the course's "Lecture Recordings" tool, or nil when the course has none.

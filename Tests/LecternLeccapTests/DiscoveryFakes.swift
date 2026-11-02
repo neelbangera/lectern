@@ -13,6 +13,16 @@ func requestPath(_ url: URL) -> String {
     url.path(percentEncoded: false)
 }
 
+/// The key a request's page is stored under: `path?page=N` when the request has a `page` query item, otherwise the path.
+func pageKey(_ url: URL) -> String {
+    let page = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+        .first { $0.name == "page" }?.value
+    guard let page else {
+        return requestPath(url)
+    }
+    return "\(requestPath(url))?page=\(page)"
+}
+
 /// Pages for a pass over the fixture courses, keyed by URL path. `toolCourses` are the courses whose tabs list the recordings tool.
 func fixturePages(toolCourses: Set<Int> = [100001]) throws -> [String: FetchedResponse] {
     var pages: [String: FetchedResponse] = [
@@ -63,7 +73,8 @@ actor FakeSession: LeccapSessionFetcher {
         // Give any overlapping request a chance to start before this one ends.
         await Task.yield()
         await onRequest?(url)
-        guard let page = pages[requestPath(url)] else {
+        // A page-keyed entry wins; otherwise the path entry answers every page of that path.
+        guard let page = pages[pageKey(url)] ?? pages[requestPath(url)] else {
             throw FakeSessionError.noPage
         }
         return page

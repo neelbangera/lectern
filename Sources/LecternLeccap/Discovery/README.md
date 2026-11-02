@@ -22,6 +22,11 @@ database adapter lives outside it.
 
 - **One request at a time.** Every request after the first waits `spacing`
   (2 s) through the injected `pause`, so tests never wait in real time.
+- **Canvas pages.** The course list is read at `per_page=50` with `page=1, 2, …`
+  in order (`LeccapSessionFetcher` returns no headers, so `Link: rel="next"` can't
+  be read). A batch shorter than 50 is the last page. After
+  `canvasCoursePageLimit` (10) full pages the pass throws `unexpectedResponse`
+  for `course list`, so a server that never sends a short page can't loop.
 - **Canvas first.** Each course in the active list that has a term and a
   course code (department and number, such as `TEST 202` from
   `TEST 202 001 FA 2026`) is checked for the "Lecture Recordings" tool. A course
@@ -56,7 +61,6 @@ database adapter lives outside it.
 - Recording length. The site page has none, and the product call's length isn't
   read here.
 - The `LocalDatabase` adapter for `DiscoveryStore` (T-25 wiring).
-- Canvas pagination past `per_page=50`.
 
 ## Tests
 
@@ -65,4 +69,9 @@ and [DiscoveryFakes.swift](../../../Tests/LecternLeccapTests/DiscoveryFakes.swif
 first contact, naming and sections, a second pass with nothing new, a later
 pass with exactly one new recording, sequential paced requests, `statsURL`
 never requested, expiry stopping the pass, a follow change during the pass,
-kept app fields, and errors that name the step, not a URL.
+kept app fields, and errors that name the step, not a URL. The fake answers a
+`page` request from a `path?page=N` key when one is set, and otherwise from the
+path key.
+[CanvasPagingTests.swift](../../../Tests/LecternLeccapTests/CanvasPagingTests.swift):
+two course-list pages combined, and the page cap ending the pass with
+`unexpectedResponse`.
