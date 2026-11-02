@@ -18,7 +18,7 @@ public struct Recording: Codable, Sendable, Hashable {
     public var duration: TimeInterval
     /// Lecture or discussion.
     public var kind: RecordingKind
-    /// Three-digit discussion section, or nil for lectures.
+    /// Three-digit lecture or discussion section, or nil when `fileUnder` gives none.
     public var section: String?
     /// Whether the title or length marks it as junk (disregard, empty, very short).
     public var isJunk: Bool
