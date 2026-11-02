@@ -67,6 +67,8 @@ rather than retrying.
   each orchestrator at least 2 cards.
 - **Target:** about 3 orchestrator turns per task (dispatch, verify, merge).
   Put the verify steps in one command. Keep messages brief, with no recaps.
+- **Finish:** wait for every worker before ending your turn. A `claude -p` run
+  stops background workers 10 minutes after its last turn.
 
 ## Routine work
 
@@ -108,6 +110,30 @@ so a session stays on the higher rate for every turn until it compacts.
   in time, because that request has already gone over.
 - **Token estimates:** Haiku 5.5 counts the same text as about 30% more tokens
   than Haiku 4.5, so don't reuse old estimates.
+
+## Cost benchmark (2026-11-02)
+
+API list prices, with an Opus 5.5 orchestrator at `medium` and Haiku 5.5
+workers at `xhigh`. The new-rule runs replayed past H cards from commit
+`bb57205` in throwaway checkouts, so they're small cards compared with an
+average over mixed ones.
+
+| | Old rules (21 cards) | New rules, 1 card | New rules, batched |
+| --- | ---: | ---: | ---: |
+| Opus cost per card | $0.39 | $0.53 | $0.26 |
+| Opus requests per card | 5 | 8 | 5.3 |
+| Largest Opus prompt | 218K | 51K | 67K |
+| Haiku cost per card | about $0.36 | $0.04 | about $0.08 |
+| Haiku requests over 100K | 377 of 610 | 0 | 0 of 67 |
+
+- **Batched run:** 3 cards committed (T-02, T-06, T-12). T-13 was dispatched,
+  but `claude -p` stopped its worker, so its cost isn't complete.
+- **What helped:** batching 3 to 5 cards per Opus session, and keeping sessions
+  small. Requests per card barely changed.
+- **Not tested:** `autoCompactWindow` has never fired, because no session
+  reached 100K. Cheaper orchestrators and non-H cards haven't been measured.
+- **Rerun:** `media/cost_report.py` is a local, ignored script that reads
+  session logs and makes no model calls.
 
 ## Practical notes for the orchestrator
 
