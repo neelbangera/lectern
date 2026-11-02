@@ -3,31 +3,94 @@
 The SwiftUI application: the only target that draws UI. It wires the other
 targets together. Plan: IMPLEMENTATION_PLAN.md §10.
 
+The sign-ins and course discovery are behind small protocols. This target has
+stand-ins for them: unavailable ones in real runs, and stubs with fake sample
+courses in development runs (below). Each real session replaces its stand-in
+without changing the views.
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| `LecternApp.swift` | `@main` `LecternApp`: the main window, the player window, Settings |
+| `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, Settings actions |
+| `AppEnvironment.swift` | `AppEnvironment`: database path and services for this run; `live`, `current()`, `supportFolder` |
+| `LibraryStore.swift` | `LibraryStore` actor: runs `LocalDatabase` calls off the main thread, opens the file on first use |
+| `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; unavailable stand-ins for real runs |
+| `RootView.swift` | Banners above whichever screen the phase shows |
+| `AppBanner.swift` | `AppBanner` (which banners apply) and `BannerView` |
+| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names, section and hidden filters, newest first |
+| `LibraryModel.swift` | `LibraryModel`: the selected course's recordings and the two toggles |
+| `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open and hide |
+| `PlayerPlaceholderView.swift` | Stands in for the player window until T-11 |
+| `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
+| `OnboardingView.swift` | The wizard, one step at a time |
+| `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
+| `SettingsView.swift` | Accounts, follow toggles, each course's discussion section and slide folder |
+| `DevelopmentMode.swift` | Debug only: `LECTERN_DEV_HOME`, the development environment |
+| `DevelopmentStubs.swift` | Debug only: `StubUMichSession`, `StubGoogleDriveSession` |
+| `SampleCatalog.swift` | Debug only: fake courses `FAKE 101` and `FAKE 202`, with fake recordings |
+
 ## Owns
 
-- **App entry** and lifecycle (launch checks for `ffmpeg`, `uv`, `git`;
-  starting the worker).
-- **Onboarding:** UMich sign-in → pick courses → pick discussion section per
-  course → Google sign-in and slide folders → first discovery progress.
-- **Library window:** sidebar of courses, list of lectures and the chosen
-  section's discussions with standard names, transcript state (temporary or
-  final), "Show hidden", "Show all sections".
-- **Player window:** hosts `LecternPlayer` views and remembers layout per
-  course.
-- **Settings:** followed courses, discussion section, slide folder, library
-  path, sign-out, open `lectern-library` on GitHub.
-- **Banners:** new course or section needs a choice, UMich or Google sign-in
-  expired, publishing failing.
-- **Sign-in windows:** hosts the WebKit view from `LecternLeccap` and the
-  Google sign-in from `LecternSlides`.
+- **App entry** and the phase: onboarding until one course is followed, then
+  the library. Relaunch goes straight to the library because the followed
+  courses are in the database.
+- **Onboarding:** UMich sign-in → courses → discussion section per course
+  (only when a course has more than one discussion) → Google sign-in and slide
+  folders → Finish. Finish saves every discovered course, followed or not, and
+  the settings of the followed ones, through one `LibraryStore` call. Nothing is
+  saved before Finish, so quitting mid-onboarding starts it again.
+- **Library window:** followed courses, the chosen course's recordings with
+  standard names and transcript state, Show hidden, Show all sections. Double-click
+  or Open goes to the player window. Hide and Show are in the context menu.
+- **Player window:** placeholder only.
+- **Settings:** sign-ins, follow toggles, each course's discussion section and
+  slide folder.
+- **Banners:** development run, failed action, UMich sign-in expired, Google
+  sign-in needed.
 
 ## Doesn't own
 
 Networking, parsing, storage, or transcript logic; those live in the other
-targets. Views call into them through small view models.
+targets. Views call into them through `AppModel`, `LibraryModel`, and
+`OnboardingModel`. Section rules come from `SectionRules` and naming from
+`RecordingNaming`. Storage is `LocalDatabase`, reached through `LibraryStore`.
+
+## Development runs
+
+`tools/run-dev.sh [folder]` builds a debug app and opens it with
+`LECTERN_DEV_HOME` set to a folder. With no folder it makes a new unique
+temporary folder and prints it. Passing that folder again relaunches on the
+same database. The debug build then:
+
+- keeps the database at `<folder>/lectern.sqlite`, never in Application
+  Support (a `precondition` stops a folder inside it),
+- uses stub sign-ins, which are signed in on a relaunch of an existing database,
+- offers the fake `FAKE 101` and `FAKE 202` courses, and shows a banner
+  saying so.
+
+Release builds don't compile `Development*.swift` or `SampleCatalog.swift`.
+Without the variable, the app uses the real library file and the unavailable
+stand-ins, so onboarding stops at UMich sign-in until T-16 exists.
+
+## Not done yet
+
+- The real UMich sign-in (T-16), Google sign-in (T-20), and course discovery
+  (T-17). Real runs can't finish onboarding. "Shows the real library" is open.
+- The player (T-11). The window is a placeholder.
+- Banners for new discussion sections (no record of the sections the owner
+  was offered) and for failed publishing (no publisher yet).
+- Settings for the library folder and "Open lectern-library on GitHub".
+- Renaming a recording from the library.
+- Hidden handling lives in `LibraryListing` (`!isHidden`). `SectionRules` has no
+  hidden rule, and this target doesn't change `LecternCore`.
 
 ## Notes
 
 - Built with `swift build`, then wrapped into `Lectern.app` by
   `tools/build-app.sh` (Info.plist, icon, bundle id).
-- Keyboard shortcuts: space, arrows, 1/2/3 for panels, as in Leccap.
+- This target has no test target, so the SwiftUI views and the listing,
+  onboarding, and settings logic are untested in `swift test`. The logic was
+  checked with a throwaway harness outside the repository.
+- Keyboard shortcuts: space, arrows, 1/2/3 for panels, as in Leccap (player, not built yet).

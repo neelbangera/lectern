@@ -1,0 +1,105 @@
+import LecternCore
+import SwiftUI
+
+/// The library window: followed courses on the left, the chosen course's recordings on the right.
+struct LibraryView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.openWindow) private var openWindow
+    @State private var selectedCourseID: Int?
+
+    var body: some View {
+        @Bindable var library = app.library
+        NavigationSplitView {
+            List(selection: $selectedCourseID) {
+                ForEach(followedCourses, id: \.id) { course in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(course.code).font(.headline)
+                        Text(course.term).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .tag(course.id)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 170, ideal: 200)
+        } detail: {
+            detail
+        }
+        .toolbar {
+            ToolbarItemGroup {
+                Toggle("Show hidden", isOn: $library.showHidden)
+                Toggle("Show all sections", isOn: $library.showAllSections)
+            }
+        }
+        .onAppear {
+            if selectedCourseID == nil {
+                selectedCourseID = followedCourses.first?.id
+            }
+        }
+        .task(id: selectedCourseID) {
+            guard let selectedCourseID else { return }
+            await library.load(courseID: selectedCourseID)
+        }
+    }
+
+    /// Courses the owner follows, in code order.
+    private var followedCourses: [Course] {
+        app.courses.filter(\.isFollowed)
+    }
+
+    /// The selected course's recordings, or a prompt when no course is selected.
+    @ViewBuilder private var detail: some View {
+        if let course = followedCourses.first(where: { $0.id == selectedCourseID }) {
+            let rows = app.library.rows(for: course)
+            VStack(alignment: .leading, spacing: 0) {
+                if let message = app.library.errorMessage {
+                    Text(message).foregroundStyle(.red).padding(10)
+                }
+                if rows.isEmpty {
+                    ContentUnavailableView(
+                        "No recordings to show",
+                        systemImage: "tray",
+                        description: Text("Hidden recordings are left out unless you choose Show hidden.")
+                    )
+                } else {
+                    List(rows) { row in
+                        recordingRow(row)
+                            .contentShape(Rectangle())
+                            .onTapGesture(count: 2) { openWindow(id: "player", value: row.id) }
+                            .contextMenu {
+                                Button("Open") { openWindow(id: "player", value: row.id) }
+                                Button(row.isHidden ? "Show" : "Hide") {
+                                    Task { await app.library.setHidden(!row.isHidden, recordingID: row.id) }
+                                }
+                            }
+                    }
+                }
+            }
+        } else {
+            ContentUnavailableView("Choose a course", systemImage: "books.vertical")
+        }
+    }
+
+    /// One recording: its standard name and subtitle, with its transcript state on the right.
+    private func recordingRow(_ row: LibraryRow) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.displayName)
+                Text(row.subtitle).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if row.isHidden {
+                Text("Hidden").font(.caption).foregroundStyle(.secondary)
+            }
+            Text(transcriptLabel(row.transcriptState)).font(.caption).foregroundStyle(.secondary)
+        }
+        .opacity(row.isHidden ? 0.5 : 1)
+    }
+
+    /// Words for how far a transcript has got.
+    private func transcriptLabel(_ state: TranscriptState) -> String {
+        switch state {
+        case .none: "No transcript"
+        case .temporary: "Temporary transcript"
+        case .final: "Final transcript"
+        }
+    }
+}
