@@ -76,7 +76,7 @@ when" check twice, reassign it to S rather than retrying.
 | ✅ | **T-15 job queue:** nothing calls `tick` or `runDue` yet. `lastError` stores error text as is, so job bodies must never throw errors containing tokens or URLs |
 | ✅ | **T-19 audio:** HTTP download not yet run on a real URL (T-25); 32 kbps gives 21.3 MB on the benchmark lecture. That lecture's Parakeet output has a 231 s stretch with no words and none in the last 228 s; silence or dropped speech isn't known |
 | ✅ | **T-20a setup steps:** `docs/SETUP.md`; the owner still follows them. Console names and the 7-day re-sign-in are unverified |
-| ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data: it needs the owner's discussion section per course and approval, and the caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional |
+| ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data. The owner chooses in the app, not in chat or config (see the card). The caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional |
 | ✅ | **T-22 publishing:** real GitHub push untested. No pull or rebase (single writer), no file removal, retries stop after about 45 minutes, no Keychain token fallback, and a local failure drops its batch |
 
 ## Dependency waves
@@ -357,8 +357,15 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   slides and extract text, discussions only for the chosen section, generate
   indexes, write into `~/Documents/lectern-library`. Show a dry-run summary
   before writing; push only after the owner approves.
+- **In the app:** migration runs from the app after onboarding, not as a dev
+  action. It uses the discussion choice from onboarding (T-24), shows the
+  dry-run summary for review, and writes and pushes only when the owner
+  approves there. The old repo records no sections, so a single-section choice
+  must match old discussions to Leccap recordings by date (needs T-16 and
+  T-17); anything unmatched is shown, never dropped.
 - **Done when:** the dry run lists every EECS 484 and 491 item with its new
-  path, and after approval `lectern-library` on GitHub shows both courses.
+  path, and after approval in the app `lectern-library` on GitHub shows both
+  courses.
 
 ### T-24 App shell and onboarding · S · depends: T-05, T-14, T-16
 - **Touch:** `Sources/LecternApp/`.
