@@ -77,6 +77,8 @@ when" check twice, reassign it to S rather than retrying.
 | ✅ | **T-19 audio:** HTTP download not yet run on a real URL (T-25); 32 kbps gives 21.3 MB on the benchmark lecture. That lecture's Parakeet output has a 231 s stretch with no words and none in the last 228 s; silence or dropped speech isn't known |
 | ✅ | **T-20a setup steps:** `docs/SETUP.md`; the owner still follows them. Console names and the 7-day re-sign-in are unverified |
 | ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data. The owner chooses in the app, not in chat or config (see the card). The caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional |
+| ⏳ | **T-17 discovery:** tested with fakes only; the real EECS 484 and 491 run waits for T-16. T-25 adds the `LocalDatabase` adapter. Backoff, Canvas paging past 50 courses, deck topics, and recording length aren't done |
+| ⏳ | **T-21 slide sync:** tested with fakes only; the real EECS 484 sync waits for T-20. T-25 adds the store adapter and triggers vocabulary refresh and topic fill-in from `changedDecks`. Real `soffice` not run. A renamed deck leaves its old `.pdf` and `.md` on disk. Run one sync per course at a time (one job per kind covers this) |
 | ✅ | **T-22 publishing:** real GitHub push untested. No pull or rebase (single writer), no file removal, retries stop after about 45 minutes, no Keychain token fallback, and a local failure drops its batch |
 
 ## Dependency waves
