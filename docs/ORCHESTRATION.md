@@ -79,6 +79,7 @@ when" check twice, reassign it to S rather than retrying.
 | ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data. The owner chooses in the app, not in chat or config (see the card). The caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional |
 | ⏳ | **T-17 discovery:** tested with fakes only; the real EECS 484 and 491 run waits for T-16. T-25 adds the `LocalDatabase` adapter. Backoff, Canvas paging past 50 courses, deck topics, and recording length aren't done |
 | ⏳ | **T-21 slide sync:** tested with fakes only; the real EECS 484 sync waits for T-20. T-25 adds the store adapter and triggers vocabulary refresh and topic fill-in from `changedDecks`. Real `soffice` not run. A renamed deck leaves its old `.pdf` and `.md` on disk. Run one sync per course at a time (one job per kind covers this) |
+| ⏳ | **T-24 app shell:** works with stubs through `tools/run-dev.sh`, checked by a harness that wasn't committed; nobody has confirmed the window by eye. Waits for T-16, T-17, and T-20 for the real library. New-section and publishing-failure banners, library-folder and GitHub settings, and renaming aren't built. The app logic has no test target |
 | ✅ | **T-22 publishing:** real GitHub push untested. No pull or rebase (single writer), no file removal, retries stop after about 45 minutes, no Keychain token fallback, and a local failure drops its batch |
 
 ## Dependency waves
