@@ -20,7 +20,8 @@ import Testing
 }
 
 @Test func processPastItsTimeLimitIsStopped() async throws {
-    let clock = ContinuousClock()
+    // Pauses while the Mac sleeps, which would otherwise count against the limit.
+    let clock = SuspendingClock()
     let started = clock.now
 
     let end = try await SubprocessRunner().run(
