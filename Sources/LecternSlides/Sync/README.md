@@ -27,8 +27,13 @@ runs an outside program (`soffice`), and no test runs it. T-20 will implement
   next sync retries it. The other files still sync.
 - **No LibreOffice:** a PowerPoint file is reported as `converterMissing` before
   download, so it is fetched once LibreOffice is installed.
-- **Nothing deleted:** records for files that left Drive stay and are reported
-  as `removedFromDrive`. A deck whose standard name changes leaves its old copy on disk.
+- **Removed from Drive:** records for files that left Drive stay, are reported
+  as `removedFromDrive`, and keep their copies on disk.
+- **Renamed decks:** when a file's new name gives a different stem, its old
+  `.pdf` and `.md` are removed only after the new records are saved. The removal
+  is keyed to the same Drive file id, skips any path that a saved record still
+  uses (so another deck's copy is never removed), and ignores errors. A failed
+  download or a failed save leaves the old copies in place.
 - **Local names:** `<stem>.pdf` and `<stem>.md` in the directory the caller
   passes. A second deck with the same stem gets `-2`, `-3`, and so on.
 - **Hand-off:** vocabulary refresh and topic fill-in aren't called here. The

@@ -67,6 +67,7 @@ actor FakeDriveClient: DriveClient {
 /// A deck store kept in memory, with one list per Drive folder.
 actor FakeDeckStore: SlideDeckStore {
     private var folders: [String: [SlideDeckRecord]] = [:]
+    private var saveFails = false
     /// Number of saves, so tests can check when nothing was written.
     private(set) var saveCount = 0
 
@@ -74,7 +75,15 @@ actor FakeDeckStore: SlideDeckStore {
         folders[folderID] ?? []
     }
 
+    /// Makes saves fail, so tests can check that local files are kept when records can't be saved.
+    func setSaveFails(_ fails: Bool) {
+        saveFails = fails
+    }
+
     func saveDecks(_ decks: [SlideDeckRecord], inFolder folderID: String) async throws {
+        if saveFails {
+            throw SlideSyncError.storeFailed
+        }
         folders[folderID] = decks
         saveCount += 1
     }

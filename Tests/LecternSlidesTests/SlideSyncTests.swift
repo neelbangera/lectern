@@ -383,6 +383,165 @@ struct SlideSyncTests {
         #expect(otherSaved == [other])
     }
 
+    @Test func renamedDeckRemovesItsOldCopiesAndKeepsTheNewOnes() async throws {
+        let root = try makeTemporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let drive = FakeDriveClient()
+        let store = FakeDeckStore()
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "ra", name: "lec06-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 1)),
+        ])
+        await drive.setContent("ra", from: slideFixture("deck-three-slides.pdf"))
+        let sync = makeSync(drive, store, root: root)
+        let firstReport = try await sync.sync(folderID: folder)
+        let first = try #require(firstReport.changedDecks.first)
+
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "ra", name: "lec07-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 8)),
+        ])
+        let renamed = try await sync.sync(folderID: folder)
+
+        #expect(renamed.issues.isEmpty)
+        #expect(renamed.removedFromDrive.isEmpty)
+        let deck = try #require(renamed.changedDecks.first)
+        #expect(deck.stem == "07-relational-algebra")
+        #expect(FileManager.default.fileExists(atPath: deck.pdfPath))
+        #expect(FileManager.default.fileExists(atPath: deck.textPath))
+        #expect(!FileManager.default.fileExists(atPath: first.pdfPath))
+        #expect(!FileManager.default.fileExists(atPath: first.textPath))
+        let saved = try await store.decks(inFolder: folder)
+        #expect(saved == [deck])
+    }
+
+    @Test func failedDownloadOfARenamedDeckKeepsTheOldCopies() async throws {
+        let root = try makeTemporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let drive = FakeDriveClient()
+        let store = FakeDeckStore()
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "ra", name: "lec06-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 1)),
+        ])
+        await drive.setContent("ra", from: slideFixture("deck-three-slides.pdf"))
+        let sync = makeSync(drive, store, root: root)
+        let firstReport = try await sync.sync(folderID: folder)
+        let first = try #require(firstReport.changedDecks.first)
+
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "ra", name: "lec07-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 8)),
+        ])
+        await drive.setDownloadFails("ra", true)
+        let failed = try await sync.sync(folderID: folder)
+
+        #expect(failed.changedDecks.isEmpty)
+        #expect(failed.issues == [SlideSyncIssue(fileName: "lec07-RA.pdf", error: .downloadFailed)])
+        #expect(FileManager.default.fileExists(atPath: first.pdfPath))
+        #expect(FileManager.default.fileExists(atPath: first.textPath))
+        let saved = try await store.decks(inFolder: folder)
+        #expect(saved == [first])
+    }
+
+    @Test func oldCopiesStayWhenTheRecordsCannotBeSavedAndGoOnTheRetry() async throws {
+        let root = try makeTemporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let drive = FakeDriveClient()
+        let store = FakeDeckStore()
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "ra", name: "lec06-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 1)),
+        ])
+        await drive.setContent("ra", from: slideFixture("deck-three-slides.pdf"))
+        let sync = makeSync(drive, store, root: root)
+        let firstReport = try await sync.sync(folderID: folder)
+        let first = try #require(firstReport.changedDecks.first)
+
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "ra", name: "lec07-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 8)),
+        ])
+        await store.setSaveFails(true)
+        await #expect(throws: SlideSyncError.storeFailed) {
+            _ = try await sync.sync(folderID: folder)
+        }
+        #expect(FileManager.default.fileExists(atPath: first.pdfPath))
+        #expect(FileManager.default.fileExists(atPath: first.textPath))
+        let unsaved = try await store.decks(inFolder: folder)
+        #expect(unsaved == [first])
+
+        await store.setSaveFails(false)
+        let retried = try await sync.sync(folderID: folder)
+
+        #expect(retried.issues.isEmpty)
+        let deck = try #require(retried.changedDecks.first)
+        #expect(FileManager.default.fileExists(atPath: deck.pdfPath))
+        #expect(!FileManager.default.fileExists(atPath: first.pdfPath))
+        #expect(!FileManager.default.fileExists(atPath: first.textPath))
+    }
+
+    @Test func renamingOneDeckLeavesASimilarlyNamedDeckUntouched() async throws {
+        let root = try makeTemporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let drive = FakeDriveClient()
+        let store = FakeDeckStore()
+        // Both names map to the same lecture, so the second deck gets a number suffix.
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "a", name: "lec06-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 1)),
+            DriveFile(id: "b", name: "Lec 06 RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 1)),
+        ])
+        await drive.setContent("a", from: slideFixture("deck-three-slides.pdf"))
+        await drive.setContent("b", from: slideFixture("deck-three-slides.pdf"))
+        let sync = makeSync(drive, store, root: root)
+        _ = try await sync.sync(folderID: folder)
+        let before = try await store.decks(inFolder: folder)
+        let renamedBefore = try #require(before.first { $0.driveFileID == "a" })
+        let otherBefore = try #require(before.first { $0.driveFileID == "b" })
+
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "a", name: "lec07-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 8)),
+            DriveFile(id: "b", name: "Lec 06 RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 1)),
+        ])
+        let report = try await sync.sync(folderID: folder)
+
+        #expect(report.issues.isEmpty)
+        #expect(report.changedDecks.map(\.driveFileID) == ["a"])
+        #expect(!FileManager.default.fileExists(atPath: renamedBefore.pdfPath))
+        #expect(!FileManager.default.fileExists(atPath: renamedBefore.textPath))
+        #expect(FileManager.default.fileExists(atPath: otherBefore.pdfPath))
+        #expect(FileManager.default.fileExists(atPath: otherBefore.textPath))
+        let downloads = await drive.downloads
+        #expect(downloads["b"] == 1)
+        let after = try await store.decks(inFolder: folder)
+        #expect(after.first { $0.driveFileID == "b" } == otherBefore)
+    }
+
+    @Test func newDeckThatTakesARenamedDecksOldNameKeepsItsCopies() async throws {
+        let root = try makeTemporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let drive = FakeDriveClient()
+        let store = FakeDeckStore()
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "a", name: "lec06-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 1)),
+        ])
+        await drive.setContent("a", from: slideFixture("deck-three-slides.pdf"))
+        await drive.setContent("b", from: slideFixture("deck-three-slides.pdf"))
+        let sync = makeSync(drive, store, root: root)
+        let firstReport = try await sync.sync(folderID: folder)
+        let oldA = try #require(firstReport.changedDecks.first)
+
+        // "a" moves to lecture 7 and frees 06-relational-algebra, which the new deck "b" then takes.
+        await drive.setFolder(folder, files: [
+            DriveFile(id: "a", name: "Lec 07 RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 8)),
+            DriveFile(id: "b", name: "lec06-RA.pdf", mimeType: pdfType, modifiedTime: detroitDate(2026, 9, 8)),
+        ])
+        let report = try await sync.sync(folderID: folder)
+
+        #expect(report.issues.isEmpty)
+        let newB = try #require(report.changedDecks.first { $0.driveFileID == "b" })
+        #expect(newB.pdfPath == oldA.pdfPath)
+        #expect(FileManager.default.fileExists(atPath: newB.pdfPath))
+        #expect(FileManager.default.fileExists(atPath: newB.textPath))
+        let newA = try #require(report.changedDecks.first { $0.driveFileID == "a" })
+        #expect(newA.stem == "07-relational-algebra")
+        #expect(FileManager.default.fileExists(atPath: newA.pdfPath))
+    }
+
     @Test func missingLibreOfficeIsReportedByTheRealConverter() async {
         let converter = LibreOfficeConverter(executable: nil)
         #expect(!converter.isAvailable)

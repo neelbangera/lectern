@@ -44,6 +44,8 @@ public struct SlideSync: Sendable {
 
         var report = SlideSyncReport()
         var listedIDs = Set<String>()
+        // Earlier records whose files moved to new paths, because their Drive file was renamed.
+        var superseded: [SlideDeckRecord] = []
         for (index, file) in files.enumerated() {
             try Task.checkCancellation()
             listedIDs.insert(file.id)
@@ -54,6 +56,9 @@ public struct SlideSync: Sendable {
             let taken = Set(records.values.filter { $0.driveFileID != file.id }.map(\.stem))
             do {
                 let record = try await process(file, index: index, work: work, taken: taken)
+                if let previous = records[file.id], previous.pdfPath != record.pdfPath || previous.textPath != record.textPath {
+                    superseded.append(previous)
+                }
                 records[file.id] = record
                 report.changedDecks.append(record)
             } catch {
@@ -75,8 +80,20 @@ public struct SlideSync: Sendable {
             } catch {
                 throw SlideSyncError.storeFailed
             }
+            // Old copies go only after the new records are saved, so a failed save leaves every file the records point to.
+            removeSuperseded(superseded, keeping: records.values)
         }
         return report
+    }
+
+    /// Removes the old copies of renamed decks. A path that any saved record still uses is kept, and a failed removal is ignored.
+    private func removeSuperseded(_ previous: [SlideDeckRecord], keeping saved: some Sequence<SlideDeckRecord>) {
+        let inUse = Set(saved.flatMap { [$0.pdfPath, $0.textPath] })
+        for record in previous {
+            for path in [record.pdfPath, record.textPath] where !inUse.contains(path) {
+                try? FileManager.default.removeItem(atPath: path)
+            }
+        }
     }
 
     /// True when the stored copy matches the Drive file's name and modified time and its PDF is still on disk.
