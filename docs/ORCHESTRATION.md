@@ -100,7 +100,11 @@ A Haiku 5.5 request costs 5x more when its prompt is over 100,000 tokens. The
 count includes cache reads and writes, and each request is priced on its own,
 so a session stays on the higher rate for every turn until it compacts.
 
-- **Compaction:** `routine-worker` sets `autoCompactWindow: 100000`. For Haiku
+- **Effort:** don't run `routine-worker` at `max`. Its output refills the 100K
+  window, so compaction loops and the worker fails. For `max`, use an agent
+  with the default window and accept the higher rate.
+- **Compaction:** `routine-worker` sets `autoCompactWindow: 100000`, which fires
+  near 67K. For Haiku
   orchestrators and `delegate_task` workers, run `/autocompact 100k` once in a
   Haiku session; it's saved for that model only. Without this, Haiku compacts
   at about 967K.
@@ -130,8 +134,11 @@ average over mixed ones.
   but `claude -p` stopped its worker, so its cost isn't complete.
 - **What helped:** batching 3 to 5 cards per Opus session, and keeping sessions
   small. Requests per card barely changed.
-- **Not tested:** `autoCompactWindow` has never fired, because no session
-  reached 100K. Cheaper orchestrators and non-H cards haven't been measured.
+- **Not tested:** cheaper orchestrators haven't been measured.
+- **Later T-24 runs:** with `autoCompactWindow: 100000`, compaction fired near
+  67K. Haiku at `max` wrote 497K tokens in 64 requests, hit 30 compactions, and
+  failed. The same model at `max` with the default window finished parts of
+  similar size.
 - **Rerun:** `media/cost_report.py` is a local, ignored script that reads
   session logs and makes no model calls.
 
@@ -175,8 +182,8 @@ average over mixed ones.
 | ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data. The owner chooses in the app, not in chat or config (see the card). The caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional. Section discussions match recordings by date, but the app caller must pass `recordings`; without them every section discussion shows as unmatched |
 | ⏳ | **T-17 discovery:** tested with fakes only; the real EECS 484 and 491 run waits for T-16. T-25 adds the `LocalDatabase` adapter. Canvas paging and backoff are tested with fakes only, and backoff needs T-16 to report real status codes; `Retry-After` isn't read. Deck topics, and recording length aren't done |
 | ⏳ | **T-21 slide sync:** tested with fakes only; the real EECS 484 sync waits for T-20. T-25 adds the store adapter and triggers vocabulary refresh and topic fill-in from `changedDecks`. Real `soffice` not run. A renamed deck's old `.pdf` and `.md` are removed after the new records save; a failed delete is silent. Run one sync per course at a time (one job per kind covers this) |
-| ⏳ | **T-24 app shell:** works with stubs through `tools/run-dev.sh`, checked by a harness that wasn't committed; nobody has confirmed the window by eye. Waits for T-16, T-17, and T-20 for the real library. New-section and publishing-failure banners, library-folder and GitHub settings, and renaming aren't built. The app logic has no test target |
-| ⏳ | **T-26 polish:** `ToolCheck` covers launch checks for `ffmpeg`, `uv`, `git`, and LibreOffice but isn't called yet. Error states, layout memory, and documentation updates aren't done |
+| ⏳ | **T-24 app shell:** works with stubs through `tools/run-dev.sh`, checked by a harness that wasn't committed; nobody has confirmed the window by eye. Waits for T-16, T-17, and T-20 for the real library. New-section and publishing-failure banners, library settings, renaming, and `LecternAppTests` are in, tested without a window, and not checked by eye. Settings use UserDefaults, and nothing reads them yet |
+| ⏳ | **T-26 polish:** `ToolCheck` runs at launch for `ffmpeg`, `uv`, `git`, and LibreOffice. Session-expired, missing-tool, and failed-job banners and the empty library state are in, with fake events only; `tools/run-dev.sh` can't show them. T-25 must supply real events and decide whether an expiry signs the service out. The `.failure` banner still shows raw error text. Layout memory and documentation updates aren't done |
 | ✅ | **T-22 publishing:** real GitHub push untested. No pull or rebase (single writer), no file removal, retries stop after about 45 minutes, no Keychain token fallback, and a local failure drops its batch |
 
 ## Dependency waves
