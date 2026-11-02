@@ -1,3 +1,4 @@
+import Foundation
 import LecternCore
 import LecternLibrary
 import Observation
@@ -22,17 +23,25 @@ final class AppModel {
     private(set) var googleSignedIn: Bool
     /// The message from the last failed action, until the owner dismisses it.
     private(set) var failure: String?
+    /// Whether the last publish failed. The next successful publish clears it.
+    private(set) var publishFailed = false
     /// The onboarding wizard, while onboarding is showing.
     private(set) var onboarding: OnboardingModel?
+    /// The discussion sections the owner has been offered, per course. A discussion section missing from this record is new.
+    private(set) var offered: OfferedSections
 
     let environment: AppEnvironment
     let library: LibraryModel
     private let store: LibraryStore
+    /// Where the offered record is saved.
+    private let defaults: UserDefaults
 
-    init(environment: AppEnvironment) {
+    init(environment: AppEnvironment, defaults: UserDefaults = .standard) {
         let store = LibraryStore(path: environment.databasePath)
         self.environment = environment
         self.store = store
+        self.defaults = defaults
+        offered = OfferedSections(defaults: defaults)
         library = LibraryModel(store: store)
         umichSignedIn = environment.umich.isSignedIn
         googleSignedIn = environment.google.isSignedIn
@@ -43,7 +52,9 @@ final class AppModel {
         AppBanner.current(
             developmentPath: environment.developmentDatabasePath,
             failure: failure,
+            publishFailed: publishFailed,
             courses: courses,
+            offered: offered,
             umichSignedIn: umichSignedIn,
             googleSignedIn: googleSignedIn
         )
@@ -52,6 +63,8 @@ final class AppModel {
     /// Opens the library and picks the first screen: onboarding until a course is followed, then the library.
     func start() async {
         guard phase == .loading else { return }
+        // Publish outcomes are watched for the rest of the run, not only while the first screen loads.
+        Task { await watchPublishing() }
         do {
             try await reloadCourses()
             if courses.contains(where: \.isFollowed) {
@@ -75,6 +88,29 @@ final class AppModel {
     /// Clears the failure banner.
     func dismissFailure() {
         failure = nil
+    }
+
+    /// Clears a course's new-section banner by recording its discussion sections as offered.
+    func dismissNewSections(courseID: Int) {
+        guard let course = courses.first(where: { $0.id == courseID }) else { return }
+        recordOffered(course)
+    }
+
+    /// Records one publish outcome. A failure sets the publish banner, and a success clears it. The error itself is not kept, so its text never reaches the screen.
+    func publishReported(_ event: PublishEvent) {
+        switch event {
+        case .succeeded:
+            publishFailed = false
+        case .failed:
+            publishFailed = true
+        }
+    }
+
+    /// Passes each outcome from the publish source to `publishReported`, until the source ends.
+    func watchPublishing() async {
+        for await event in environment.publishing.events() {
+            publishReported(event)
+        }
     }
 
     /// Signs in to UMich from Settings.
@@ -124,9 +160,15 @@ final class AppModel {
         }
     }
 
-    /// Sets which discussion sections a course keeps.
+    /// Sets which discussion sections a course keeps. A saved choice counts as having seen the course's discussion sections.
     func setDiscussionChoice(_ choice: DiscussionChoice, course: Course) async {
-        await saveSettings(CourseSettings(discussionChoice: choice, slideFolderID: course.slideFolderID), course: course)
+        let saved = await saveSettings(
+            CourseSettings(discussionChoice: choice, slideFolderID: course.slideFolderID),
+            course: course
+        )
+        if saved {
+            recordOffered(course)
+        }
     }
 
     /// Sets a course's slide folder, or clears it with nil.
@@ -134,9 +176,32 @@ final class AppModel {
         await saveSettings(CourseSettings(discussionChoice: course.discussionChoice, slideFolderID: folderID), course: course)
     }
 
-    /// Reads the saved courses again.
+    /// Reads the saved courses again, then starts the offered record for followed courses that have none.
     private func reloadCourses() async throws {
         courses = try await store.courses()
+        seedOffered()
+    }
+
+    /// Records the current discussion sections of followed courses that have no offered record yet, and saves only when something changed.
+    private func seedOffered() {
+        var seeded = offered
+        for course in courses where course.isFollowed {
+            seeded.seed(discussionNumbers(of: course), courseID: course.id)
+        }
+        guard seeded != offered else { return }
+        offered = seeded
+        offered.save(to: defaults)
+    }
+
+    /// Records a course's current discussion sections as offered, and saves the record.
+    private func recordOffered(_ course: Course) {
+        offered.record(discussionNumbers(of: course), courseID: course.id)
+        offered.save(to: defaults)
+    }
+
+    /// The numbers of a course's discussion sections.
+    private func discussionNumbers(of course: Course) -> [String] {
+        course.sections.filter { $0.kind == .discussion }.map(\.number)
     }
 
     /// Starts onboarding with the sign-in services for this run.
@@ -151,21 +216,25 @@ final class AppModel {
         phase = .onboarding
     }
 
-    /// Saves a course's settings and reads the courses again.
-    private func saveSettings(_ settings: CourseSettings, course: Course) async {
+    /// Saves a course's settings and reads the courses again. Returns whether the save worked.
+    @discardableResult
+    private func saveSettings(_ settings: CourseSettings, course: Course) async -> Bool {
         await attempt {
             try await self.store.setCourseSettings(settings, courseID: course.id)
             try await self.reloadCourses()
         }
     }
 
-    /// Runs an action, recording its error as the failure banner. A success clears the old failure.
-    private func attempt(_ action: () async throws -> Void) async {
+    /// Runs an action, recording its error as the failure banner. A success clears the old failure. Returns whether the action worked.
+    @discardableResult
+    private func attempt(_ action: () async throws -> Void) async -> Bool {
         do {
             try await action()
             failure = nil
+            return true
         } catch {
             failure = error.localizedDescription
+            return false
         }
     }
 }

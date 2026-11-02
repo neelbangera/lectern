@@ -46,4 +46,26 @@ final class StubGoogleDriveSession: GoogleDriveSession {
         ]
     }
 }
+
+/// A publish source for development runs. It reports one failed publish at once, then a successful one about 20 seconds later, so both banner states show. It publishes nothing and makes no network calls.
+struct StubPublishEvents: PublishEventSource {
+    func events() -> AsyncStream<PublishEvent> {
+        AsyncStream { continuation in
+            let task = Task {
+                continuation.yield(.failed(StubPublishError()))
+                do {
+                    try await Task.sleep(for: .seconds(20))
+                    continuation.yield(.succeeded)
+                } catch {
+                    // Cancelled before the later success, so nothing more is reported.
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+/// The error a development run's stub publish reports. Its text is never shown.
+struct StubPublishError: Error {}
 #endif

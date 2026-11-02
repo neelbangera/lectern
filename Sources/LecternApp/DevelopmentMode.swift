@@ -30,7 +30,8 @@ enum DevelopmentMode {
             developmentDatabasePath: database.path,
             umich: StubUMichSession(signedIn: isRelaunch),
             google: StubGoogleDriveSession(signedIn: isRelaunch),
-            catalog: SampleCatalog()
+            catalog: SampleCatalog(),
+            publishing: StubPublishEvents()
         )
     }
 }

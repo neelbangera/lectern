@@ -13,6 +13,8 @@ struct AppEnvironment {
     let google: any GoogleDriveSession
     /// Source of courses and recordings for onboarding.
     let catalog: any LectureCatalog
+    /// Where the app hears about publishing. The live app has no publisher yet, so it hears nothing.
+    let publishing: any PublishEventSource
 
     /// Lectern's folder in Application Support, where the real library lives.
     static var supportFolder: URL {
@@ -27,7 +29,8 @@ struct AppEnvironment {
             developmentDatabasePath: nil,
             umich: UnavailableUMichSession(),
             google: UnavailableGoogleDriveSession(),
-            catalog: UnavailableLectureCatalog()
+            catalog: UnavailableLectureCatalog(),
+            publishing: UnavailablePublishEvents()
         )
     }
 
