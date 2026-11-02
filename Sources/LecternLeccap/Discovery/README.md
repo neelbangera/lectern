@@ -1,0 +1,68 @@
+# Discovery
+
+One discovery pass: Canvas courses that have the recordings tool, then each
+followed course's Leccap site page, saved to the app's store. Plan:
+[IMPLEMENTATION_PLAN.md](../../../../docs/IMPLEMENTATION_PLAN.md) §4. Facts
+behind each request are in [LECCAP_NOTES.md](../../../../docs/LECCAP_NOTES.md)
+("Leccap API").
+
+The pass has no UI and no database. The owner's session comes in through
+`LeccapSessionFetcher` (T-16 implements it on the hidden WebView), and storage
+through `DiscoveryStore`. This target doesn't import `LecternLibrary`, so the
+database adapter lives outside it.
+
+| File | Contents |
+| --- | --- |
+| `LeccapSessionFetcher.swift` | `LeccapSessionFetcher` (one GET: body and final URL), `FetchedResponse` |
+| `DiscoveryStore.swift` | `DiscoveryStore` (read a course and its recordings; upsert a course and recordings) |
+| `LeccapDiscoveryError.swift` | `LeccapDiscoveryError`: session expired, request failed, unreadable response, storage failed |
+| `LeccapDiscovery.swift` | `LeccapDiscovery.discover()` and the private `Requests` that paces and checks each call |
+
+## Rules
+
+- **One request at a time.** Every request after the first waits `spacing`
+  (2 s) through the injected `pause`, so tests never wait in real time.
+- **Canvas first.** Each course in the active list that has a term and a
+  course code (department and number, such as `TEST 202` from
+  `TEST 202 001 FA 2026`) is checked for the "Lecture Recordings" tool. A course
+  without the tool is skipped.
+- **Only followed courses reach Leccap.** Unfollowed courses with the tool are
+  saved with their catalog fields and `isFollowed` false, and get no Leccap
+  requests.
+- **First contact** for a followed course with no `sitekey`: the tool page (its
+  body is the site page), then one product call for the `sitekey`. Later passes
+  fetch `/leccap/site/<sitekey>`.
+- **Never `statsURL`** (view tracking).
+- **Expiry:** each body goes through `isSessionExpired` before it is parsed. On
+  expiry the pass throws `sessionExpired` and sends nothing else.
+- **Follow flag:** `upsertCourse` writes `isFollowed`, so the pass reads the
+  course again right before saving and never reuses an earlier value.
+- **Fields the site page lacks** keep their stored values: `duration` (0 for a
+  new recording) and the app's own fields. `captionStatus` becomes `ready` when
+  the page says captions exist.
+- **New** means an id not saved for that course before the pass. The pass
+  returns new recordings in site-page order, junk included, and the caller
+  filters on `isJunk`.
+- **Errors** never carry a URL or token: request and store causes are dropped,
+  and parse failures name only the step (`site page`, `product`).
+
+## Not done yet
+
+- The real run against EECS 484 and 491. It needs T-16 (the session and the
+  WebView fetcher).
+- Exponential backoff on errors, which the plan's politeness rule asks for.
+- Deck topics. The pass passes none, so a lecture with no title topic is saved
+  as `Untitled` until slide sync (T-21) gives its topic.
+- Recording length. The site page has none, and the product call's length isn't
+  read here.
+- The `LocalDatabase` adapter for `DiscoveryStore` (T-25 wiring).
+- Canvas pagination past `per_page=50`.
+
+## Tests
+
+[DiscoveryTests.swift](../../../Tests/LecternLeccapTests/DiscoveryTests.swift)
+and [DiscoveryFakes.swift](../../../Tests/LecternLeccapTests/DiscoveryFakes.swift):
+first contact, naming and sections, a second pass with nothing new, a later
+pass with exactly one new recording, sequential paced requests, `statsURL`
+never requested, expiry stopping the pass, a follow change during the pass,
+kept app fields, and errors that name the step, not a URL.

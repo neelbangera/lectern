@@ -8,6 +8,8 @@ Unit tests for `LecternLeccap`. See [../README.md](../README.md) for what each t
 | `SitePageParsingTests.swift` | site page title and recordings from `site-page-101.html` and `site-page-202.html`, `\/` escapes, brackets in titles, Detroit-time start, missing list throws |
 | `ProductParsingTests.swift` | MP4 URL, frame size, layout rectangles (only with `_present` 1), slide times, whiteboard from the writing-surface source, captions in order, pending captions, missing media throws |
 | `SessionParsingTests.swift` | expiry from the Okta fixture and an Okta host; normal Leccap page and a mention of Okta in text are not expired |
+| `DiscoveryTests.swift` | a discovery pass over fakes: first contact and sitekey, naming and sections, a second pass with nothing new, a later pass with exactly one new recording, sequential paced requests, `statsURL` never requested, expiry stops the pass, a follow change during the pass, kept app fields, errors name the step not a URL |
+| `DiscoveryFakes.swift` | fake session (fixture pages by path, logs requests and pauses, tracks overlap), fake store with upsert rules, failing session, course-row and pass helpers |
 | `FixtureHelpers.swift` | reads files from `Tests/Fixtures/` relative to this file (`#filePath`) |
 
 Every raw input fixture is covered: the Canvas JSON files, both site pages,
