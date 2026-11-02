@@ -39,6 +39,8 @@ func fixturePages(toolCourses: Set<Int> = [100001]) throws -> [String: FetchedRe
 }
 
 /// A fake Canvas and Leccap session. It answers from pages keyed by URL path, and logs every request and pause in order.
+///
+/// `scripted` responses for a path are used first, one per request in order, before the pages answer. That lets a test send a 429 once and then the normal page.
 actor FakeSession: LeccapSessionFetcher {
     /// One step of a pass: a request for a path, or a pause before the next one.
     enum Event: Equatable {
@@ -47,13 +49,19 @@ actor FakeSession: LeccapSessionFetcher {
     }
 
     private var pages: [String: FetchedResponse]
+    private var scripted: [String: [FetchedResponse]]
     private var inFlight = 0
     private(set) var events: [Event] = []
     private(set) var maxInFlight = 0
     private let onRequest: (@Sendable (URL) async -> Void)?
 
-    init(pages: [String: FetchedResponse], onRequest: (@Sendable (URL) async -> Void)? = nil) {
+    init(
+        pages: [String: FetchedResponse],
+        scripted: [String: [FetchedResponse]] = [:],
+        onRequest: (@Sendable (URL) async -> Void)? = nil
+    ) {
         self.pages = pages
+        self.scripted = scripted
         self.onRequest = onRequest
     }
 
@@ -73,6 +81,11 @@ actor FakeSession: LeccapSessionFetcher {
         // Give any overlapping request a chance to start before this one ends.
         await Task.yield()
         await onRequest?(url)
+        if var queue = scripted[requestPath(url)], !queue.isEmpty {
+            let next = queue.removeFirst()
+            scripted[requestPath(url)] = queue
+            return next
+        }
         // A page-keyed entry wins; otherwise the path entry answers every page of that path.
         guard let page = pages[pageKey(url)] ?? pages[requestPath(url)] else {
             throw FakeSessionError.noPage

@@ -9,6 +9,8 @@ private let leccapHost = "https://leccap.engin.umich.edu"
 private let canvasPageSize = 50
 /// Most course-list pages one pass reads. A server that keeps sending full pages ends the pass with `unexpectedResponse`.
 let canvasCoursePageLimit = 10
+/// Retries of one request after a 429 or 503 response. The first retry waits `spacing`, and each later one waits twice as long.
+let backoffRetryLimit = 3
 
 /// One discovery pass: Canvas courses with the recordings tool, then Leccap's site page for each followed course.
 ///
@@ -190,26 +192,41 @@ private struct Requests {
     }
 
     /// Fetches one page and returns its body. Waits `spacing` before every request but the first, and throws `sessionExpired` when the response shows the session has ended.
+    ///
+    /// A 429 or 503 is retried for the same URL up to `backoffRetryLimit` times, each retry waiting through `pause` for `spacing` times 1, 2, then 4. Session expiry is checked first and never retried. Any other status outside 2xx throws `requestFailed`.
     private mutating func fetch(_ url: URL) async throws -> Data {
         if sent > 0 {
             try await pause(spacing)
         }
-        sent += 1
-        let response: FetchedResponse
-        do {
-            response = try await fetcher.fetch(url)
-        } catch let error as LeccapDiscoveryError {
-            throw error
-        } catch let error as CancellationError {
-            throw error
-        } catch {
-            throw LeccapDiscoveryError.requestFailed
+        var retries = 0
+        while true {
+            sent += 1
+            let response: FetchedResponse
+            do {
+                response = try await fetcher.fetch(url)
+            } catch let error as LeccapDiscoveryError {
+                throw error
+            } catch let error as CancellationError {
+                throw error
+            } catch {
+                throw LeccapDiscoveryError.requestFailed
+            }
+            let text = String(decoding: response.body, as: UTF8.self)
+            if isSessionExpired(responseBody: text, finalURL: response.finalURL) {
+                throw LeccapDiscoveryError.sessionExpired
+            }
+            guard [429, 503].contains(response.statusCode) else {
+                guard (200..<300).contains(response.statusCode) else {
+                    throw LeccapDiscoveryError.requestFailed
+                }
+                return response.body
+            }
+            guard retries < backoffRetryLimit else {
+                throw LeccapDiscoveryError.requestFailed
+            }
+            try await pause(spacing * (1 << retries))
+            retries += 1
         }
-        let text = String(decoding: response.body, as: UTF8.self)
-        if isSessionExpired(responseBody: text, finalURL: response.finalURL) {
-            throw LeccapDiscoveryError.sessionExpired
-        }
-        return response.body
     }
 }
 

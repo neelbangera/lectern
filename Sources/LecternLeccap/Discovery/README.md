@@ -13,7 +13,7 @@ database adapter lives outside it.
 
 | File | Contents |
 | --- | --- |
-| `LeccapSessionFetcher.swift` | `LeccapSessionFetcher` (one GET: body and final URL), `FetchedResponse` |
+| `LeccapSessionFetcher.swift` | `LeccapSessionFetcher` (one GET: body, final URL, and HTTP status), `FetchedResponse` |
 | `DiscoveryStore.swift` | `DiscoveryStore` (read a course and its recordings; upsert a course and recordings) |
 | `LeccapDiscoveryError.swift` | `LeccapDiscoveryError`: session expired, request failed, unreadable response, storage failed |
 | `LeccapDiscovery.swift` | `LeccapDiscovery.discover()` and the private `Requests` that paces and checks each call |
@@ -22,6 +22,13 @@ database adapter lives outside it.
 
 - **One request at a time.** Every request after the first waits `spacing`
   (2 s) through the injected `pause`, so tests never wait in real time.
+- **Backoff.** A 429 or 503 is retried for the same URL, up to
+  `backoffRetryLimit` (3) times. The retries wait through `pause` for 2 s, 4 s,
+  then 8 s, in place of `spacing`. After the last retry the pass throws
+  `requestFailed`. Session expiry is checked first and never retried. Any other
+  status outside 2xx (404 included) throws `requestFailed` at once. `Retry-After`
+  is not read, because `FetchedResponse` has no headers. A fetcher that doesn't
+  set `statusCode` gets the default 200, so no backoff runs.
 - **Canvas pages.** The course list is read at `per_page=50` with `page=1, 2, …`
   in order (`LeccapSessionFetcher` returns no headers, so `Link: rel="next"` can't
   be read). A batch shorter than 50 is the last page. After
@@ -55,7 +62,6 @@ database adapter lives outside it.
 
 - The real run against EECS 484 and 491. It needs T-16 (the session and the
   WebView fetcher).
-- Exponential backoff on errors, which the plan's politeness rule asks for.
 - Deck topics. The pass passes none, so a lecture with no title topic is saved
   as `Untitled` until slide sync (T-21) gives its topic.
 - Recording length. The site page has none, and the product call's length isn't
@@ -71,7 +77,11 @@ pass with exactly one new recording, sequential paced requests, `statsURL`
 never requested, expiry stopping the pass, a follow change during the pass,
 kept app fields, and errors that name the step, not a URL. The fake answers a
 `page` request from a `path?page=N` key when one is set, and otherwise from the
-path key.
+path key. A fake `scripted` response for a path is used first, one per
+request in order, before the pages answer.
+[DiscoveryBackoffTests.swift](../../../Tests/LecternLeccapTests/DiscoveryBackoffTests.swift):
+429 then success, 503 until the retries run out (pauses of 2, 4, and 8 s),
+404 not retried, and session expiry not retried at 200, 429, or 503.
 [CanvasPagingTests.swift](../../../Tests/LecternLeccapTests/CanvasPagingTests.swift):
 two course-list pages combined, and the page cap ending the pass with
 `unexpectedResponse`.
