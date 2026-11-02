@@ -12,7 +12,8 @@ them into files Lectern and AI chats can use. Plan: IMPLEMENTATION_PLAN.md
 - **Folder sync:** per course, list the chosen Drive folder, compare
   `modifiedTime` with what's stored, download new or changed files. Google
   Slides are exported as PDF; PowerPoint files are converted with LibreOffice
-  when available.
+  when available. Code is in [Sync/](Sync/), with the Drive client and deck
+  store as protocols the app fills in.
 - **Text extraction:** PDFKit → Markdown with `## Slide N` per page, plus the
   first slide's title line. Code is in [TextExtraction/](TextExtraction/).
 - **Naming:** instructor names (`lec06-RA.pdf`, `lec07-lec8-SQL.pdf`) →
