@@ -1,6 +1,7 @@
 import Foundation
 import LecternCore
 import LecternLibrary
+import LecternWorker
 import Observation
 
 /// App-wide state: the screen the window shows, the courses in the database, and the sign-in services.
@@ -25,6 +26,12 @@ final class AppModel {
     private(set) var failure: String?
     /// Whether the last publish failed. The next successful publish clears it.
     private(set) var publishFailed = false
+    /// Whether a background job failed on every try. The owner dismisses the banner.
+    private(set) var jobFailed = false
+    /// Sign-ins that stopped working while the app was running, until the owner signs in to that service again or out of it.
+    private(set) var expiredSignIns: Set<SignInService> = []
+    /// Required command-line tools that weren't found at launch. Optional tools are never listed.
+    private(set) var missingRequiredTools: [String]
     /// The onboarding wizard, while onboarding is showing.
     private(set) var onboarding: OnboardingModel?
     /// The discussion sections the owner has been offered, per course. A discussion section missing from this record is new.
@@ -48,6 +55,8 @@ final class AppModel {
         library = LibraryModel(store: store)
         umichSignedIn = environment.umich.isSignedIn
         googleSignedIn = environment.google.isSignedIn
+        // The launch check runs once here, with the lookup this run was given.
+        missingRequiredTools = ToolCheck(lookup: environment.toolLookup).check().missingRequired
     }
 
     /// Banners for the current state, most urgent first.
@@ -59,15 +68,24 @@ final class AppModel {
             courses: courses,
             offered: offered,
             umichSignedIn: umichSignedIn,
-            googleSignedIn: googleSignedIn
+            googleSignedIn: googleSignedIn,
+            missingRequiredTools: missingRequiredTools,
+            jobFailed: jobFailed,
+            expiredSignIns: expiredSignIns
         )
+    }
+
+    /// The courses the owner follows, in code order.
+    var followedCourses: [Course] {
+        courses.filter(\.isFollowed)
     }
 
     /// Opens the library and picks the first screen: onboarding until a course is followed, then the library.
     func start() async {
         guard phase == .loading else { return }
-        // Publish outcomes are watched for the rest of the run, not only while the first screen loads.
+        // Publish outcomes and background events are watched for the rest of the run, not only while the first screen loads.
         Task { await watchPublishing() }
+        Task { await watchServices() }
         do {
             try await reloadCourses()
             if courses.contains(where: \.isFollowed) {
@@ -116,28 +134,68 @@ final class AppModel {
         }
     }
 
+    /// Records one background event. An expired session counts only while the app still thinks it is signed in. A session it already thinks is signed out is left to the sign-in banner, which shows when courses need that sign-in.
+    func serviceReported(_ event: ServiceEvent) {
+        switch event {
+        case .sessionExpired(let service):
+            if isSignedIn(service) {
+                expiredSignIns.insert(service)
+            }
+        case .jobFailedRepeatedly:
+            jobFailed = true
+        }
+    }
+
+    /// Passes each event from the service source to `serviceReported`, until the source ends.
+    func watchServices() async {
+        for await event in environment.services.events() {
+            serviceReported(event)
+        }
+    }
+
+    /// Clears the job-failure banner.
+    func dismissJobFailure() {
+        jobFailed = false
+    }
+
     /// Signs in to UMich from Settings.
     func signInUMich() async {
-        await attempt { try await self.environment.umich.signIn() }
+        let signedIn = await attempt { try await self.environment.umich.signIn() }
         umichSignedIn = environment.umich.isSignedIn
+        if signedIn {
+            expiredSignIns.remove(.umich)
+        }
     }
 
     /// Signs out of UMich.
     func signOutUMich() {
         environment.umich.signOut()
         umichSignedIn = environment.umich.isSignedIn
+        expiredSignIns.remove(.umich)
     }
 
     /// Signs in to Google from Settings.
     func signInGoogle() async {
-        await attempt { try await self.environment.google.signIn() }
+        let signedIn = await attempt { try await self.environment.google.signIn() }
         googleSignedIn = environment.google.isSignedIn
+        if signedIn {
+            expiredSignIns.remove(.google)
+        }
     }
 
     /// Signs out of Google.
     func signOutGoogle() {
         environment.google.signOut()
         googleSignedIn = environment.google.isSignedIn
+        expiredSignIns.remove(.google)
+    }
+
+    /// Whether the app counts a service as signed in.
+    private func isSignedIn(_ service: SignInService) -> Bool {
+        switch service {
+        case .umich: umichSignedIn
+        case .google: googleSignedIn
+        }
     }
 
     /// Folders the owner can choose a slide folder from; empty when Google isn't signed in.

@@ -15,6 +15,61 @@ struct FakePublishEvents: PublishEventSource {
     }
 }
 
+/// Service events that a test scripts. The stream delivers them in order, then ends.
+struct FakeServiceEvents: ServiceEventSource {
+    let scripted: [ServiceEvent]
+
+    func events() -> AsyncStream<ServiceEvent> {
+        AsyncStream { continuation in
+            for event in scripted {
+                continuation.yield(event)
+            }
+            continuation.finish()
+        }
+    }
+}
+
+/// A UMich session that a test starts signed in or out. It makes no network calls.
+@MainActor
+final class FakeUMichSession: UMichSession {
+    private(set) var isSignedIn: Bool
+
+    init(signedIn: Bool) {
+        isSignedIn = signedIn
+    }
+
+    func signIn() async throws {
+        isSignedIn = true
+    }
+
+    func signOut() {
+        isSignedIn = false
+    }
+}
+
+/// A Google sign-in that a test starts signed in or out. It lists no folders and makes no network calls.
+@MainActor
+final class FakeGoogleDriveSession: GoogleDriveSession {
+    private(set) var isSignedIn: Bool
+
+    init(signedIn: Bool) {
+        isSignedIn = signedIn
+    }
+
+    func signIn() async throws {
+        isSignedIn = true
+    }
+
+    func signOut() {
+        isSignedIn = false
+    }
+
+    func folders() async throws -> [SlideFolder] {
+        guard isSignedIn else { throw ServiceError.signedOut("Google Drive") }
+        return []
+    }
+}
+
 /// A publish error with no text.
 struct FakePublishError: Error {}
 
@@ -25,17 +80,26 @@ struct LeakyPublishError: LocalizedError {
     }
 }
 
-/// A model with fake services that never sign in or touch the network, the scripted publish events, and a throwaway defaults suite. Call `remove()` on the defaults in a `defer`.
+/// A model with fake services that never sign in or touch the network, the scripted publish and service events, and a throwaway defaults suite. Call `remove()` on the defaults in a `defer`. Every tool is found unless `installedTools` says otherwise, so the Mac's tools are never looked up.
 @MainActor
-func makeTestModel(publishing: [PublishEvent] = []) -> (model: AppModel, defaults: ThrowawayDefaults) {
+func makeTestModel(
+    publishing: [PublishEvent] = [],
+    services: [ServiceEvent] = [],
+    umichSignedIn: Bool = false,
+    googleSignedIn: Bool = false,
+    installedTools: @escaping @Sendable (String) -> Bool = { _ in true },
+    databasePath: String? = nil
+) -> (model: AppModel, defaults: ThrowawayDefaults) {
     let defaults = ThrowawayDefaults()
     let environment = AppEnvironment(
-        databasePath: NSTemporaryDirectory() + "lectern-tests-\(UUID().uuidString).sqlite",
+        databasePath: databasePath ?? NSTemporaryDirectory() + "lectern-tests-\(UUID().uuidString).sqlite",
         developmentDatabasePath: nil,
-        umich: UnavailableUMichSession(),
-        google: UnavailableGoogleDriveSession(),
+        umich: FakeUMichSession(signedIn: umichSignedIn),
+        google: FakeGoogleDriveSession(signedIn: googleSignedIn),
         catalog: UnavailableLectureCatalog(),
-        publishing: FakePublishEvents(scripted: publishing)
+        publishing: FakePublishEvents(scripted: publishing),
+        services: FakeServiceEvents(scripted: services),
+        toolLookup: installedTools
     )
     let model = AppModel(environment: environment, defaults: defaults.defaults)
     return (model, defaults)

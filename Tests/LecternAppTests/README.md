@@ -1,13 +1,19 @@
 # LecternAppTests
 
 Unit tests for the app layer in `Sources/LecternApp`: banner rules, view models,
-renames, library settings, and section choices. Tests use fake services,
-temporary folders, and throwaway `UserDefaults` suites. They never sign in and
-never use the network. The SwiftUI views are checked by hand.
+renames, library settings, section choices, tool checks, and background events.
+Tests use fake services, temporary folders, and throwaway `UserDefaults` suites.
+They never sign in, never use the network, and never look up the Mac's tools (a
+fake lookup is passed in). The SwiftUI views are checked by hand.
 
 - `AppBannerTests`: which banners show for a given app state.
 - `NewSectionBannerTests` (in `AppBannerTests.swift`): the new-section banner, its text, and its order.
 - `OfferedSectionsTests`: the saved record of discussion sections the owner was offered.
 - `LibrarySettingsTests`: the library folder and GitHub repository checks, and what `AppModel` saves.
 - `LibraryRenameTests`: trimming and clearing a rename, and the list and the store after a rename (a throwaway database in a temporary folder).
+- `ServiceBannerTests`: the tool, job, and session banners: when each shows, their order, and their fixed text, with no URL, token, cookie, or path.
+- `ServiceStateTests`: session-expired and job-failed events, what sign-in and sign-out clear, and dismissing the job banner.
+- `ToolCheckTests`: the launch tool check with a fake lookup; a missing LibreOffice shows no banner.
+- `LibraryEmptyStateTests`: which courses the library lists, from a throwaway database.
+- `FakeServices.swift`: scripted publish and service events, fake UMich and Google sign-ins, and `makeTestModel`.
 - `Fixtures.swift`: fake courses, sections, and recordings, an offered-record helper, a temporary-folder helper, and throwaway `UserDefaults` suites.

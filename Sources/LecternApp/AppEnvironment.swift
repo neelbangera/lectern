@@ -1,4 +1,5 @@
 import Foundation
+import LecternWorker
 
 /// The database file and sign-in services for this run. A normal run uses the real library folder; a development run swaps in stubs.
 @MainActor
@@ -15,6 +16,10 @@ struct AppEnvironment {
     let catalog: any LectureCatalog
     /// Where the app hears about publishing. The live app has no publisher yet, so it hears nothing.
     let publishing: any PublishEventSource
+    /// Where the app hears about sign-ins expiring and jobs failing. The live app has no source yet, so it hears nothing.
+    let services: any ServiceEventSource
+    /// Whether a command-line tool is installed, for the launch check. Tests pass a fake, so they never touch the Mac's tools.
+    let toolLookup: ToolCheck.Lookup
 
     /// Lectern's folder in Application Support, where the real library lives.
     static var supportFolder: URL {
@@ -30,7 +35,9 @@ struct AppEnvironment {
             umich: UnavailableUMichSession(),
             google: UnavailableGoogleDriveSession(),
             catalog: UnavailableLectureCatalog(),
-            publishing: UnavailablePublishEvents()
+            publishing: UnavailablePublishEvents(),
+            services: UnavailableServiceEvents(),
+            toolLookup: ToolCheck.systemLookup()
         )
     }
 

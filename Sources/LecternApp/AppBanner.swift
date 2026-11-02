@@ -7,8 +7,14 @@ enum AppBanner: Hashable {
     case development(path: String)
     /// The last action failed with this message.
     case failure(String)
+    /// A tool Lectern needs at launch wasn't found. Optional tools, such as LibreOffice, never show this.
+    case toolMissing
     /// The last publish failed. It clears after the next successful publish.
     case publishFailed
+    /// A background job failed on every try and stopped. The owner dismisses it.
+    case jobFailed
+    /// A sign-in stopped working while the app was running, so the owner has to sign in again.
+    case sessionExpired
     /// Courses are followed, but the UMich session is gone.
     case umichSignInExpired
     /// Slide folders are chosen, but Google isn't signed in to read them.
@@ -24,7 +30,10 @@ enum AppBanner: Hashable {
         courses: [Course],
         offered: OfferedSections,
         umichSignedIn: Bool,
-        googleSignedIn: Bool
+        googleSignedIn: Bool,
+        missingRequiredTools: [String] = [],
+        jobFailed: Bool = false,
+        expiredSignIns: Set<SignInService> = []
     ) -> [AppBanner] {
         var banners: [AppBanner] = []
         if let developmentPath {
@@ -33,8 +42,17 @@ enum AppBanner: Hashable {
         if let failure {
             banners.append(.failure(failure))
         }
+        if !missingRequiredTools.isEmpty {
+            banners.append(.toolMissing)
+        }
         if publishFailed {
             banners.append(.publishFailed)
+        }
+        if jobFailed {
+            banners.append(.jobFailed)
+        }
+        if !expiredSignIns.isEmpty {
+            banners.append(.sessionExpired)
         }
         let followed = courses.filter(\.isFollowed)
         if !followed.isEmpty, !umichSignedIn {
@@ -64,8 +82,14 @@ enum AppBanner: Hashable {
             "Development run: sample courses and stub sign-ins. Database: \(path)"
         case .failure(let text):
             text
+        case .toolMissing:
+            "A tool Lectern needs is missing: ffmpeg, uv, or git. Install it, then restart Lectern."
         case .publishFailed:
             "The last publish failed. This banner clears after the next successful publish."
+        case .jobFailed:
+            "A background task failed repeatedly and has stopped. Dismiss this to hide it."
+        case .sessionExpired:
+            "A sign-in has expired. Sign in again in Settings."
         case .umichSignInExpired:
             "Your UMich sign-in has expired. Sign in again in Settings."
         case .googleSignInNeeded:
@@ -106,12 +130,14 @@ struct BannerView: View {
         switch banner {
         case .failure:
             Button("Dismiss") { app.dismissFailure() }
-        case .umichSignInExpired, .googleSignInNeeded:
+        case .jobFailed:
+            Button("Dismiss") { app.dismissJobFailure() }
+        case .sessionExpired, .umichSignInExpired, .googleSignInNeeded:
             SettingsLink { Text("Open Settings") }
         case .newSections(let courseID, _, _):
             SettingsLink { Text("Open Settings") }
             Button("Dismiss") { app.dismissNewSections(courseID: courseID) }
-        case .development, .publishFailed:
+        case .development, .toolMissing, .publishFailed:
             EmptyView()
         }
     }

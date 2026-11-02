@@ -13,7 +13,7 @@ struct LibraryView: View {
         @Bindable var library = app.library
         NavigationSplitView {
             List(selection: $selectedCourseID) {
-                ForEach(followedCourses, id: \.id) { course in
+                ForEach(app.followedCourses, id: \.id) { course in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(course.code).font(.headline)
                         Text(course.term).font(.caption).foregroundStyle(.secondary)
@@ -33,7 +33,7 @@ struct LibraryView: View {
         }
         .onAppear {
             if selectedCourseID == nil {
-                selectedCourseID = followedCourses.first?.id
+                selectedCourseID = app.followedCourses.first?.id
             }
         }
         .task(id: selectedCourseID) {
@@ -52,14 +52,15 @@ struct LibraryView: View {
         }
     }
 
-    /// Courses the owner follows, in code order.
-    private var followedCourses: [Course] {
-        app.courses.filter(\.isFollowed)
-    }
-
-    /// The selected course's recordings, or a prompt when no course is selected.
+    /// The selected course's recordings. A prompt shows when no course is followed or none is selected.
     @ViewBuilder private var detail: some View {
-        if let course = followedCourses.first(where: { $0.id == selectedCourseID }) {
+        if app.followedCourses.isEmpty {
+            ContentUnavailableView(
+                "No courses followed",
+                systemImage: "books.vertical",
+                description: Text("Follow a course in Settings to see its recordings.")
+            )
+        } else if let course = app.followedCourses.first(where: { $0.id == selectedCourseID }) {
             let rows = app.library.rows(for: course)
             VStack(alignment: .leading, spacing: 0) {
                 if let message = app.library.errorMessage {

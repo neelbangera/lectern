@@ -13,16 +13,17 @@ without changing the views.
 | File | Contents |
 | --- | --- |
 | `LecternApp.swift` | `@main` `LecternApp`: the main window, the player window, Settings |
-| `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, Settings actions |
+| `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, the launch tool check, background events, Settings actions |
+| `ServiceEvents.swift` | `ServiceEvent` (session expired, job failed repeatedly), `SignInService`, `ServiceEventSource`; `UnavailableServiceEvents` |
 | `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
-| `AppEnvironment.swift` | `AppEnvironment`: database path and services for this run; `live`, `current()`, `supportFolder` |
+| `AppEnvironment.swift` | `AppEnvironment`: database path, services, event source, and tool lookup for this run; `live`, `current()`, `supportFolder` |
 | `LibraryStore.swift` | `LibraryStore` actor: runs `LocalDatabase` calls off the main thread, opens the file on first use |
 | `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; unavailable stand-ins for real runs |
 | `RootView.swift` | Banners above whichever screen the phase shows |
 | `AppBanner.swift` | `AppBanner` (which banners apply) and `BannerView` |
 | `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, section and hidden filters, newest first |
 | `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the two toggles, hide, and rename |
-| `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open, hide, rename (sheet) |
+| `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open, hide, rename (sheet); empty state with no followed course |
 | `PlayerPlaceholderView.swift` | Stands in for the player window until T-11 |
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
@@ -50,8 +51,13 @@ without changing the views.
 - **Settings:** sign-ins, the library folder and GitHub repository (checked, then
   saved in UserDefaults; no tokens), follow toggles, each course's discussion
   section and slide folder.
-- **Banners:** development run, failed action, UMich sign-in expired, Google
-  sign-in needed.
+- **Banners:** development run, failed action, a required tool missing (the
+  launch check; LibreOffice never shows), failed publishing, a job that failed
+  repeatedly (dismissed), a sign-in that expired while the app ran, UMich
+  sign-in expired, Google sign-in needed, new discussion sections. Each has
+  fixed text, never an error's text, token, URL, or cookie.
+- **Library, no courses:** with no followed course, the library says to follow
+  one in Settings.
 
 ## Doesn't own
 
@@ -71,7 +77,8 @@ same database. The debug build then:
   Support (a `precondition` stops a folder inside it),
 - uses stub sign-ins, which are signed in on a relaunch of an existing database,
 - offers the fake `FAKE 101` and `FAKE 202` courses, and shows a banner
-  saying so.
+  saying so,
+- checks the Mac's tools at launch, as a normal run does.
 
 Release builds don't compile `Development*.swift` or `SampleCatalog.swift`.
 Without the variable, the app uses the real library file and the unavailable
@@ -82,8 +89,10 @@ stand-ins, so onboarding stops at UMich sign-in until T-16 exists.
 - The real UMich sign-in (T-16), Google sign-in (T-20), and course discovery
   (T-17). Real runs can't finish onboarding. "Shows the real library" is open.
 - The player (T-11). The window is a placeholder.
-- Banners for new discussion sections (no record of the sections the owner
-  was offered) and for failed publishing (no publisher yet).
+- The real sources for sign-ins that expire and jobs that fail
+  (`ServiceEventSource`), and for publishing (`PublishEventSource`). Until T-25
+  wires them, real runs never show those banners. The tool banner does work in
+  real runs.
 - The "Open lectern-library on GitHub" link in Settings.
 - Hidden handling lives in `LibraryListing` (`!isHidden`). `SectionRules` has no
   hidden rule, and this target doesn't change `LecternCore`.
@@ -93,5 +102,6 @@ stand-ins, so onboarding stops at UMich sign-in until T-16 exists.
 - Built with `swift build`, then wrapped into `Lectern.app` by
   `tools/build-app.sh` (Info.plist, icon, bundle id).
 - Tests are in `Tests/LecternAppTests`: banners, offered sections, publish state,
-  renames, and library settings. The SwiftUI views are checked by hand.
+  renames, library settings, tool checks, background events, and the library's
+  course list. The SwiftUI views are checked by hand.
 - Keyboard shortcuts: space, arrows, 1/2/3 for panels, as in Leccap (player, not built yet).

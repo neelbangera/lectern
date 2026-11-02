@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import LecternWorker
 
 /// Development runs. `LECTERN_DEV_HOME=<folder>` keeps a separate database in that folder, with stub sign-ins and sample courses.
 ///
@@ -31,7 +32,9 @@ enum DevelopmentMode {
             umich: StubUMichSession(signedIn: isRelaunch),
             google: StubGoogleDriveSession(signedIn: isRelaunch),
             catalog: SampleCatalog(),
-            publishing: StubPublishEvents()
+            publishing: StubPublishEvents(),
+            services: UnavailableServiceEvents(),
+            toolLookup: ToolCheck.systemLookup()
         )
     }
 }
