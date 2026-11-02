@@ -9,12 +9,13 @@ Code worktree. Read [OVERVIEW.md](OVERVIEW.md) and
 
 | Tier | Model | Use for |
 | --- | --- | --- |
-| **H** | Haiku 4.5 (`claude-haiku-4-5`) | Pure functions with fixtures and an answer key; formatting; small scripts with a fixed interface |
+| **H** | Haiku 5.5 (`claude-haiku-5-5`) | Pure functions with fixtures and an answer key; formatting; small scripts with a fixed interface |
 | **S** | Sonnet 5.5 (`claude-sonnet-5-5`) | Multi-file work, ports needing judgment, storage, queues, subprocesses |
 | **O** | Opus 5.5 (`claude-opus-5-5`) | Apple frameworks with unknowns (AVFoundation sync, WebKit sessions, OAuth), debugging without Xcode |
 
-The orchestrator itself should be **S or O**. If an H task fails its "done
-when" check twice, reassign it to S rather than retrying.
+The orchestrator itself should be **S or O**, except for routine work (see
+below). If an H task fails its "done when" check twice, reassign it to S
+rather than retrying.
 
 ## Rules every worker gets (paste into each task)
 
@@ -22,7 +23,8 @@ when" check twice, reassign it to S rather than retrying.
    `Package.swift`, other targets, or shared fixtures unless the card says
    so. Ask the orchestrator if you need to.
 2. Before finishing, run the card's check command (always at least
-   `swift build` plus the listed tests), and report the output.
+   `swift build` plus the listed tests). If it fails, fix it yourself, up to
+   2 attempts, before reporting.
 3. Update the README of every folder you changed if what it contains
    changed.
 4. Never commit media, real recording URLs or keys, site keys, cookies,
@@ -36,8 +38,76 @@ when" check twice, reassign it to S rather than retrying.
    that read timestamps use the `America/Detroit` time zone.
 8. Keep public APIs small and documented with a one-line doc comment. Match
    existing style.
-9. Final report: what changed (files), check output, anything unfinished or
-   uncertain.
+9. Final report, with no logs: STATUS / CHANGED (files) / TESTS (pass and fail
+   counts, failing test names) / ISSUES (up to 3 bullets, including anything
+   unfinished or uncertain).
+
+## Orchestrator rules
+
+- **Plan:** use the task cards. Add a card only for work that has none.
+- **Dispatch:** send the card ID and anything the card doesn't say. Never
+  restate the card.
+- **Reads:** read directly if you know the file and need under about 150
+  lines. Delegate multi-file searches and ask for a summary of 10 lines or
+  fewer with `file:line` references.
+- **Parallel:** dispatch tasks in one turn only if they touch different
+  folders. Otherwise sequence them.
+- **Escalation:** continue the same worker for a small fix. After 2 failed
+  attempts, reassign one tier up. Don't debug in the orchestrator.
+- **Verify every task yourself,** with output trimmed to the last 20 lines:
+  1. Run the card's check; don't rely on the worker's report.
+  2. Compare `git diff --name-only` to the card's Touch list. Anything outside
+     it fails.
+  3. Open the full diff only for failures, changes to existing tests,
+     `Package.swift`, migrations, or auth and token code.
+- **S and O tasks:** have a fresh Sonnet reviewer check the diff against the
+  card and return 5 findings or fewer.
+- **Context:** finish each wave by updating the Status table, then start a
+  fresh orchestrator from it. A fresh session has a real startup cost, so give
+  each orchestrator at least 2 cards.
+- **Target:** about 3 orchestrator turns per task (dispatch, verify, merge).
+  Put the verify steps in one command. Keep messages brief, with no recaps.
+
+## Routine work
+
+A card is routine only if all of these are true:
+
+- It's H tier.
+- It stays within its Touch list.
+- Its check is deterministic, using fixtures or an answer key.
+- It doesn't touch `Package.swift`, migrations, auth and token code, or
+  existing tests.
+
+Routine work runs on Haiku 5.5:
+
+- **Orchestrator:** Haiku 5.5 at `max`. It dispatches and verifies, but doesn't
+  decide.
+- **Workers:** every spawned worker is Haiku 5.5 at `xhigh`. Use the
+  `routine-worker` agent (`.claude/agents/routine-worker.md`). A T3 worktree
+  worker from `delegate_task` doesn't use that file, so set `claude-haiku-5-5`
+  and effort `xhigh` in the call and paste the agent's instructions.
+- **Escalation:** move to Sonnet on any failed check, merge conflict, change
+  outside Touch, or need for a judgment call. Don't change Haiku's effort
+  instead.
+- **Model choice:** pick the orchestrator model when the wave starts. Caches
+  are per model, so switching mid-thread loses the cached context.
+
+### Staying under Haiku's 100K price line
+
+A Haiku 5.5 request costs 5x more when its prompt is over 100,000 tokens. The
+count includes cache reads and writes, and each request is priced on its own,
+so a session stays on the higher rate for every turn until it compacts.
+
+- **Compaction:** `routine-worker` sets `autoCompactWindow: 100000`. For Haiku
+  orchestrators and `delegate_task` workers, run `/autocompact 100k` once in a
+  Haiku session; it's saved for that model only. Without this, Haiku compacts
+  at about 967K.
+- **One card per worker.** Never reuse a worker for a second card.
+- **Trim output.** Keep build and test output to the last 20 lines, and read
+  files by range rather than whole. Compaction can't undo one oversized result
+  in time, because that request has already gone over.
+- **Token estimates:** Haiku 5.5 counts the same text as about 30% more tokens
+  than Haiku 4.5, so don't reuse old estimates.
 
 ## Practical notes for the orchestrator
 
