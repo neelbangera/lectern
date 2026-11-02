@@ -133,9 +133,20 @@ make Claude/cloud calls from scripts without asking the owner.
 
 ## Next work
 
-M0 (the package skeleton) and the first fixtures are done. All remaining work
-is broken into task cards with model tiers and dependency waves in
-[ORCHESTRATION.md](ORCHESTRATION.md).
+Card status and each card's known gaps are in
+[ORCHESTRATION.md](ORCHESTRATION.md). Nothing has been pushed.
+
+- **Done:** everything except the cards below.
+- **Partly done, with fakes or stubs:** T-17, T-21, T-23, T-24.
+- **Start next, on Opus:** T-16 (unblocks T-17, T-23, and T-24), then T-20
+  (unblocks T-21), and T-11. Each needs the owner there to test.
+- **Before T-20:** the owner follows [SETUP.md](SETUP.md).
+- **After those:** T-25 on Opus, then T-23 and T-26 on Haiku 5.5 at `xhigh`.
+- **Try first:** `tools/run-dev.sh` opens the app with fake courses. Nobody
+  has confirmed that window by eye yet.
+- **Worker notes:** tell workers to finish and commit in the foreground, and
+  run `swift build --build-tests` then `swift test --skip-build`. The Mac's
+  sleep stalls long test runs.
 
 ## Owner preferences
 
