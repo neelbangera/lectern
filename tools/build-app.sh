@@ -39,5 +39,18 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
+# Google sign-in. The client ID stays out of git: it comes from the ignored config,
+# at an absolute path because media/ is absent from worktrees. The app reads it from
+# this Info.plist, so it never needs access to ~/Documents.
+GOOGLE_CONFIG="$HOME/Documents/lectern/media/dev/google-oauth.json"
+GOOGLE_ID="$(plutil -extract clientId raw -o - "$GOOGLE_CONFIG" 2>/dev/null || true)"
+if [[ "$GOOGLE_ID" =~ '^[a-z0-9-]+\.apps\.googleusercontent\.com$' ]]; then
+  GOOGLE_SCHEME="com.googleusercontent.apps.${GOOGLE_ID%.apps.googleusercontent.com}"
+  plutil -insert GoogleClientID -string "$GOOGLE_ID" "$APP/Contents/Info.plist"
+  plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"Google sign-in\",\"CFBundleURLSchemes\":[\"$GOOGLE_SCHEME\"]}]" "$APP/Contents/Info.plist"
+else
+  echo "No valid client ID in $GOOGLE_CONFIG; Google sign-in won't work in this build." >&2
+fi
+
 codesign --force --sign - "$APP"
 echo "Built $APP"

@@ -1,6 +1,8 @@
+import AppKit
 import Foundation
 import LecternCore
 import LecternLeccap
+import LecternSlides
 
 /// The owner's UMich session, which Canvas and Leccap share.
 @MainActor
@@ -13,7 +15,7 @@ protocol UMichSession: AnyObject {
     func signOut()
 }
 
-/// The owner's Google sign-in for reading slide folders. The real sign-in arrives with T-20.
+/// The owner's Google sign-in for reading slide folders.
 @MainActor
 protocol GoogleDriveSession: AnyObject {
     /// Whether a sign-in is held now.
@@ -65,17 +67,124 @@ enum ServiceError: LocalizedError {
 
 extension UMichWebSession: UMichSession {}
 
-/// The Google session used by real runs until T-20 exists. It is never signed in.
+/// The real Google sign-in. The client ID comes from the built app's Info.plist, which `tools/build-app.sh` fills in from the ignored config.
 @MainActor
-final class UnavailableGoogleDriveSession: GoogleDriveSession {
-    var isSignedIn: Bool { false }
+final class GoogleWebSession: GoogleDriveSession {
+    private(set) var isSignedIn: Bool
+    private let authorizer: GoogleAuthorizer
+    /// The Drive client for this sign-in.
+    let drive: GoogleDriveClient
 
-    func signIn() async throws { throw ServiceError.notBuilt("Google sign-in") }
+    init() {
+        let store = GoogleTokenKeychain()
+        let transport = URLSessionGoogleTransport()
+        let clientID = Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String
+        authorizer = GoogleAuthorizer(
+            client: clientID.flatMap(GoogleOAuthClient.init(clientID:)),
+            store: store,
+            transport: transport,
+            web: WebAuthenticationSignIn()
+        )
+        drive = GoogleDriveClient(authorizer: authorizer, transport: transport)
+        isSignedIn = store.load() != nil
+    }
 
-    func signOut() {}
+    func signIn() async throws {
+        try await authorizer.signIn()
+        isSignedIn = true
+    }
 
-    func folders() async throws -> [SlideFolder] { throw ServiceError.signedOut("Google Drive") }
+    func signOut() {
+        isSignedIn = false
+        Task { await authorizer.signOut() }
+    }
+
+    func folders() async throws -> [SlideFolder] {
+        guard isSignedIn else { throw ServiceError.signedOut("Google Drive") }
+        do {
+            return try await drive.folders().map { SlideFolder(id: $0.id, name: $0.name) }
+        } catch GoogleError.signInNeeded {
+            isSignedIn = false
+            throw GoogleError.signInNeeded
+        }
+    }
+
+    /// When the saved sign-in happened and how long Google said it lasts, for the 7-day check.
+    var signInRecord: (signedInAt: Date, refreshTokenLifetime: TimeInterval?)? {
+        get async { await authorizer.signInRecord }
+    }
 }
+
+#if DEBUG
+/// The dev action for T-20: with `LECTERN_DEV_DRIVE_CHECK` set to a folder link, folder id, or part of a folder name, signs in if needed, writes the folder's files, and those of its subfolders, to standard error, and quits.
+@MainActor
+enum DevelopmentDriveCheck {
+    private static let variable = "LECTERN_DEV_DRIVE_CHECK"
+
+    /// Starts the check on a real session when the variable is set.
+    static func startIfRequested(session: any GoogleDriveSession) {
+        guard let target = ProcessInfo.processInfo.environment[variable], !target.isEmpty,
+              let session = session as? GoogleWebSession else { return }
+        Task {
+            // Gives the first window time to appear, so the sign-in has one to attach to.
+            try? await Task.sleep(for: .seconds(1))
+            await run(target: target, session: session)
+            NSApp.terminate(nil)
+        }
+    }
+
+    private static func run(target: String, session: GoogleWebSession) async {
+        do {
+            log("Signed in at launch: \(session.isSignedIn)")
+            if let record = await session.signInRecord {
+                let days = Date().timeIntervalSince(record.signedInAt) / 86_400
+                let lifetime = record.refreshTokenLifetime.map { "\(Int($0 / 3_600)) hours" } ?? "not stated"
+                log(String(format: "Saved sign-in is %.2f days old; refresh token lifetime: %@", days, lifetime))
+            }
+            if !session.isSignedIn {
+                try await session.signIn()
+                log("Signed in")
+            }
+            for folder in try await matchingFolders(target, session: session) {
+                let files = try await session.drive.listFiles(inFolder: folder.id)
+                log("Folder \"\(folder.name)\": \(files.count) items")
+                for file in files {
+                    log("  \(file.name) [\(file.mimeType)] \(file.modifiedTime.formatted(.iso8601))")
+                    if file.mimeType == "application/vnd.google-apps.folder" {
+                        for child in try await session.drive.listFiles(inFolder: file.id) {
+                            log("    \(child.name) [\(child.mimeType)] \(child.modifiedTime.formatted(.iso8601))")
+                        }
+                    }
+                }
+            }
+        } catch {
+            log("Drive check stopped: \(error.localizedDescription)")
+        }
+    }
+
+    /// The folder a link or id names, or else the folders whose names contain `target`.
+    private static func matchingFolders(_ target: String, session: GoogleWebSession) async throws -> [DriveFile] {
+        if let id = folderID(in: target) {
+            return [try await session.drive.metadata(fileID: id)]
+        }
+        let matches = try await session.drive.folders().filter { $0.name.localizedCaseInsensitiveContains(target) }
+        log("\(matches.count) folders match")
+        return matches
+    }
+
+    /// The id in a `drive.google.com/.../folders/<id>` link, or `target` itself if it has the shape of an id.
+    private static func folderID(in target: String) -> String? {
+        if let path = URL(string: target)?.pathComponents, let index = path.firstIndex(of: "folders"), index + 1 < path.count {
+            return path[index + 1]
+        }
+        return target.count >= 25 && !target.contains(" ") ? target : nil
+    }
+
+    private static func log(_ text: String) {
+        FileHandle.standardError.write(Data((text + "\n").utf8))
+    }
+}
+#endif
 
 /// The catalog used by real runs until T-17 exists. It finds nothing and says so.
 struct UnavailableLectureCatalog: LectureCatalog {

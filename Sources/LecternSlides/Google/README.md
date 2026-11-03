@@ -1,0 +1,42 @@
+# Google
+
+Google sign-in and the read-only Drive client. Setup and scope choice:
+[docs/SETUP.md](../../../docs/SETUP.md).
+
+| File | Holds |
+| --- | --- |
+| [GoogleOAuth.swift](GoogleOAuth.swift) | `GoogleError`, `GoogleOAuthClient` (URLs and token requests), PKCE, redirect parsing, token types |
+| [GoogleAuthorizer.swift](GoogleAuthorizer.swift) | `GoogleAuthorizer` actor (sign-in, refresh, sign-out) and the protocols it takes: `GoogleTransport`, `GoogleTokenStore`, `GoogleWebSignIn` |
+| [GoogleDriveClient.swift](GoogleDriveClient.swift) | `GoogleDriveClient`, which implements `DriveClient` and adds `folders()` and `metadata(fileID:)` |
+| [GoogleSystemServices.swift](GoogleSystemServices.swift) | The real services: Keychain store, `URLSession` transport, `ASWebAuthenticationSession` sign-in |
+
+## Rules
+
+- **Client ID:** `tools/build-app.sh` reads the ignored config at its absolute
+  path and writes the ID and redirect scheme into the built app's Info.plist.
+  The app reads it from there, so it never needs access to `~/Documents`. A
+  build with no config runs, and sign-in reports `notConfigured`.
+- **Errors:** `GoogleError` never carries a token, URL, or client ID, because
+  job errors are stored and shown. Google's error codes pass through
+  `shortGoogleCode` first.
+- **Ending a sign-in:** only the owner's sign-out deletes the tokens. No failure
+  does, including `invalid_grant`, which asks for a new sign-in. That sign-in
+  replaces the saved tokens.
+- **Refresh:** parallel callers share one refresh. A 401 from Drive gets one new
+  token and one more try.
+- **Threads:** `ASWebAuthenticationSession` calls its completion handler off the
+  main thread. The closure must stay `@Sendable`; one that inherits main actor
+  isolation crashes at runtime.
+
+## Dev check
+
+In a debug build, set `LECTERN_DEV_DRIVE_CHECK` to a folder link, folder id, or
+part of a folder name. The app signs in if needed, writes the folder and its
+subfolders to standard error, and quits. Run the binary directly, because `open`
+with `--env` and `--stderr` failed to launch it (error -10810):
+
+```sh
+LECTERN_DEV_DRIVE_CHECK=484 build/Lectern.app/Contents/MacOS/Lectern 2>media/dev/drive-check.log
+```
+
+It also prints the saved sign-in's age and the refresh lifetime Google stated.

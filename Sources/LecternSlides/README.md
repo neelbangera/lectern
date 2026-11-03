@@ -6,9 +6,9 @@ them into files Lectern and AI chats can use. Plan: IMPLEMENTATION_PLAN.md
 
 ## Owns
 
-- **Google sign-in:** OAuth 2.0 with PKCE (`ASWebAuthenticationSession`, or a
-  loopback redirect). Read-only Drive scope. Tokens in the Keychain. Handles
-  re-sign-in if Google expires access.
+- **Google sign-in:** OAuth 2.0 with PKCE through `ASWebAuthenticationSession`.
+  Read-only Drive scope. Tokens in the Keychain. Handles re-sign-in if Google
+  expires access. Code is in [Google/](Google/).
 - **Folder sync:** per course, list the chosen Drive folder, compare
   `modifiedTime` with what's stored, download new or changed files. Google
   Slides are exported as PDF; PowerPoint files are converted with LibreOffice
@@ -31,5 +31,4 @@ The daily `drive_sync.py` routine that feeds `lecture-transcripts`.
 ## Setup
 
 Needs a free Google Cloud project with the Drive API and an OAuth client.
-Steps go in `docs/SETUP.md` (to be written during this milestone). Record
-whether Google forces a weekly re-sign-in.
+Steps are in `docs/SETUP.md`.

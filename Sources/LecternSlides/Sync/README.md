@@ -7,8 +7,8 @@ text (T-12), maps names (T-06), and saves deck records. Plan:
 
 The sync logic never calls Google or `LecternTranscripts`. Drive, the deck store,
 and the converter are injected, so tests use fakes. Only `LibreOfficeConverter`
-runs an outside program (`soffice`), and no test runs it. T-20 will implement
-`DriveClient`, and the app will implement `SlideDeckStore`.
+runs an outside program (`soffice`), and no test runs it. `GoogleDriveClient` in
+[../Google/](../Google/) implements `DriveClient`, and the app will implement `SlideDeckStore`.
 
 | File | Holds |
 | --- | --- |

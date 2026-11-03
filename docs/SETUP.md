@@ -50,7 +50,8 @@ doesn't.
 
 5. **Add yourself as a test user.** On the same pages, find **Test users** and
    add your Google address. Find **Publishing status** and check that it says
-   **Testing**. Don't click **Publish app**.
+   **Testing**. Publishing is optional and comes later; see
+   [Sign-in every 7 days](#sign-in-every-7-days-t-20-still-verifies-this).
 
 6. **Add the scope.** On the Data Access page (the wizard may call it Scopes),
    click **Add or remove scopes**. Find `https://www.googleapis.com/auth/drive.readonly`
@@ -111,10 +112,16 @@ client and scope and record the real interval.
 
 - **What changes:** expect a Google sign-in about once a week. Lectern should
   show a "Drive re-sign-in needed" banner when that happens.
-- **What to do:** click sign in and finish it in Brave. No console change is
-  needed.
-- **Don't publish the app to avoid this.** Publishing with a restricted scope
-  requires Google's verification review, which isn't worth it for one owner.
+- **What to do:** click sign in and finish it in Brave.
+- **To stop the weekly sign-in:** the limit is on Testing apps, so publish the
+  app. On the Audience page, click **Publish app**. This doesn't need Google's
+  review, because an app only you use can stay unverified. You'll keep seeing
+  the "unverified" warning at sign-in, and don't apply for verification. Sign in
+  again afterwards, because the old token keeps its 7-day limit. To undo this,
+  use **Back to testing** on the same page.
+
+After publishing, a sign-in can still end if the token goes unused for six
+months, you revoke Lectern's access, or Google changes its rules.
 
 ## If something breaks
 
@@ -128,6 +135,7 @@ client and scope and record the real interval.
 ## For the app build (T-20)
 
 The redirect URL scheme is `com.googleusercontent.apps.` followed by the client
-ID with `.apps.googleusercontent.com` removed. Lectern reads the client ID from
-the absolute path `~/Documents/lectern/media/dev/google-oauth.json`, not from a
-repo-relative path, because `media/` is absent from worktrees.
+ID with `.apps.googleusercontent.com` removed. `tools/build-app.sh` reads the
+client ID from the absolute path `~/Documents/lectern/media/dev/google-oauth.json`,
+not from a repo-relative path, because `media/` is absent from worktrees, and
+writes it into the built app's Info.plist.

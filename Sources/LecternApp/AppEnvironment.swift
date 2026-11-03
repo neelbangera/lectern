@@ -28,13 +28,13 @@ struct AppEnvironment {
             .appending(path: "Lectern", directoryHint: .isDirectory)
     }
 
-    /// The real environment: the library in Application Support, the real UMich session, and a Google sign-in that isn't built yet.
+    /// The real environment: the library in Application Support, and the real UMich and Google sessions.
     static var live: AppEnvironment {
         AppEnvironment(
             databasePath: supportFolder.appending(path: "lectern.sqlite").path,
             developmentDatabasePath: nil,
             umich: UMichWebSession(),
-            google: UnavailableGoogleDriveSession(),
+            google: GoogleWebSession(),
             catalog: UnavailableLectureCatalog(),
             publishing: UnavailablePublishEvents(),
             services: UnavailableServiceEvents(),
@@ -49,6 +49,10 @@ struct AppEnvironment {
             return DevelopmentMode.environment(home: home)
         }
         #endif
-        return live
+        let environment = live
+        #if DEBUG
+        DevelopmentDriveCheck.startIfRequested(session: environment.google)
+        #endif
+        return environment
     }
 }

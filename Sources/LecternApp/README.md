@@ -18,7 +18,7 @@ replaces its stand-in without changing the views.
 | `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
 | `AppEnvironment.swift` | `AppEnvironment`: database path, services, event source, and tool lookup for this run; `live`, `current()`, `supportFolder` |
 | `LibraryStore.swift` | `LibraryStore` actor: runs `LocalDatabase` calls off the main thread, opens the file on first use |
-| `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; `UMichWebSession`'s conformance; unavailable stand-ins for real runs |
+| `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; `GoogleWebSession` and the debug `DevelopmentDriveCheck`; `UMichWebSession`'s conformance; unavailable stand-ins for real runs |
 | `RootView.swift` | Banners above whichever screen the phase shows |
 | `AppBanner.swift` | `AppBanner` (which banners apply) and `BannerView` |
 | `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, section and hidden filters, newest first |
@@ -97,7 +97,7 @@ A rebuilt binary can bring up a Keychain prompt, because it's signed ad hoc.
 
 ## Not done yet
 
-- Google sign-in (T-20) and wiring course discovery into `LectureCatalog`
+- Wiring course discovery into `LectureCatalog`
   (T-25). Real runs can't finish onboarding. "Shows the real library" is open.
 - The player (T-11). The window is a placeholder.
 - The real sources for sign-ins that expire and jobs that fail
