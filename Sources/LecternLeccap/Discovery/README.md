@@ -7,7 +7,7 @@ behind each request are in [LECCAP_NOTES.md](../../../../docs/LECCAP_NOTES.md)
 ("Leccap API").
 
 The pass has no UI and no database. The owner's session comes in through
-`LeccapSessionFetcher` (T-16 implements it on the hidden WebView), and storage
+`LeccapSessionFetcher` (`LeccapWebFetcher` in `Session/`), and storage
 through `DiscoveryStore`. This target doesn't import `LecternLibrary`, so the
 database adapter lives outside it.
 
@@ -60,8 +60,9 @@ database adapter lives outside it.
 
 ## Not done yet
 
-- The real run against EECS 484 and 491. It needs T-16 (the session and the
-  WebView fetcher).
+- A real later pass, which fetches `/leccap/site/<sitekey>` through the WebView.
+  The first-contact pass ran on the real session on 2026-11-02 (EECS 484 and
+  491; see the T-17 status in `docs/ORCHESTRATION.md`).
 - Deck topics. The pass passes none, so a lecture with no title topic is saved
   as `Untitled` until slide sync (T-21) gives its topic.
 - Recording length. The site page has none, and the product call's length isn't

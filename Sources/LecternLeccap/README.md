@@ -3,16 +3,16 @@
 Talks to UMich systems: the signed-in session, Canvas, and Leccap. Facts
 behind every call are in `docs/LECCAP_NOTES.md` ("Leccap API"). Plan:
 IMPLEMENTATION_PLAN.md §4. Pure parsers for Canvas and Leccap responses are
-in `Parsing/`.
+in `Parsing/`; the session is in `Session/`.
 
 ## Owns
 
 - **Session:** a persistent `WKWebsiteDataStore` shared by the visible
-  sign-in view (Canvas login, Okta and Duo) and a hidden worker `WKWebView`.
-  Detects expiry (non-JSON response or redirect to `okta.umich.edu`).
+  sign-in view (Canvas login, Okta and Duo) and a hidden worker `WKWebView`,
+  with session-only cookies kept in the Keychain. See `Session/README.md`.
 - **Request path:** Leccap calls run inside the hidden WebView via
   `callAsyncJavaScript` + `fetch`, because Leccap sits behind Cloudflare.
-  `URLSession` with copied cookies may be added later as an optimization.
+  `URLSession` with copied cookies also passed on 2026-11-02, but isn't used.
 - **Canvas client:** active courses with terms; course tabs; find the
   "Lecture Recordings" tool (id `1262`, also matched by label). Strips the
   `while(1);` prefix.
@@ -34,4 +34,4 @@ in `Parsing/`.
 ## Tests
 
 `Tests/LecternLeccapTests`: parsing of synthetic site pages, product API
-responses, and Canvas JSON from `Tests/Fixtures/`.
+responses, and Canvas JSON from `Tests/Fixtures/`, plus the session's pure rules.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Loads pages with the owner's signed-in session. T-16 implements this on the hidden WebView.
+/// Loads pages with the owner's signed-in session. `LeccapWebFetcher` implements this on the hidden WebView.
 ///
 /// Discovery calls it one request at a time. For the Canvas tool page, the body is the Leccap site page that the LTI launch returns.
 public protocol LeccapSessionFetcher: Sendable {

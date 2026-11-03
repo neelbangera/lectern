@@ -1,7 +1,8 @@
 import Foundation
 import LecternCore
+import LecternLeccap
 
-/// The owner's UMich session, which Canvas and Leccap share. The real sign-in window arrives with T-16.
+/// The owner's UMich session, which Canvas and Leccap share.
 @MainActor
 protocol UMichSession: AnyObject {
     /// Whether a session is held now.
@@ -62,15 +63,7 @@ enum ServiceError: LocalizedError {
     }
 }
 
-/// The UMich session used by real runs until T-16 exists. It is never signed in.
-@MainActor
-final class UnavailableUMichSession: UMichSession {
-    var isSignedIn: Bool { false }
-
-    func signIn() async throws { throw ServiceError.notBuilt("UMich sign-in") }
-
-    func signOut() {}
-}
+extension UMichWebSession: UMichSession {}
 
 /// The Google session used by real runs until T-20 exists. It is never signed in.
 @MainActor

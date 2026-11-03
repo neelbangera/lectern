@@ -3,10 +3,10 @@
 The SwiftUI application: the only target that draws UI. It wires the other
 targets together. Plan: IMPLEMENTATION_PLAN.md §10.
 
-The sign-ins and course discovery are behind small protocols. This target has
-stand-ins for them: unavailable ones in real runs, and stubs with fake sample
-courses in development runs (below). Each real session replaces its stand-in
-without changing the views.
+The sign-ins and course discovery are behind small protocols. Real runs use the
+real UMich session (`UMichWebSession`) and unavailable stand-ins for the others;
+development runs use stubs with fake sample courses (below). Each real session
+replaces its stand-in without changing the views.
 
 ## Files
 
@@ -18,7 +18,7 @@ without changing the views.
 | `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
 | `AppEnvironment.swift` | `AppEnvironment`: database path, services, event source, and tool lookup for this run; `live`, `current()`, `supportFolder` |
 | `LibraryStore.swift` | `LibraryStore` actor: runs `LocalDatabase` calls off the main thread, opens the file on first use |
-| `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; unavailable stand-ins for real runs |
+| `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; `UMichWebSession`'s conformance; unavailable stand-ins for real runs |
 | `RootView.swift` | Banners above whichever screen the phase shows |
 | `AppBanner.swift` | `AppBanner` (which banners apply) and `BannerView` |
 | `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, section and hidden filters, newest first |
@@ -30,6 +30,7 @@ without changing the views.
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
 | `SettingsView.swift` | Accounts, library folder and GitHub repository, follow toggles, each course's discussion section and slide folder |
 | `DevelopmentMode.swift` | Debug only: `LECTERN_DEV_HOME`, the development environment |
+| `DevelopmentSessionCheck.swift` | Debug only: the Dev menu and the real-session check |
 | `DevelopmentStubs.swift` | Debug only: `StubUMichSession`, `StubGoogleDriveSession` |
 | `SampleCatalog.swift` | Debug only: fake courses `FAKE 101` and `FAKE 202`, with fake recordings |
 
@@ -81,13 +82,23 @@ same database. The debug build then:
 - checks the Mac's tools at launch, as a normal run does.
 
 Release builds don't compile `Development*.swift` or `SampleCatalog.swift`.
-Without the variable, the app uses the real library file and the unavailable
-stand-ins, so onboarding stops at UMich sign-in until T-16 exists.
+Without the variable, the app uses the real library file and the real UMich
+session, and onboarding stops at the courses step until discovery is wired in.
+
+## Checking the real session
+
+In a debug build without `LECTERN_DEV_HOME`, **Dev > Check UMich Session** runs
+discovery on the real session with an in-memory store that counts every course
+as followed, saves nothing to the library, and reports course codes, recordings,
+and whether `URLSession` with copied cookies gets through. Run
+`LECTERN_DEV_SESSION_CHECK=1 build/Lectern.app/Contents/MacOS/Lectern` to do the
+same at launch: it signs in only if needed, writes to standard error, and quits.
+A rebuilt binary can bring up a Keychain prompt, because it's signed ad hoc.
 
 ## Not done yet
 
-- The real UMich sign-in (T-16), Google sign-in (T-20), and course discovery
-  (T-17). Real runs can't finish onboarding. "Shows the real library" is open.
+- Google sign-in (T-20) and wiring course discovery into `LectureCatalog`
+  (T-25). Real runs can't finish onboarding. "Shows the real library" is open.
 - The player (T-11). The window is a placeholder.
 - The real sources for sign-ins that expire and jobs that fail
   (`ServiceEventSource`), and for publishing (`PublishEventSource`). Until T-25

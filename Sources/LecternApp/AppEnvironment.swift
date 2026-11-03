@@ -1,4 +1,5 @@
 import Foundation
+import LecternLeccap
 import LecternWorker
 
 /// The database file and sign-in services for this run. A normal run uses the real library folder; a development run swaps in stubs.
@@ -27,12 +28,12 @@ struct AppEnvironment {
             .appending(path: "Lectern", directoryHint: .isDirectory)
     }
 
-    /// The real environment: the library in Application Support, and sign-ins that aren't built yet.
+    /// The real environment: the library in Application Support, the real UMich session, and a Google sign-in that isn't built yet.
     static var live: AppEnvironment {
         AppEnvironment(
             databasePath: supportFolder.appending(path: "lectern.sqlite").path,
             developmentDatabasePath: nil,
-            umich: UnavailableUMichSession(),
+            umich: UMichWebSession(),
             google: UnavailableGoogleDriveSession(),
             catalog: UnavailableLectureCatalog(),
             publishing: UnavailablePublishEvents(),
