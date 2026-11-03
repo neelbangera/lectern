@@ -137,11 +137,14 @@ Card status and each card's known gaps are in
 [ORCHESTRATION.md](ORCHESTRATION.md). Nothing has been pushed.
 
 - **Done:** everything except the cards below.
-- **Partly done, with fakes or stubs:** T-17, T-21, T-23, T-24.
-- **Start next, on Opus:** T-16 (unblocks T-17, T-23, and T-24), then T-20
-  (unblocks T-21), and T-11. Each needs the owner there to test.
+- **Partly done, with fakes or stubs:** T-17, T-21, T-23, T-24, T-26. Their
+  fake-testable gaps are finished; what's left needs T-20 or T-25, or a real run
+  now that T-16 is done.
+- **Next, on Opus:** T-20 (unblocks T-21), T-11, and finally T-25. Run each as a single Opus session that does
+  the card itself, with no orchestrator. Each needs the owner there to test.
 - **Before T-20:** the owner follows [SETUP.md](SETUP.md).
-- **After those:** T-25 on Opus, then T-23 and T-26 on Haiku 5.5 at `xhigh`.
+- **After those:** the real T-17, T-21, and T-23 runs, then T-26's layout
+  memory and documentation updates.
 - **Try first:** `tools/run-dev.sh` opens the app with fake courses. Nobody
   has confirmed that window by eye yet.
 - **Worker notes:** tell workers to finish and commit in the foreground, and

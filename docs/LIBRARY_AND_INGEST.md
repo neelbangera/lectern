@@ -167,7 +167,6 @@ personal data). Findings are in [LECCAP_NOTES.md](LECCAP_NOTES.md).
 
 ## Still needed
 
-- How long a Leccap sign-in lasts before Duo is required again (learned by
-  use).
+- How long a saved sign-in lasts before Duo is required again (learned by
+  use). Okta's device cookie is dated 7 days out.
 - The slide source choice (Google Drive sign-in or a more frequent sync).
-- Whether `URLSession` gets past Cloudflare with the WebView's cookies.

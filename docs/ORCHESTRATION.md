@@ -180,9 +180,10 @@ average over mixed ones.
 | ✅ | **T-19 audio:** HTTP download not yet run on a real URL (T-25); 32 kbps gives 21.3 MB on the benchmark lecture. That lecture's Parakeet output has a 231 s stretch with no words and none in the last 228 s; silence or dropped speech isn't known |
 | ✅ | **T-20a setup steps:** `docs/SETUP.md`; the owner still follows them. Console names and the 7-day re-sign-in are unverified |
 | ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data. The owner chooses in the app, not in chat or config (see the card). The caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional. Section discussions match recordings by date, but the app caller must pass `recordings`; without them every section discussion shows as unmatched |
-| ⏳ | **T-17 discovery:** tested with fakes only; the real EECS 484 and 491 run waits for T-16. T-25 adds the `LocalDatabase` adapter. Canvas paging and backoff are tested with fakes only, and backoff needs T-16 to report real status codes; `Retry-After` isn't read. Deck topics, and recording length aren't done |
+| ✅ | **T-16 UMich session:** in the built app after sign-in, discovery listed EECS 484 (26 recordings) and EECS 491 (63), and a relaunch kept the session with no window. Login cookies are session-only, so they're kept in the Keychain, a decision made during this card. `URLSession` with copied cookies passed (see `LECCAP_NOTES.md`). The check ran through `LECTERN_DEV_SESSION_CHECK`; the Dev menu item itself isn't confirmed to have run. Not run for real: the fallback for an expired Leccap session. A Canvas 401 reports expiry; a tool launch ending on a Canvas sign-in page doesn't |
+| ⏳ | **T-17 discovery:** first contact ran on the real session through T-16's check, with names read in part; `/leccap/site/<sitekey>` through the WebView, full name checking, and real 429 or 503 handling haven't run. T-25 adds the `LocalDatabase` adapter. Backoff and paging past one page are tested with fakes only; `Retry-After` isn't read. Deck topics, and recording length aren't done |
 | ⏳ | **T-21 slide sync:** tested with fakes only; the real EECS 484 sync waits for T-20. T-25 adds the store adapter and triggers vocabulary refresh and topic fill-in from `changedDecks`. Real `soffice` not run. A renamed deck's old `.pdf` and `.md` are removed after the new records save; a failed delete is silent. Run one sync per course at a time (one job per kind covers this) |
-| ⏳ | **T-24 app shell:** works with stubs through `tools/run-dev.sh`, checked by a harness that wasn't committed; nobody has confirmed the window by eye. Waits for T-16, T-17, and T-20 for the real library. New-section and publishing-failure banners, library settings, renaming, and `LecternAppTests` are in, tested without a window, and not checked by eye. Settings use UserDefaults, and nothing reads them yet |
+| ⏳ | **T-24 app shell:** works with stubs through `tools/run-dev.sh`, checked by a harness that wasn't committed; nobody has confirmed the window by eye. Waits for T-17, T-20, and T-25's catalog wiring for the real library. New-section and publishing-failure banners, library settings, renaming, and `LecternAppTests` are in, tested without a window, and not checked by eye. Settings use UserDefaults, and nothing reads them yet |
 | ⏳ | **T-26 polish:** `ToolCheck` runs at launch for `ffmpeg`, `uv`, `git`, and LibreOffice. Session-expired, missing-tool, and failed-job banners and the empty library state are in, with fake events only; `tools/run-dev.sh` can't show them. T-25 must supply real events and decide whether an expiry signs the service out. The `.failure` banner still shows raw error text. Layout memory and documentation updates aren't done |
 | ✅ | **T-22 publishing:** real GitHub push untested. No pull or rebase (single writer), no file removal, retries stop after about 45 minutes, no Keychain token fallback, and a local failure drops its batch |
 
@@ -332,6 +333,9 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   T-02's types after it merges.
 - **Done when:** the brief's "done when" list, demonstrated with
   `tools/build-app.sh debug && open build/Lectern.app`.
+- **Connect to:** `PlayerPlaceholderView` (`Sources/LecternApp/`) is where the
+  player goes. T-02's models now exist, so use them instead of temporary types.
+  T-26's per-course layout memory waits on this card.
 
 ### T-12 Slide text extraction · H · depends: none
 - **Touch:** `Sources/LecternSlides/TextExtraction/`,
@@ -389,6 +393,11 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   course, and relaunching keeps the session. Record in
   `docs/LECCAP_NOTES.md` whether plain `URLSession` with copied cookies
   passes Cloudflare.
+- **Connect to:** implement `LeccapSessionFetcher` (`Sources/LecternLeccap/Discovery/`) and
+  set `FetchedResponse.statusCode` from the real response; if it stays at the
+  default 200, T-17's backoff never runs. Replace `UnavailableUMichSession` by
+  implementing `UMichSession` (`Sources/LecternApp/SignInServices.swift`). The
+  sign-in window opens in the app, and the owner uses their own login.
 
 ### T-17 Discovery · S · depends: T-16, T-04, T-05, T-14
 - **Touch:** `Sources/LecternLeccap/Discovery/`, tests with fakes.
@@ -438,6 +447,11 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
 - **Done when:** in the built app, the owner signs in and a dev action lists
   the EECS 484 slide folder. Record whether Google forces re-sign-in after 7
   days.
+- **Connect to:** read the client ID from the ignored config in
+  [SETUP.md](SETUP.md). Replace `UnavailableGoogleDriveSession` by implementing
+  `GoogleDriveSession` (`Sources/LecternApp/SignInServices.swift`), and conform
+  the Drive client to the protocol T-21's fake uses in
+  `Sources/LecternSlides/Sync/`.
 
 ### T-21 Slide sync · S · depends: T-20, T-06, T-12, T-14
 - **Touch:** `Sources/LecternSlides/Sync/`.
@@ -488,6 +502,12 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   temporary transcript → check captions → final transcript (cleanup) →
   publish; slide sync on schedule. Verify the temporary → final swap on a
   fresh lecture.
+- **Also connect:**
+  - `PublishEventSource` and `ServiceEventSource`, which only have stubs.
+  - The `LocalDatabase` and T-21 store adapters, and the settings from T-24.
+  - The `recordings` argument of `LibraryMigration.plan`.
+  - Decide whether a session expiry also signs the service out.
+  - Stop the `.failure` banner showing raw error text.
 - **Done when:** the manual checklist in IMPLEMENTATION_PLAN.md §12 passes.
 
 ### T-26 Polish · S · depends: T-25

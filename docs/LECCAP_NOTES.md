@@ -18,8 +18,21 @@ where the API agrees.
 - `leccap.engin.umich.edu` sits behind **Cloudflare**, and pages load a
   Cloudflare challenge script (`/cdn-cgi/challenge-platform/...`). Requests
   from a real browser engine (a `WKWebView`) are safest; plain `URLSession`
-  calls may need the WebView's cookies and could still be challenged. Test
-  before relying on `URLSession`.
+  calls need the WebView's cookies.
+- **`URLSession` with copied cookies passes Cloudflare** (tested 2026-11-02,
+  twice): `/leccap/site/<sitekey>` returned 200 with no `cf-mitigated` header and
+  a full recording list. This is one request from this Mac, not proof under
+  load, so Lectern keeps using the WebView.
+- **The login is in session-only cookies** (found 2026-11-02). After a sign-in,
+  only Okta's device and username cookies and analytics cookies had reached disk;
+  no Canvas session or Okta session cookie. A persistent `WKWebsiteDataStore`
+  therefore loses the login on quit. Lectern copies those cookies to the Keychain.
+- **Canvas answers a signed-out API call with `401`,** with no Okta redirect, so
+  `isSessionExpired` alone doesn't catch it. The Okta body and host checks did
+  not match any real signed-in response.
+- **`?display=borderless` on the tool page** makes the LTI launch fill the
+  window. The hidden WebView then ends on `leccap.engin.umich.edu` with the
+  site page, and the same-origin product call works straight after.
 - S3 media (MP4, slide thumbnails, whiteboard images) needs **no** sign-in.
 
 ### Canvas: course list and the Leccap link
