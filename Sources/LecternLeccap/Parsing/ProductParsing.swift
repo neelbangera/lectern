@@ -29,9 +29,15 @@ public func parseProduct(_ data: Data) throws -> PlaybackInfo {
         whiteboardFolder = url
     }
 
+    guard let frameWidth = product.movieExportedWidth.value,
+          let frameHeight = product.movieExportedHeight.value
+    else {
+        throw LeccapParseError.malformed("frame size")
+    }
+
     return PlaybackInfo(
         mp4URL: mp4URL,
-        frameSize: Size(width: product.movieExportedWidth, height: product.movieExportedHeight),
+        frameSize: Size(width: frameWidth, height: frameHeight),
         videoRect: try layoutRect(
             present: product.movieExportedVideoPresent,
             left: product.movieExportedVideoLeft,
@@ -52,17 +58,24 @@ public func parseProduct(_ data: Data) throws -> PlaybackInfo {
         whiteboard: whiteboard,
         whiteboardFolder: whiteboardFolder,
         captions: (response.info.captions ?? []).map {
-            Caption(start: $0.intime, end: $0.outtime, text: $0.text)
+            Caption(start: $0.intime, end: $0.outtime, text: captionText($0.text))
         }
     )
 }
 
+/// Caption text with Leccap's line-break tags turned into spaces.
+private func captionText(_ text: String) -> String {
+    text.replacing(/\s*<br\s*\/?>\s*/.ignoresCase(), with: " ")
+}
+
 /// A layout rectangle, present only when Leccap sets its `_present` flag to 1.
 private func layoutRect(
-    present: Int?, left: Double?, top: Double?, width: Double?, height: Double?
+    present: LooseNumber?, left: LooseNumber?, top: LooseNumber?, width: LooseNumber?, height: LooseNumber?
 ) throws -> Rect? {
-    guard present == 1 else { return nil }
-    guard let left, let top, let width, let height else {
+    guard present?.value == 1 else { return nil }
+    guard let left = left?.value, let top = top?.value,
+          let width = width?.value, let height = height?.value
+    else {
         throw LeccapParseError.malformed("layout rectangle")
     }
     return Rect(x: left, y: top, w: width, h: height)
@@ -85,18 +98,18 @@ private struct ProductResponse: Decodable {
     /// One entry in `info.products`: the MP4 and where each view sits in it.
     struct Product: Decodable {
         let movieExportedName: String
-        let movieExportedWidth: Double
-        let movieExportedHeight: Double
-        let movieExportedVideoPresent: Int?
-        let movieExportedVideoLeft: Double?
-        let movieExportedVideoTop: Double?
-        let movieExportedVideoWidth: Double?
-        let movieExportedVideoHeight: Double?
-        let movieExportedSlidesPresent: Int?
-        let movieExportedSlidesLeft: Double?
-        let movieExportedSlidesTop: Double?
-        let movieExportedSlidesWidth: Double?
-        let movieExportedSlidesHeight: Double?
+        let movieExportedWidth: LooseNumber
+        let movieExportedHeight: LooseNumber
+        let movieExportedVideoPresent: LooseNumber?
+        let movieExportedVideoLeft: LooseNumber?
+        let movieExportedVideoTop: LooseNumber?
+        let movieExportedVideoWidth: LooseNumber?
+        let movieExportedVideoHeight: LooseNumber?
+        let movieExportedSlidesPresent: LooseNumber?
+        let movieExportedSlidesLeft: LooseNumber?
+        let movieExportedSlidesTop: LooseNumber?
+        let movieExportedSlidesWidth: LooseNumber?
+        let movieExportedSlidesHeight: LooseNumber?
     }
 
     /// An extra view that is not in the MP4, such as the whiteboard image sequence.
@@ -111,6 +124,20 @@ private struct ProductResponse: Decodable {
         let text: String
         let intime: Double
         let outtime: Double
+    }
+}
+
+/// A number Leccap may send as a JSON number or as a string; the real API sends strings for the `movie_exported_*` fields. Nil when the string isn't a number.
+private struct LooseNumber: Decodable {
+    let value: Double?
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let number = try? container.decode(Double.self) {
+            value = number
+        } else {
+            value = Double(try container.decode(String.self))
+        }
     }
 }
 

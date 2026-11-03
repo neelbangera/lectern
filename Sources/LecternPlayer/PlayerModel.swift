@@ -1,0 +1,182 @@
+import AVFoundation
+import LecternCore
+import Observation
+
+/// One lecture's playback: a single `AVPlayer` that every video panel shows, the clock that drives the transcript and whiteboard, and the layout.
+@MainActor
+@Observable
+public final class PlayerModel {
+    /// The speeds the viewer can pick.
+    public static let speeds: [Float] = [1, 1.25, 1.5, 1.75, 2]
+    /// How often the clock updates, in seconds.
+    private static let tick = 0.25
+
+    /// Window title.
+    public let title: String
+    /// The transcript, in time order.
+    public let transcript: [TranscriptSegment]
+    /// The one player. Exposed for development timing checks.
+    public let player: AVPlayer
+    /// Arrangement of the panels.
+    public var layout = PlayerLayout() {
+        didSet { clockChanged(currentTime) }
+    }
+
+    /// Playback position in seconds.
+    public private(set) var currentTime = 0.0
+    /// Recording length in seconds, or 0 until the video has loaded.
+    public private(set) var duration = 0.0
+    /// Whether the viewer has pressed play.
+    public private(set) var isPlaying = false
+    /// Whether playback is waiting on the network.
+    public private(set) var isBuffering = false
+    /// Whether a video frame has reached a panel.
+    public private(set) var hasFrame = false
+    /// Why the video can't play, or nil. Never holds the URL.
+    public private(set) var failure: String?
+    /// Index of the transcript segment at the current time.
+    public private(set) var currentSegment: Int?
+    /// The chosen playback speed.
+    public private(set) var speed: Float = 1
+
+    let regions: PanelRegions
+    let whiteboard: WhiteboardStore
+
+    @ObservationIgnored private let segmentStarts: [Double]
+    @ObservationIgnored private let whiteboardTimes: [Double]
+    @ObservationIgnored private var currentWhiteboard: Int?
+    @ObservationIgnored private var timeObserver: Any?
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+
+    /// Creates a model and starts buffering the video, paused.
+    public init(title: String, info: PlaybackInfo, transcript: [TranscriptSegment]) {
+        self.title = title
+        self.transcript = transcript
+        segmentStarts = transcript.map(\.start)
+        whiteboardTimes = info.whiteboard.map(\.seconds)
+        regions = PanelRegions(info)
+        whiteboard = WhiteboardStore(images: info.whiteboard, folder: info.whiteboardFolder)
+
+        let item = AVPlayerItem(asset: AVURLAsset(url: info.mp4URL))
+        // Keeps speech clear above 1×.
+        item.audioTimePitchAlgorithm = .timeDomain
+        player = AVPlayer(playerItem: item)
+        observe(item)
+        clockChanged(0)
+    }
+
+    /// The panels this recording has.
+    public var availablePanels: Set<PanelKind> {
+        var panels: Set<PanelKind> = []
+        if regions.camera != nil { panels.insert(.camera) }
+        if regions.slides != nil { panels.insert(.slides) }
+        if !whiteboardTimes.isEmpty { panels.insert(.whiteboard) }
+        return panels
+    }
+
+    /// Plays or pauses. Playing from the very end starts over.
+    public func togglePlaying() {
+        if isPlaying {
+            player.pause()
+            return
+        }
+        if duration > 0, currentTime >= duration - Self.tick {
+            seek(to: 0)
+        }
+        player.play()
+    }
+
+    /// Jumps to a time, exactly, and clamps it to the recording.
+    public func seek(to seconds: Double) {
+        let target = max(0, duration > 0 ? min(seconds, duration) : seconds)
+        clockChanged(target)
+        player.seek(
+            to: CMTime(seconds: target, preferredTimescale: 600),
+            toleranceBefore: .zero,
+            toleranceAfter: .zero
+        )
+    }
+
+    /// Jumps forward or back from the current time.
+    public func skip(by seconds: Double) {
+        seek(to: currentTime + seconds)
+    }
+
+    /// Changes the speed, now if playing and at the next play otherwise.
+    public func setSpeed(_ newSpeed: Float) {
+        speed = newSpeed
+        player.defaultRate = newSpeed
+        if isPlaying {
+            player.rate = newSpeed
+        }
+    }
+
+    /// Stops playback, the network, and the observers. Call when the window closes.
+    public func stop() {
+        player.pause()
+        if let timeObserver {
+            player.removeTimeObserver(timeObserver)
+        }
+        timeObserver = nil
+        observations = []
+        player.replaceCurrentItem(with: nil)
+        whiteboard.stop()
+    }
+
+    /// Records that a panel has shown a frame.
+    func frameShown() {
+        hasFrame = true
+    }
+
+    private func observe(_ item: AVPlayerItem) {
+        let interval = CMTime(seconds: Self.tick, preferredTimescale: 600)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            MainActor.assumeIsolated { self?.clockChanged(time.seconds) }
+        }
+        observations = [
+            player.observe(\.timeControlStatus, options: [.initial]) { [weak self] _, _ in
+                Task { @MainActor in self?.statusChanged() }
+            },
+            item.observe(\.status, options: [.initial]) { [weak self] _, _ in
+                Task { @MainActor in self?.itemChanged() }
+            },
+        ]
+    }
+
+    private func statusChanged() {
+        isPlaying = player.timeControlStatus != .paused
+        isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+    }
+
+    private func itemChanged() {
+        guard let item = player.currentItem else { return }
+        switch item.status {
+        case .readyToPlay:
+            if item.duration.isNumeric {
+                duration = item.duration.seconds
+            }
+        case .failed:
+            let error = item.error as NSError?
+            failure = "The video couldn't be loaded (\(error?.domain ?? "unknown error") \(error?.code ?? 0))."
+        default:
+            break
+        }
+    }
+
+    /// Moves the transcript and whiteboard to a time. Observers only hear about real changes.
+    private func clockChanged(_ seconds: Double) {
+        guard seconds.isFinite else { return }
+        currentTime = seconds
+        let segment = lastIndex(atOrBefore: seconds, in: segmentStarts)
+        if segment != currentSegment {
+            currentSegment = segment
+        }
+        // A hidden whiteboard downloads nothing. It catches up when it's shown.
+        guard layout.visible.contains(.whiteboard) else { return }
+        let image = lastIndex(atOrBefore: seconds, in: whiteboardTimes)
+        if image != currentWhiteboard {
+            currentWhiteboard = image
+            whiteboard.show(image)
+        }
+    }
+}

@@ -1,0 +1,162 @@
+# Player notes (T-11)
+
+Measured on 2026-11-02 on the owner's Mac (Apple M3, macOS 15.7), over the home
+network, with a debug build and EECS 484 lecture 01. The owner's check by eye
+is still to come; see [Not yet checked](#not-yet-checked).
+
+## How to run it
+
+The test lecture lives in the ignored `media/dev/lecture.json`, which holds the
+title, the video URL, and the path of the saved product response. Never commit
+that file or the URL. The brief's format is in
+[PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md).
+
+```sh
+tools/run-dev.sh
+```
+
+Then choose **Dev > Open Test Lecture**, or open any fake recording. This route
+uses stub sign-ins, so it never touches the Keychain.
+
+`tools/build-app.sh debug && open build/Lectern.app` also works, with the real
+environment. Each rebuild has a new ad hoc signature, so macOS may ask again
+for Keychain access (the UMich session) and for the Documents folder (the test
+lecture). The app waits at launch until the Keychain dialog is answered.
+
+Until T-25 supplies real playback data, a debug build plays the test lecture
+for any recording, and a release build says the recording can't play yet.
+
+Shortcuts: space (play or pause), left and right arrows (10 s), 1, 2, 3 (toggle
+camera, slides, whiteboard). Double-click a panel, or use the button that
+appears on hover, to make it big.
+
+To repeat the measurements, run the built binary directly with
+`LECTERN_DEV_PLAYER_CHECK=1` and `LECTERN_DEV_HOME=<temporary folder>`. It plays
+muted in a floating window for about 2 minutes, writes `[player]` lines to
+standard error, and quits. `LECTERN_DEV_PLAYER_CHECK=soak` plays for 10 minutes
+instead, toggling a panel every 15 s. Don't print other standard error output
+or error details, since they can hold the URL.
+
+## Rendering approach
+
+**One `AVPlayer`, with one `AVPlayerLayer` per video panel.** Each layer is the
+full 1920x800 frame, with `.resize` gravity, sized and offset inside a smaller
+`masksToBounds` layer so only the panel's crop shows
+(`CroppedVideoNSView.placement`).
+
+- **Why:** it needs no per-frame code, and all layers share one player clock,
+  so the panels can't drift. `AVPlayerItemVideoOutput` with Core Image or Metal
+  would have meant drawing every frame ourselves.
+- **Not `contentsRect`:** the plan's suggestion wasn't tried. Clipping uses only
+  ordinary layer geometry and worked the first time.
+- **Two layers on one player both show video on macOS.** Window screenshots
+  confirmed this, including after a swap and after hiding and reshowing panels.
+- **It decodes once:** the system decoder used the same CPU with one video
+  layer as with two (see below).
+
+Panels sit in one `ZStack` at frames from `PlayerLayout.frames`, a pure,
+tested function, rather than in `HSplitView`. The dividers are custom, so their
+positions are plain numbers in a `Codable` struct that T-26 can save per course.
+
+## Measurements
+
+Six timed runs, the last on the final code.
+
+| Measure | Result |
+| --- | --- |
+| Open to first frame | 1.8–2.5 s |
+| Open to playing | 2.4–3.1 s |
+| Seek, press to playing again | 0.2–1.2 s, usually about 0.5 s |
+| Seek accuracy | Landed on the exact target every time |
+| 2× playback | 39.9 s of video in 20 s |
+| Stalls and stream errors | 0 |
+| App memory | about 240 MB |
+| Download | **470–585 MB in the first minutes; see open problems** |
+
+CPU while playing at 1×, as a percentage of one core, 20 s per step, final run:
+
+| Panels | Lectern | Video decoder | WindowServer |
+| --- | --- | --- | --- |
+| All three | 13.6–20.1 | 2.3–2.4 | 26–27 |
+| Slides only | 16.6 | 2.5 | 19 |
+| Camera and slides | 13.7 | 2.6 | 18 |
+| All three, 2× | 17.3 | 3.0 | 40 |
+
+The decoder's figure is what shows there's one decode. WindowServer's load is
+noisy and includes everything else on screen, and Lectern's includes the debug
+build's overhead. The first step of each run reads high because it follows the
+seeks and the initial download.
+
+## Sync
+
+**Between camera and slides:** they're crops of one decoded frame on one clock,
+so there's nothing to drift. At 11:26 all three panels showed the same slide,
+including the slide visible on the projector in the camera crop.
+
+**Whiteboard:** it shows the last image at or before the playback time, so it
+can lag by up to its roughly 3 s interval. That's how the data is made. No
+frame-accurate measurement was made of any of this.
+
+Each seek changes the transcript and whiteboard at once, before the video lands.
+
+## Crop rectangles
+
+These come from the product data, never from code. For this lecture, on a
+1920x800 frame:
+
+| Panel | Pixels (x, y, w, h) | Normalized |
+| --- | --- | --- |
+| Camera | 0, 0, 640, 480 | 0, 0, 0.333, 0.6 |
+| Slides | 640, 0, 1280, 800 | 0.333, 0, 0.667, 1 |
+
+The slide margins inside the slides crop are black in the video and match the
+panel's background, so they're kept rather than trimmed. The whiteboard isn't in
+the video.
+
+## Problems found and fixed
+
+- **`parseProduct` couldn't read a real response.** Leccap sends the
+  `movie_exported_*` numbers as strings, and the fixture uses numbers. It now
+  accepts both. T-17 and T-25 would have hit the same failure.
+- **Real captions hold literal `<br />` tags,** in 681 of 1,473 captions. The
+  parser now turns them into spaces, for everything downstream.
+
+Both changes are outside the card's Touch list, as are the player's tests.
+`LecternPlayer` has no test target, and adding one means editing
+`Package.swift`, so they're in `Tests/LecternAppTests/PlayerLogicTests.swift`.
+
+## Open problems
+
+- **It's not a full download, but it's a large one.** `AVPlayer` reads ahead to
+  about 2,400 s, or 40 minutes, within the first minute: about 470 MB of the
+  863 MB file, and 585 MB with four seeks. After that it takes only what playback
+  uses. `preferredForwardBufferDuration = 120` made no difference on this plain
+  MP4, so it was removed. A real limit would need our own
+  `AVAssetResourceLoaderDelegate`, which isn't worth it for a prototype. Decide
+  before relying on the player on a metered connection.
+- **Playback stopped by itself in 3 of 7 finished runs.** Two show only as CPU
+  falling away. The third, a 10-minute soak with diagnostics, went to paused
+  with no stall, no error, and 40 minutes buffered, so it wasn't the network. The
+  system log shows `bluetoothd` forwarding Play and Pause commands from the
+  owner's headphones to Brave in the same few seconds, and such commands also
+  cluster around one of the other two. That points to the headphones, but the log
+  doesn't show a command reaching Lectern, so the cause isn't proven. The app
+  shows Paused and resumes normally. If it happens with no headphone press, log
+  `AVPlayer.rateDidChangeNotification`'s reason to find out.
+- **The player doesn't handle a dropped connection specially.** A stream that
+  fails before starting shows an error, but a failure in mid-playback hasn't been
+  tested.
+- **Not built:** the captions overlay and the "temporary" or "final" label, which
+  are in the plan but not the brief, and saving the layout per course (T-26).
+  Playback position isn't remembered.
+- **Whiteboard:** `PlaybackInfo` doesn't carry Leccap's `info.showWhiteboard`
+  (false for this lecture), so the whiteboard shows by default. The panel's
+  images download only while it's visible.
+
+## Not yet checked
+
+Nobody has checked these by hand, because they need a person at the window:
+dragging all three dividers, the keyboard shortcuts, the hover button,
+double-click to make big, clicking a transcript line, sound, speed changes from
+the menu, and auto-scroll pausing after a manual scroll. The panel toggles and
+swaps were driven from code, not from clicks.

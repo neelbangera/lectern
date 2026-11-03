@@ -11,6 +11,25 @@ import Testing
     #expect(info.slidesRect == Rect(x: 640, y: 0, w: 1280, h: 800))
 }
 
+@Test func productReadsLayoutSentAsStrings() throws {
+    // The real API quotes these numbers; the fixture doesn't.
+    let fixture = String(decoding: try fixtureData("product.json"), as: UTF8.self)
+    let quoted = fixture.replacing(/("movie_exported_[a-z_]+": )(\d+(?:\.\d+)?)/) { "\($0.1)\"\($0.2)\"" }
+    #expect(quoted != fixture)
+    let info = try parseProduct(Data(quoted.utf8))
+    #expect(info.frameSize == Size(width: 1920, height: 800))
+    #expect(info.videoRect == Rect(x: 0, y: 0, w: 640, h: 480))
+    #expect(info.slidesRect == Rect(x: 640, y: 0, w: 1280, h: 800))
+}
+
+@Test func productTurnsCaptionLineBreaksIntoSpaces() throws {
+    let fixture = String(decoding: try fixtureData("product.json"), as: UTF8.self)
+    let tagged = fixture
+        .replacing("Can I ask you a question?", with: "Can I ask<br />you a<br/>question? <BR /> Yes")
+    let info = try parseProduct(Data(tagged.utf8))
+    #expect(info.captions[0].text == "Can I ask you a question? Yes")
+}
+
 @Test func productReadsSlideTimes() throws {
     let info = try parseProduct(fixtureData("product.json"))
     #expect(info.slideTimes == [

@@ -8,9 +8,9 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 
 - **One `AVPlayer`** streaming the S3 MP4 (fast-start, range requests).
 - **Camera and slides panels:** crops of the same video frame, using the
-  rectangles from `PlaybackInfo` (never hard-coded). Preferred: one
-  `AVPlayerLayer` per panel with `contentsRect`. Alternative: video output
-  into Core Image or Metal. The prototype picks one and records why.
+  rectangles from `PlaybackInfo` (never hard-coded). One `AVPlayerLayer` per
+  panel on the same player, positioned behind a clipping layer. The notes
+  record why.
 - **Whiteboard panel:** the separate time-coded JPEG sequence (about one
   every 3 s), showing the latest image at or before the playback time, with
   prefetch and a small cache. Hidden when a recording has none.
@@ -22,6 +22,23 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
   1/2/3 to toggle panels.
 - **Layout state:** sizes, visibility, which panel is big (saved by the app
   per course).
+
+## Files
+
+| File | What it holds |
+| --- | --- |
+| `PlayerView.swift` | `PlayerView`: the window's contents, dividers, and panels |
+| `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls |
+| `PlayerLayout.swift` | `PanelKind`, `PlayerLayout` (Codable, for T-26 to save), and the frame math |
+| `PanelRegions.swift` | Normalized crop rectangles built from `PlaybackInfo` |
+| `CroppedVideoView.swift` | One crop: a full-frame `AVPlayerLayer` inside a clipping layer |
+| `WhiteboardStore.swift` | Loads, prefetches, and caches the whiteboard images |
+| `TranscriptPanel.swift` | Highlighted, clickable, auto-scrolling transcript |
+| `PlayerControls.swift` | Buttons, seek bar, speed, and panel toggles, with their shortcuts |
+| `PlaybackTimeline.swift` | Time lookup and clock text |
+
+Not built yet: the captions overlay and the "temporary" or "final" label. See
+[PLAYER_NOTES.md](../../docs/PLAYER_NOTES.md) for measurements and open problems.
 
 ## Doesn't own
 

@@ -137,6 +137,9 @@ Card status and each card's known gaps are in
 [ORCHESTRATION.md](ORCHESTRATION.md). Nothing has been pushed.
 
 - **Done:** everything except the cards below.
+- **T-11:** the player works in the debug app against the real lecture, through
+  `tools/run-dev.sh` and **Dev > Open Test Lecture**. Not committed yet, and the
+  owner's check by eye is still open; see [PLAYER_NOTES.md](PLAYER_NOTES.md).
 - **Partly done, with fakes or stubs:** T-17, T-21, T-23, T-24, T-26. Their
   fake-testable gaps are finished; what's left needs T-25, or a real run now
   that T-16 and T-20 work.
@@ -146,8 +149,8 @@ Card status and each card's known gaps are in
   and record whether Google forced a re-sign-in. Google stated 167 hours. Publishing
   the app should lift that limit (see [SETUP.md](SETUP.md)); after publishing and
   signing in again, the check should show no stated lifetime.
-- **Next, on Opus:** T-11, and finally T-25. Run each as a single Opus session that does
-  the card itself, with no orchestrator. Each needs the owner there to test.
+- **Next, on Opus:** T-25. Run it as a single Opus session that does the card
+  itself, with no orchestrator. It needs the owner there to test.
 - **After those:** the real T-17, T-21, and T-23 runs, then T-26's layout
   memory and documentation updates.
 - **Try first:** `tools/run-dev.sh` opens the app with fake courses. Nobody
@@ -155,6 +158,10 @@ Card status and each card's known gaps are in
 - **Worker notes:** tell workers to finish and commit in the foreground, and
   run `swift build --build-tests` then `swift test --skip-build`. The Mac's
   sleep stalls long test runs.
+- **Launching the app from a script:** a rebuilt app can block at launch on a
+  Keychain dialog, because its ad hoc signature changes. Set `LECTERN_DEV_HOME`
+  for checks that don't need the real sessions. Real responses can differ from
+  the fixtures, so run new parsing on `media/` captures.
 
 ## Owner preferences
 

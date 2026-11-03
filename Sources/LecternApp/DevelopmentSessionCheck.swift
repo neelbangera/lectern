@@ -14,6 +14,29 @@ struct DevelopmentCommands: Commands {
             Button("Check UMich Session") {
                 Task { await DevelopmentSessionCheck.run(session: app.environment.umich) }
             }
+            OpenTestLectureButton()
+        }
+    }
+}
+
+/// Opens the test lecture, which works with no courses in the library.
+private struct OpenTestLectureButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Open Test Lecture") { openWindow(id: "player", value: DevelopmentLecture.windowValue) }
+    }
+}
+
+/// Opens the test lecture at launch for `DevelopmentPlayerCheck`.
+struct DevelopmentPlayerLaunch: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.task {
+            if DevelopmentPlayerCheck.isRequested {
+                openWindow(id: "player", value: DevelopmentLecture.windowValue)
+            }
         }
     }
 }

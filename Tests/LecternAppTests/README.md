@@ -15,5 +15,6 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `ServiceStateTests`: session-expired and job-failed events, what sign-in and sign-out clear, and dismissing the job banner.
 - `ToolCheckTests`: the launch tool check with a fake lookup; a missing LibreOffice shows no banner.
 - `LibraryEmptyStateTests`: which courses the library lists, from a throwaway database.
+- `PlayerLogicTests`: `LecternPlayer`'s time lookup, crop regions and placement, panel layout, and dragging, plus reading the test lecture config. They're here because that target has no test target of its own; the model's two tests make no network request.
 - `FakeServices.swift`: scripted publish and service events, fake UMich and Google sign-ins, and `makeTestModel`.
 - `Fixtures.swift`: fake courses, sections, and recordings, an offered-record helper, a temporary-folder helper, and throwaway `UserDefaults` suites.

@@ -11,6 +11,7 @@ struct LecternApp: App {
                 .environment(app)
                 #if DEBUG
                 .task { await DevelopmentSessionCheck.runIfRequested(session: app.environment.umich) }
+                .modifier(DevelopmentPlayerLaunch())
                 #endif
         }
         #if DEBUG
@@ -19,6 +20,7 @@ struct LecternApp: App {
         WindowGroup("Player", id: "player", for: Int.self) { _ in
             PlayerPlaceholderView()
         }
+        .defaultSize(width: 1280, height: 760)
         Settings {
             SettingsView()
                 .environment(app)

@@ -24,13 +24,15 @@ replaces its stand-in without changing the views.
 | `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, section and hidden filters, newest first |
 | `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the two toggles, hide, and rename |
 | `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open, hide, rename (sheet); empty state with no followed course |
-| `PlayerPlaceholderView.swift` | Stands in for the player window until T-11 |
+| `PlayerPlaceholderView.swift` | The player window. Shows `LecternPlayer`'s `PlayerView`; a debug build plays the test lecture for any recording until T-25 supplies real playback data, and a release build says the recording can't play yet |
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
 | `SettingsView.swift` | Accounts, library folder and GitHub repository, follow toggles, each course's discussion section and slide folder |
 | `DevelopmentMode.swift` | Debug only: `LECTERN_DEV_HOME`, the development environment |
-| `DevelopmentSessionCheck.swift` | Debug only: the Dev menu and the real-session check |
+| `DevelopmentSessionCheck.swift` | Debug only: the Dev menu (including **Open Test Lecture**) and the real-session check |
+| `DevelopmentLecture.swift` | Debug only: reads the test lecture from the ignored `media/dev/lecture.json`; errors never carry the URL |
+| `DevelopmentPlayerCheck.swift` | Debug only: `LECTERN_DEV_PLAYER_CHECK` plays the test lecture muted and writes timings to standard error (`soak` runs 10 minutes instead) |
 | `DevelopmentStubs.swift` | Debug only: `StubUMichSession`, `StubGoogleDriveSession` |
 | `SampleCatalog.swift` | Debug only: fake courses `FAKE 101` and `FAKE 202`, with fake recordings |
 

@@ -95,6 +95,9 @@ everything the player needs:
     640, 0, 1280, 800 (the 4:3 slides are letterboxed inside that area),
     plus `_present` flags. Use these, never hard-coded rectangles.
   - `slides_folder`, `has_aux_sources`, `movie_audio_channel_count`.
+  - **The `movie_exported_*` numbers arrive as strings** (`"1920"`, `"1"`), not
+    JSON numbers (found 2026-11-02). Fixtures use numbers, so
+    `parseProduct` accepts both.
 - `info.thumbnails`: slide-change list of `[n, seconds]`, for example
   `[1213, 4978]`, so thumbnail `t1213.jpg` is at 4978 s. Folder:
   `mediaPrefix + sitekey + "/" + thumbnails_folder + "/t<n>.jpg"` (160x120).
@@ -108,7 +111,9 @@ everything the player needs:
   - `info.showWhiteboard`: whether the player shows it by default.
 - `info.captions`: Leccap's transcript, `[{text, intime, outtime}]` in
   seconds (1,473 entries), plus `captionStatus` (`ready`). No need to scrape
-  the transcript panel.
+  the transcript panel. **Text holds literal `<br />` tags** (681 of the 1,473
+  captions; found 2026-11-02) and no other markup; `parseProduct` turns them
+  into spaces. Cues are in order and don't overlap.
 - `info.words` (empty here) and `words_reviewed`.
 - `statsURL` (`/leccap_api/view/update/<sitekey>/<id>`) is the player's
   view-tracking endpoint. Lectern should not call it.
@@ -134,7 +139,8 @@ everything the player needs:
 - Streams: H.264 1920x800 at 30 fps, and AAC 44.1 kHz stereo.
 - Fast start: the `moov` index comes right after `ftyp` at the start of the
   file, so players can start and seek over HTTP without downloading it all.
-  `AVPlayer` can play the S3 URL directly.
+  `AVPlayer` can play the S3 URL directly (confirmed 2026-11-02). It
+  buffers far ahead of playback; see `docs/PLAYER_NOTES.md`.
 - Size: 862,830,153 bytes for 4979.7 s (83 min), about 10 MB per minute.
 - Audio only (`ffmpeg -vn -c:a copy`): 48 MB.
 
