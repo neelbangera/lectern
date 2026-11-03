@@ -171,7 +171,7 @@ final class OnboardingModel {
         do {
             try await work()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserMessage.text(for: error)
         }
     }
 }

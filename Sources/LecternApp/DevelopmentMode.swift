@@ -34,6 +34,7 @@ enum DevelopmentMode {
             catalog: SampleCatalog(),
             publishing: StubPublishEvents(),
             services: UnavailableServiceEvents(),
+            background: NoBackgroundWork(),
             toolLookup: ToolCheck.systemLookup()
         )
     }

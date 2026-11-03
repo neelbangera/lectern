@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var libraryFolder = ""
     @State private var repository = ""
     @State private var libraryError: String?
+    @State private var importing: ImportModel?
 
     var body: some View {
         Form {
@@ -49,6 +50,19 @@ struct SettingsView: View {
                     Spacer()
                     Button("Save") { saveLibrary() }
                 }
+                if let link = repositoryLink {
+                    Link("Open lectern-library on GitHub", destination: link)
+                }
+                if app.librarySettings.folderPath != nil, !app.importSettled {
+                    LabeledContent("Publishing waits for the import") {
+                        HStack {
+                            Button("Import lecture-transcripts…") { importing = ImportModel(app: app) }
+                            Button("Skip Import") { app.settleImport() }
+                        }
+                    }
+                } else if app.publishingCheckout != nil {
+                    Text("Final transcripts and slides publish to this folder.").foregroundStyle(.secondary)
+                }
             }
             Section("Courses") {
                 if app.courses.isEmpty {
@@ -80,6 +94,14 @@ struct SettingsView: View {
         .frame(width: 520, height: 540)
         .task(id: app.googleSignedIn) { folders = await app.slideFolders() }
         .onAppear { loadLibraryFields() }
+        .sheet(item: $importing) { model in
+            ImportView(model: model)
+        }
+    }
+
+    /// The saved repository's GitHub page.
+    private var repositoryLink: URL? {
+        app.librarySettings.repository.flatMap { URL(string: "https://github.com/\($0)") }
     }
 
     /// Fills the library fields with the saved values.
@@ -95,7 +117,7 @@ struct SettingsView: View {
             libraryError = nil
             loadLibraryFields()
         } catch {
-            libraryError = error.localizedDescription
+            libraryError = UserMessage.text(for: error)
         }
     }
 

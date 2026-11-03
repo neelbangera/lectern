@@ -4,6 +4,14 @@ import LecternLibrary
 import LecternWorker
 import Observation
 
+/// What the player window shows for one recording.
+struct PlayerContent: Sendable {
+    /// Standard name and transcript state, such as `EECS 484 · Lecture 05 · Joins · final transcript`.
+    let title: String
+    let info: PlaybackInfo
+    let transcript: [TranscriptSegment]
+}
+
 /// App-wide state: the screen the window shows, the courses in the database, and the sign-in services.
 @MainActor
 @Observable
@@ -38,6 +46,8 @@ final class AppModel {
     private(set) var offered: OfferedSections
     /// The library folder and GitHub repository from Settings.
     private(set) var librarySettings: LibrarySettings
+    /// Whether the owner imported `lecture-transcripts` or chose to skip it. Publishing waits for this, because the import refuses to write over files.
+    private(set) var importSettled: Bool
 
     let environment: AppEnvironment
     let library: LibraryModel
@@ -52,6 +62,7 @@ final class AppModel {
         self.defaults = defaults
         offered = OfferedSections(defaults: defaults)
         librarySettings = LibrarySettings(defaults: defaults)
+        importSettled = defaults.bool(forKey: Self.importSettledKey)
         library = LibraryModel(store: store)
         umichSignedIn = environment.umich.isSignedIn
         googleSignedIn = environment.google.isSignedIn
@@ -75,6 +86,15 @@ final class AppModel {
         )
     }
 
+    /// The UserDefaults key for `importSettled`.
+    static let importSettledKey = "libraryImportSettled"
+
+    /// The checkout to publish to: the library folder once the import is settled, otherwise nil.
+    var publishingCheckout: URL? {
+        guard importSettled, let path = librarySettings.folderPath else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
     /// The courses the owner follows, in code order.
     var followedCourses: [Course] {
         courses.filter(\.isFollowed)
@@ -86,15 +106,21 @@ final class AppModel {
         // Publish outcomes and background events are watched for the rest of the run, not only while the first screen loads.
         Task { await watchPublishing() }
         Task { await watchServices() }
+        Task { await watchLibraryUpdates() }
         do {
             try await reloadCourses()
+            await environment.background.start(
+                database: try await store.openDatabase(),
+                signedIn: signedInServices,
+                library: publishingCheckout
+            )
             if courses.contains(where: \.isFollowed) {
                 phase = .library
             } else {
                 showOnboarding()
             }
         } catch {
-            phase = .failed(error.localizedDescription)
+            phase = .failed(UserMessage.text(for: error))
         }
     }
 
@@ -104,6 +130,63 @@ final class AppModel {
         try await reloadCourses()
         onboarding = nil
         phase = .library
+        // Onboarding signs in through the sessions directly, so the background work hears about it here.
+        umichSignedIn = environment.umich.isSignedIn
+        googleSignedIn = environment.google.isSignedIn
+        environment.background.setSignedIn(umichSignedIn, service: .umich)
+        environment.background.setSignedIn(googleSignedIn, service: .google)
+        environment.background.coursesChanged()
+    }
+
+    /// The sign-ins held now.
+    private var signedInServices: Set<SignInService> {
+        var services: Set<SignInService> = []
+        if umichSignedIn { services.insert(.umich) }
+        if googleSignedIn { services.insert(.google) }
+        return services
+    }
+
+    /// Reads the courses and the shown course's recordings again whenever the background work changes them, until the source ends.
+    func watchLibraryUpdates() async {
+        for await _ in environment.background.updates() {
+            try? await reloadCourses()
+            await library.refresh()
+        }
+    }
+
+    /// What the player window shows for a recording: its standard name with the transcript's state, its playback info, and its transcript. Without a saved transcript, Leccap's captions show as they are.
+    func playerContent(recordingID: Int) async throws -> PlayerContent {
+        guard let recording = try await store.recording(id: recordingID) else {
+            throw ServiceError.notBuilt("This recording")
+        }
+        var name = recording.renameOverride ?? recording.rawTitle
+        if let course = courses.first(where: { $0.id == recording.courseID }) {
+            let rows = LibraryListing.rows(
+                course: course,
+                recordings: try await store.recordings(courseID: course.id),
+                showAllSections: true,
+                showHidden: true,
+                deckTopics: try await store.deckTopics(course: course)
+            )
+            name = rows.first { $0.id == recordingID }?.displayName ?? name
+        }
+        let info = try await environment.background.playbackInfo(recordingID: recordingID)
+        let saved = try await store.transcript(recordingID: recordingID)
+        let transcript = saved ?? info.captions.map {
+            TranscriptSegment(start: $0.start, end: $0.end, text: $0.text, source: .leccap)
+        }
+        let label = switch (recording.transcriptState, saved == nil, transcript.isEmpty) {
+        case (.final, false, _): "final transcript"
+        case (.temporary, false, _): "temporary transcript"
+        case (_, _, true): "no transcript yet"
+        default: "Leccap captions, not cleaned yet"
+        }
+        return PlayerContent(title: "\(name) · \(label)", info: info, transcript: transcript)
+    }
+
+    /// Checks for new recordings, captions, and slides now.
+    func refresh() {
+        environment.background.refresh()
     }
 
     /// Clears the failure banner.
@@ -165,6 +248,7 @@ final class AppModel {
         if signedIn {
             expiredSignIns.remove(.umich)
         }
+        environment.background.setSignedIn(umichSignedIn, service: .umich)
     }
 
     /// Signs out of UMich.
@@ -172,6 +256,7 @@ final class AppModel {
         environment.umich.signOut()
         umichSignedIn = environment.umich.isSignedIn
         expiredSignIns.remove(.umich)
+        environment.background.setSignedIn(false, service: .umich)
     }
 
     /// Signs in to Google from Settings.
@@ -181,6 +266,7 @@ final class AppModel {
         if signedIn {
             expiredSignIns.remove(.google)
         }
+        environment.background.setSignedIn(googleSignedIn, service: .google)
     }
 
     /// Signs out of Google.
@@ -188,6 +274,7 @@ final class AppModel {
         environment.google.signOut()
         googleSignedIn = environment.google.isSignedIn
         expiredSignIns.remove(.google)
+        environment.background.setSignedIn(false, service: .google)
     }
 
     /// Whether the app counts a service as signed in.
@@ -204,7 +291,7 @@ final class AppModel {
         do {
             return try await environment.google.folders()
         } catch {
-            failure = error.localizedDescription
+            failure = UserMessage.text(for: error)
             return []
         }
     }
@@ -215,9 +302,12 @@ final class AppModel {
             failure = "Keep at least one course followed. The library needs one."
             return
         }
-        await attempt {
+        let saved = await attempt {
             try await self.store.setFollowed(followed, course: course)
             try await self.reloadCourses()
+        }
+        if saved {
+            environment.background.coursesChanged()
         }
     }
 
@@ -229,12 +319,15 @@ final class AppModel {
         )
         if saved {
             recordOffered(course)
+            environment.background.coursesChanged()
         }
     }
 
     /// Sets a course's slide folder, or clears it with nil.
     func setSlideFolder(_ folderID: String?, course: Course) async {
-        await saveSettings(CourseSettings(discussionChoice: course.discussionChoice, slideFolderID: folderID), course: course)
+        if await saveSettings(CourseSettings(discussionChoice: course.discussionChoice, slideFolderID: folderID), course: course) {
+            environment.background.coursesChanged()
+        }
     }
 
     /// Checks and saves the library folder and GitHub repository from Settings. When either value is refused, nothing is saved, and the error says why.
@@ -242,6 +335,19 @@ final class AppModel {
         let settings = try LibrarySettings.validated(folder: folder, repository: repository)
         settings.save(to: defaults)
         librarySettings = settings
+        environment.background.setLibrary(publishingCheckout)
+    }
+
+    /// Records that the import ran or was skipped, which lets publishing start.
+    func settleImport() {
+        importSettled = true
+        defaults.set(true, forKey: Self.importSettledKey)
+        environment.background.setLibrary(publishingCheckout)
+    }
+
+    /// Every saved recording of the followed courses, for the import's discussion matching.
+    func followedRecordings() async throws -> [Recording] {
+        try await store.recordings(courseIDs: followedCourses.map(\.id))
     }
 
     /// Reads the saved courses again, then starts the offered record for followed courses that have none.
@@ -301,7 +407,7 @@ final class AppModel {
             failure = nil
             return true
         } catch {
-            failure = error.localizedDescription
+            failure = UserMessage.text(for: error)
             return false
         }
     }

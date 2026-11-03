@@ -15,10 +15,12 @@ struct AppEnvironment {
     let google: any GoogleDriveSession
     /// Source of courses and recordings for onboarding.
     let catalog: any LectureCatalog
-    /// Where the app hears about publishing. The live app has no publisher yet, so it hears nothing.
+    /// Where the app hears about publishing.
     let publishing: any PublishEventSource
-    /// Where the app hears about sign-ins expiring and jobs failing. The live app has no source yet, so it hears nothing.
+    /// Where the app hears about sign-ins expiring and jobs failing.
     let services: any ServiceEventSource
+    /// The background jobs: discovery, transcripts, slides, and publishing.
+    let background: any BackgroundWork
     /// Whether a command-line tool is installed, for the launch check. Tests pass a fake, so they never touch the Mac's tools.
     let toolLookup: ToolCheck.Lookup
 
@@ -28,16 +30,20 @@ struct AppEnvironment {
             .appending(path: "Lectern", directoryHint: .isDirectory)
     }
 
-    /// The real environment: the library in Application Support, and the real UMich and Google sessions.
+    /// The real environment: the library in Application Support, the real UMich and Google sessions, and the background jobs on them.
     static var live: AppEnvironment {
-        AppEnvironment(
+        let umich = UMichWebSession()
+        let google = GoogleWebSession()
+        let background = LiveBackgroundWork(fetcher: umich.fetcher, drive: google.drive, support: supportFolder)
+        return AppEnvironment(
             databasePath: supportFolder.appending(path: "lectern.sqlite").path,
             developmentDatabasePath: nil,
-            umich: UMichWebSession(),
-            google: GoogleWebSession(),
-            catalog: UnavailableLectureCatalog(),
-            publishing: UnavailablePublishEvents(),
-            services: UnavailableServiceEvents(),
+            umich: umich,
+            google: google,
+            catalog: LiveLectureCatalog(fetcher: umich.fetcher),
+            publishing: PipelinePublishEvents(pipeline: background.events),
+            services: PipelineServiceEvents(pipeline: background.events),
+            background: background,
             toolLookup: ToolCheck.systemLookup()
         )
     }

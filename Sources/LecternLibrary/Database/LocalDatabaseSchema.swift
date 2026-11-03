@@ -78,6 +78,24 @@ enum LocalDatabaseSchema {
             }
         }
 
+        migrator.registerMigration("createPipelineTables") { db in
+            // A recording's latest transcript: JSON text of `[TranscriptSegment]`. Its state is `recordings.transcriptState`.
+            try db.create(table: "transcripts") { t in
+                t.column("recordingID", .integer).primaryKey().references("recordings", onDelete: .cascade)
+                t.column("json", .text).notNull()
+            }
+            // JSON text of the slide deck records sync keeps for one Drive folder.
+            try db.create(table: "slide_decks") { t in
+                t.column("folderID", .text).primaryKey()
+                t.column("json", .text).notNull()
+            }
+            // The library path a recording was last published at, so a new topic moves the file.
+            try db.create(table: "published") { t in
+                t.column("recordingID", .integer).primaryKey().references("recordings", onDelete: .cascade)
+                t.column("path", .text).notNull()
+            }
+        }
+
         return migrator
     }
 }

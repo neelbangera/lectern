@@ -38,6 +38,9 @@ let package = Package(
         .testTarget(name: "LecternSlidesTests", dependencies: ["LecternSlides"]),
         .testTarget(name: "LecternLibraryTests", dependencies: ["LecternLibrary"]),
         .testTarget(name: "LecternWorkerTests", dependencies: ["LecternWorker"]),
-        .testTarget(name: "LecternAppTests", dependencies: ["LecternApp", "LecternCore", "LecternLibrary"]),
+        .testTarget(
+            name: "LecternAppTests",
+            dependencies: ["LecternApp", "LecternCore", "LecternLeccap", "LecternLibrary", "LecternSlides", "LecternWorker"]
+        ),
     ]
 )

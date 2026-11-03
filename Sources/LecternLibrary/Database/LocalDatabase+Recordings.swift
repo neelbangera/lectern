@@ -79,7 +79,7 @@ extension LocalDatabase {
     }
 
     /// Reads a recording from a row of `recordings` joined with `renames`.
-    private static func recording(from row: Row) throws -> Recording {
+    static func recording(from row: Row) throws -> Recording {
         let kindName: String = row["kind"]
         let stateName: String = row["transcriptState"]
         guard let kind = RecordingKind(rawValue: kindName) else {

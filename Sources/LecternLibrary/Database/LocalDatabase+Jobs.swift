@@ -76,6 +76,17 @@ extension LocalDatabase {
         }
     }
 
+    /// Puts a running job back in the queue as it was, without counting an attempt, for a job that couldn't start yet.
+    public func releaseJob(id: Int) throws {
+        try queue.write { db in
+            try db.execute(
+                sql: "UPDATE jobs SET state = ? WHERE id = ? AND state = ?",
+                arguments: [JobState.queued.rawValue, id, JobState.running.rawValue]
+            )
+            guard db.changesCount == 1 else { throw LocalDatabaseError.jobNotRunning(id: id) }
+        }
+    }
+
     /// Queues every running job again, due at `now`, because the app stopped while they ran. Counts each as an attempt. Returns how many.
     public func recoverRunningJobs(now: Date) throws -> Int {
         try queue.write { db in
@@ -110,7 +121,7 @@ extension LocalDatabase {
     }
 
     /// Reads a job from a row of `jobs`.
-    private static func jobRecord(from row: Row) throws -> JobRecord {
+    static func jobRecord(from row: Row) throws -> JobRecord {
         let stateName: String = row["state"]
         guard let state = JobState(rawValue: stateName) else {
             throw LocalDatabaseError.invalidValue(column: "state")

@@ -1,6 +1,12 @@
 import Foundation
 import LecternLibrary
 
+/// Thrown by a job body that can't run yet, such as one whose sign-in expired. The job goes back to the queue as it was, without using an attempt.
+public struct JobPaused: Error, Sendable {
+    /// Creates the error.
+    public init() {}
+}
+
 /// Runs due jobs from the local database. Jobs of one kind run one at a time, and failures retry under a `RetryPolicy`.
 public struct JobRunner: Sendable {
     private let database: LocalDatabase
@@ -26,41 +32,45 @@ public struct JobRunner: Sendable {
         try database.recoverRunningJobs(now: now())
     }
 
-    /// Runs every job due now. Kinds run side by side, and each kind runs its jobs in turn.
-    public func runDue() async throws {
+    /// Runs every job due now. Kinds run side by side, and each kind runs its jobs in turn. A kind that `isPaused` reports waits without using attempts, such as while a sign-in has expired; it is asked before each job.
+    public func runDue(isPaused: @escaping @Sendable (String) async -> Bool = { _ in false }) async throws {
         let kinds = try database.dueJobKinds(now: now())
         try await withThrowingTaskGroup(of: Void.self) { group in
             for kind in kinds {
-                group.addTask { try await self.drain(kind: kind) }
+                group.addTask { try await self.drain(kind: kind, isPaused: isPaused) }
             }
             try await group.waitForAll()
         }
     }
 
-    /// Runs jobs of one kind until none is due.
-    private func drain(kind: String) async throws {
-        while let job = try database.claimJob(kind: kind, now: now()) {
-            try await run(job)
+    /// Runs jobs of one kind until none is due, the kind is paused, or a job reports `JobPaused`.
+    private func drain(kind: String, isPaused: @Sendable (String) async -> Bool) async throws {
+        while await !isPaused(kind), let job = try database.claimJob(kind: kind, now: now()) {
+            guard try await run(job) else { return }
         }
     }
 
-    /// Runs one claimed job and records how it went.
-    private func run(_ job: JobRecord) async throws {
+    /// Runs one claimed job and records how it went. Returns false when the job was paused and put back.
+    private func run(_ job: JobRecord) async throws -> Bool {
         // Interrupted runs count as attempts, so a job that keeps crashing the app stops here.
         guard job.attempts < policy.maxAttempts else {
             try database.failJob(id: job.id, message: "Gave up after \(job.attempts) attempts", retryAt: nil)
-            return
+            return true
         }
         do {
             try await execute(job)
+        } catch is JobPaused {
+            try database.releaseJob(id: job.id)
+            return false
         } catch {
             let failures = job.attempts + 1
             let retryAt = failures < policy.maxAttempts
                 ? now().addingTimeInterval(policy.delay(afterAttempts: failures))
                 : nil
             try database.failJob(id: job.id, message: String(describing: error), retryAt: retryAt)
-            return
+            return true
         }
         try database.finishJob(id: job.id)
+        return true
     }
 }

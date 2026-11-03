@@ -1,5 +1,6 @@
 import LecternCore
 import LecternLibrary
+import LecternSlides
 
 /// Runs the local database's synchronous calls off the main thread. The file opens on first use.
 actor LibraryStore {
@@ -56,6 +57,33 @@ actor LibraryStore {
                 try database.setCourseSettings(choices.settings[course.id] ?? CourseSettings(), courseID: course.id)
             }
         }
+    }
+
+    /// Topics from a course's slide decks, by lecture number. Empty without a slide folder.
+    func deckTopics(course: Course) throws -> [Int: String] {
+        guard let folder = course.slideFolderID else { return [:] }
+        return DeckTopics.byLecture(try DatabaseSlideDeckStore(database: connect()).decks(inFolder: folder))
+    }
+
+    /// The opened database, for the background work, which shares this connection.
+    func openDatabase() throws -> LocalDatabase {
+        try connect()
+    }
+
+    /// Every recording of the given courses, for the migration's discussion matching.
+    func recordings(courseIDs: [Int]) throws -> [Recording] {
+        let database = try connect()
+        return try courseIDs.flatMap { try database.recordings(courseID: $0) }
+    }
+
+    /// A recording's saved transcript, or nil when it has none.
+    func transcript(recordingID: Int) throws -> [TranscriptSegment]? {
+        try connect().transcript(recordingID: recordingID)
+    }
+
+    /// The recording with this id, or nil.
+    func recording(id: Int) throws -> Recording? {
+        try connect().recording(id: id)
     }
 
     /// The database, opened and migrated on first use.

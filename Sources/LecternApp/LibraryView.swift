@@ -27,6 +27,8 @@ struct LibraryView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                Button("Check Now", systemImage: "arrow.clockwise") { app.refresh() }
+                    .help("Check for new recordings, captions, and slides")
                 Toggle("Show hidden", isOn: $library.showHidden)
                 Toggle("Show all sections", isOn: $library.showAllSections)
             }

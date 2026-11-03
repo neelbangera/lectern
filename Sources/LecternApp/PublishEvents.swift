@@ -6,15 +6,8 @@ enum PublishEvent: Sendable {
     case failed(any Error)
 }
 
-/// Where the app hears about publishing. The live app has no publisher yet, so it hears nothing; T-25 supplies the real one.
+/// Where the app hears about publishing. The live app hears the pipeline's publisher (`PipelinePublishEvents`).
 protocol PublishEventSource: Sendable {
     /// The events from now on, in order. The stream ends when there are no more.
     func events() -> AsyncStream<PublishEvent>
-}
-
-/// The publish source for a build with no publisher. It reports nothing and ends at once.
-struct UnavailablePublishEvents: PublishEventSource {
-    func events() -> AsyncStream<PublishEvent> {
-        AsyncStream { $0.finish() }
-    }
 }

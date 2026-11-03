@@ -9,4 +9,6 @@ public enum LibraryChange: Sendable {
     case file(path: String, contents: Data)
     /// Rewrites the root index and each course index from the full entry list, leaving out what isn't published.
     case indexes(courses: [Course], entries: [LibraryEntry])
+    /// Commits a file that is already in the checkout, such as one the migration wrote.
+    case written(path: String)
 }

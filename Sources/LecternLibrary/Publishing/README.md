@@ -4,7 +4,7 @@ Writes library files into the `lectern-library` checkout, commits them, and push
 
 | File | Types |
 | --- | --- |
-| `LibraryChange.swift` | `LibraryChange` (an entry, another file, or the indexes) |
+| `LibraryChange.swift` | `LibraryChange` (an entry, another file, the indexes, or a file already written, such as the import's) |
 | `LibraryPublisher.swift` | `LibraryPublisher` actor (`submit(_:)`), and `LibraryPublishError` |
 | `GitProcess.swift` | `GitProcess`: runs `/usr/bin/git` with an argument array, never through a shell |
 
@@ -15,6 +15,7 @@ Writes library files into the `lectern-library` checkout, commits them, and push
 - **Renames:** `LibraryChange.entry(_:renamedFrom:)` moves the old file with `git mv` first.
 - **Paths:** only plain relative paths inside the library. No `..`, no hidden parts, no audio or video. Transcripts in `lectures/` and `discussions/` go through `.entry`, never `.file`.
 - **Offline:** a failed push waits through `retryDelays`, then gives up. The commit stays in the checkout, and the next `submit` pushes it.
+- **Outcome:** the optional `report` callback hears each batch's end: nil, or the error. The app keeps only that it failed.
 - **Clock and sleep:** injected, so tests run without real waits.
 - **Callers:** pass the full entry list to `.indexes`. The publisher doesn't read the database and doesn't remove files.
 

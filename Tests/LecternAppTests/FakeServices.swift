@@ -99,6 +99,7 @@ func makeTestModel(
         catalog: UnavailableLectureCatalog(),
         publishing: FakePublishEvents(scripted: publishing),
         services: FakeServiceEvents(scripted: services),
+        background: NoBackgroundWork(),
         toolLookup: installedTools
     )
     let model = AppModel(environment: environment, defaults: defaults.defaults)

@@ -12,13 +12,13 @@ enum ServiceEvent: Sendable, Equatable {
     case jobFailedRepeatedly
 }
 
-/// Where the app hears about sign-ins expiring and jobs failing in the background. The live app has no source yet, so it hears nothing; T-25 supplies the real one.
+/// Where the app hears about sign-ins expiring and jobs failing in the background. The live app hears the pipeline (`PipelineServiceEvents`).
 protocol ServiceEventSource: Sendable {
     /// The events from now on, in order. The stream ends when there are no more.
     func events() -> AsyncStream<ServiceEvent>
 }
 
-/// The source for a build with no background services wired in. It reports nothing and ends at once.
+/// The source for a run with no background work, such as a development run. It reports nothing and ends at once.
 struct UnavailableServiceEvents: ServiceEventSource {
     func events() -> AsyncStream<ServiceEvent> {
         AsyncStream { $0.finish() }

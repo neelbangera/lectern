@@ -20,6 +20,9 @@ cp "$BIN" "$APP/Contents/MacOS/Lectern"
 # SwiftPM resources, such as the word-frequency list. The bundle must exist:
 # skipping it would crash at runtime, not here.
 cp -R "$BIN_DIR/Lectern_LecternTranscripts.bundle" "$APP/Contents/Resources/"
+# The Parakeet helper for temporary transcripts, run with `uv run` from here.
+mkdir -p "$APP/Contents/Resources/parakeet"
+cp tools/parakeet/transcribe.py "$APP/Contents/Resources/parakeet/"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

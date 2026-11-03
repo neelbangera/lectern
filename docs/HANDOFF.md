@@ -149,8 +149,10 @@ Card status and each card's known gaps are in
   and record whether Google forced a re-sign-in. Google stated 167 hours. Publishing
   the app should lift that limit (see [SETUP.md](SETUP.md)); after publishing and
   signing in again, the check should show no stated lifetime.
-- **Next, on Opus:** T-25. Run it as a single Opus session that does the card
-  itself, with no orchestrator. It needs the owner there to test.
+- **T-25:** code done and tested with fakes; see its Status row. Next is the
+  owner's run of the IMPLEMENTATION_PLAN.md §12 checklist in the built app:
+  Settings → library folder → Import (or Skip), then watch a lecture get a
+  temporary and then a final transcript, and a publish.
 - **After those:** the real T-17, T-21, and T-23 runs, then T-26's layout
   memory and documentation updates.
 - **Try first:** `tools/run-dev.sh` opens the app with fake courses. Nobody

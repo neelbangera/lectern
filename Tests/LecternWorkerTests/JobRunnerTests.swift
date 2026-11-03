@@ -129,3 +129,32 @@ import Testing
     #expect(executor.runKeys.isEmpty)
     #expect(try database.job(kind: "discover", key: "course-1")?.state == .failed)
 }
+
+@Test func runnerLeavesPausedKindsQueuedWithoutUsingAttempts() async throws {
+    let clock = FakeClock(start: try detroit(2030, 9, 15, hour: 9))
+    let database = try LocalDatabase.inMemory()
+    let executor = FakeExecutor()
+    let runner = JobRunner(database: database, now: { clock.now }, execute: executor.execute)
+    _ = try database.enqueueJob(kind: "discover", key: "course-1", runAt: clock.now)
+    _ = try database.enqueueJob(kind: "publish", key: "all", runAt: clock.now)
+
+    try await runner.runDue { $0 == "discover" }
+
+    #expect(executor.runKeys == ["all"])
+    let waiting = try #require(try database.job(kind: "discover", key: "course-1"))
+    #expect(waiting.state == .queued)
+    #expect(waiting.attempts == 0)
+}
+
+@Test func runnerPutsAPausedJobBackWithoutUsingAnAttempt() async throws {
+    let clock = FakeClock(start: try detroit(2030, 9, 15, hour: 9))
+    let database = try LocalDatabase.inMemory()
+    let runner = JobRunner(database: database, now: { clock.now }) { _ in throw JobPaused() }
+    _ = try database.enqueueJob(kind: "discover", key: "course-1", runAt: clock.now)
+
+    try await runner.runDue { _ in false }
+
+    let job = try #require(try database.job(kind: "discover", key: "course-1"))
+    #expect(job.state == .queued)
+    #expect(job.attempts == 0)
+}

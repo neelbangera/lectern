@@ -16,6 +16,8 @@ public actor LibraryPublisher {
     private let retryDelays: [TimeInterval]
     private let clock: @Sendable () -> Date
     private let sleep: @Sendable (TimeInterval) async throws -> Void
+    /// Hears how each batch ended: nil after it went through, or the error that stopped it.
+    private let report: @Sendable ((any Error)?) -> Void
 
     private var pending: [LibraryChange] = []
     private var lastSubmitted: Date?
@@ -32,8 +34,10 @@ public actor LibraryPublisher {
         debounce: TimeInterval = 60,
         retryDelays: [TimeInterval] = [30, 120, 600, 1800],
         clock: @escaping @Sendable () -> Date = { Date() },
-        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
+        report: @escaping @Sendable ((any Error)?) -> Void = { _ in }
     ) {
+        self.report = report
         self.checkout = checkout
         self.remote = remote
         self.debounce = debounce
@@ -78,8 +82,10 @@ public actor LibraryPublisher {
                 try await pushWithRetries()
             }
             lastError = nil
+            report(nil)
         } catch {
             lastError = error
+            report(error)
         }
     }
 
@@ -87,6 +93,7 @@ public actor LibraryPublisher {
     private func commit(_ batch: [LibraryChange]) async throws(LibraryPublishError) {
         var moves: [(from: String, to: String)] = []
         var writes: [(path: String, contents: Data)] = []
+        var written: [String] = []
         for change in batch {
             switch change {
             case .entry(let entry, let renamedFrom):
@@ -106,6 +113,9 @@ public actor LibraryPublisher {
                     writes.append((path: LibraryPath.courseIndex(course), contents: Data(LibraryIndex.course(course, entries: mine).utf8)))
                 }
                 writes.append((path: LibraryPath.rootIndex, contents: Data(LibraryIndex.root(courses: courses).utf8)))
+            case .written(let path):
+                guard isWritable(path), fileExists(path) else { continue }
+                written.append(path)
             }
         }
 
@@ -120,9 +130,10 @@ public actor LibraryPublisher {
             try store(file.contents, at: file.path)
             touched.append(file.path)
         }
+        touched += written
         guard !touched.isEmpty else { return }
 
-        try await git(["add", "--"] + writes.map { $0.path })
+        try await git(["add", "--"] + writes.map { $0.path } + written)
         // Commit only these paths, so changes the owner staged by hand stay out of it.
         let staged = try await git(["diff", "--cached", "--no-color", "--name-status", "-M", "--"] + touched)
         let lines = staged.split(separator: "\n").map(String.init)
@@ -235,7 +246,7 @@ public actor LibraryPublisher {
 }
 
 /// Why a publish step failed. A commit that didn't push stays in the checkout for the next submit.
-enum LibraryPublishError: Error {
+public enum LibraryPublishError: Error {
     /// git exited with `status`, and `message` is its error output.
     case git(command: String, status: Int32, message: String)
     /// A file or folder in the checkout could not be written.

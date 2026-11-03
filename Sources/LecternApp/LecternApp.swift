@@ -17,8 +17,9 @@ struct LecternApp: App {
         #if DEBUG
         .commands { DevelopmentCommands(app: app) }
         #endif
-        WindowGroup("Player", id: "player", for: Int.self) { _ in
-            PlayerPlaceholderView()
+        WindowGroup("Player", id: "player", for: Int.self) { $recordingID in
+            PlayerPlaceholderView(recordingID: recordingID)
+                .environment(app)
         }
         .defaultSize(width: 1280, height: 760)
         Settings {

@@ -12,6 +12,8 @@ final class LibraryModel {
     /// The course whose recordings are loaded.
     private(set) var courseID: Int?
     private(set) var recordings: [Recording] = []
+    /// Lecture topics from the loaded course's slide decks.
+    private(set) var deckTopics: [Int: String] = [:]
     private(set) var errorMessage: String?
 
     private let store: LibraryStore
@@ -32,7 +34,8 @@ final class LibraryModel {
             course: course,
             recordings: recordings.filter { $0.courseID == course.id },
             showAllSections: showAllSections,
-            showHidden: showHidden
+            showHidden: showHidden,
+            deckTopics: course.id == courseID ? deckTopics : [:]
         )
     }
 
@@ -41,7 +44,7 @@ final class LibraryModel {
         do {
             try await store.setHidden(hidden, recordingID: recordingID)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserMessage.text(for: error)
             return
         }
         await reload()
@@ -52,7 +55,7 @@ final class LibraryModel {
         do {
             try await store.setRenameOverride(Self.renameOverride(from: text), recordingID: recordingID)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserMessage.text(for: error)
             return
         }
         await reload()
@@ -64,14 +67,22 @@ final class LibraryModel {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    /// Reads the loaded course's recordings again, after background work changed them.
+    func refresh() async {
+        await reload()
+    }
+
     /// Reads the loaded course's recordings again.
     private func reload() async {
         guard let courseID else { return }
         do {
             recordings = try await store.recordings(courseID: courseID)
+            if let course = try await store.courses().first(where: { $0.id == courseID }) {
+                deckTopics = try await store.deckTopics(course: course)
+            }
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserMessage.text(for: error)
         }
     }
 }

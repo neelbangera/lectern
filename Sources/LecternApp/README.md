@@ -3,10 +3,10 @@
 The SwiftUI application: the only target that draws UI. It wires the other
 targets together. Plan: IMPLEMENTATION_PLAN.md §10.
 
-The sign-ins and course discovery are behind small protocols. Real runs use the
-real UMich session (`UMichWebSession`) and unavailable stand-ins for the others;
-development runs use stubs with fake sample courses (below). Each real session
-replaces its stand-in without changing the views.
+The sign-ins, course discovery, and background work are behind small
+protocols. Real runs use the real UMich and Google sessions, the real catalog,
+and the pipeline in `Pipeline/` (see its README); development runs use stubs
+with fake sample courses and no background work (below).
 
 ## Files
 
@@ -16,7 +16,10 @@ replaces its stand-in without changing the views.
 | `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, the launch tool check, background events, Settings actions |
 | `ServiceEvents.swift` | `ServiceEvent` (session expired, job failed repeatedly), `SignInService`, `ServiceEventSource`; `UnavailableServiceEvents` |
 | `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
-| `AppEnvironment.swift` | `AppEnvironment`: database path, services, event source, and tool lookup for this run; `live`, `current()`, `supportFolder` |
+| `AppEnvironment.swift` | `AppEnvironment`: database path, services, event sources, background work, and tool lookup for this run; `live`, `current()`, `supportFolder` |
+| `Pipeline/` | The background jobs, their schedule, the database adapters, and their events. See its README |
+| `UserMessage.swift` | `UserMessage`: fixed banner and form text for errors; unknown errors get a generic message |
+| `ImportModel.swift`, `ImportView.swift` | The one-time `lecture-transcripts` import from Settings: dry run, review, then write and publish |
 | `LibraryStore.swift` | `LibraryStore` actor: runs `LocalDatabase` calls off the main thread, opens the file on first use |
 | `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; `GoogleWebSession` and the debug `DevelopmentDriveCheck`; `UMichWebSession`'s conformance; unavailable stand-ins for real runs |
 | `RootView.swift` | Banners above whichever screen the phase shows |
@@ -24,7 +27,7 @@ replaces its stand-in without changing the views.
 | `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, section and hidden filters, newest first |
 | `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the two toggles, hide, and rename |
 | `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open, hide, rename (sheet); empty state with no followed course |
-| `PlayerPlaceholderView.swift` | The player window. Shows `LecternPlayer`'s `PlayerView`; a debug build plays the test lecture for any recording until T-25 supplies real playback data, and a release build says the recording can't play yet |
+| `PlayerPlaceholderView.swift` | The player window: the recording's cached or freshly resolved playback info and its best transcript, titled with the transcript's state. The Dev menu's test lecture still plays in a debug build |
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
@@ -50,7 +53,11 @@ replaces its stand-in without changing the views.
   standard names and transcript state, Show hidden, Show all sections. Double-click
   or Open goes to the player window. Hide, Show, and Rename are in the context
   menu. Rename saves the owner's name; a blank name clears it.
-- **Player window:** placeholder only.
+- **Player window:** plays the recording, with the saved transcript, or Leccap's
+  raw captions when none is saved. The title says final, temporary, raw, or none.
+- **Import:** with a library folder set, Settings offers the import or Skip
+  Import. Publishing waits for one of them, because the import refuses to
+  write over existing files.
 - **Settings:** sign-ins, the library folder and GitHub repository (checked, then
   saved in UserDefaults; no tokens), follow toggles, each course's discussion
   section and slide folder.
@@ -84,8 +91,8 @@ same database. The debug build then:
 - checks the Mac's tools at launch, as a normal run does.
 
 Release builds don't compile `Development*.swift` or `SampleCatalog.swift`.
-Without the variable, the app uses the real library file and the real UMich
-session, and onboarding stops at the courses step until discovery is wired in.
+Without the variable, the app uses the real library file, the real sessions,
+and the background work.
 
 ## Checking the real session
 
@@ -99,14 +106,10 @@ A rebuilt binary can bring up a Keychain prompt, because it's signed ad hoc.
 
 ## Not done yet
 
-- Wiring course discovery into `LectureCatalog`
-  (T-25). Real runs can't finish onboarding. "Shows the real library" is open.
-- The player (T-11). The window is a placeholder.
-- The real sources for sign-ins that expire and jobs that fail
-  (`ServiceEventSource`), and for publishing (`PublishEventSource`). Until T-25
-  wires them, real runs never show those banners. The tool banner does work in
-  real runs.
-- The "Open lectern-library on GitHub" link in Settings.
+- The owner's checks in the built app (IMPLEMENTATION_PLAN.md §12): play a
+  lecture, sign-in expiry, a new recording, the temporary → final swap, and a
+  publish.
+- Captions overlay and layout memory (T-26).
 - Hidden handling lives in `LibraryListing` (`!isHidden`). `SectionRules` has no
   hidden rule, and this target doesn't change `LecternCore`.
 

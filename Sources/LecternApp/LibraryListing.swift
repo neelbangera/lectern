@@ -22,8 +22,14 @@ enum LibraryListing {
 
     /// Rows for one course, newest first.
     ///
-    /// Names come from every recording of the course, so numbers don't shift when a filter hides some. `showAllSections` ignores the course's discussion choice, and hidden recordings appear only with `showHidden`.
-    static func rows(course: Course, recordings: [Recording], showAllSections: Bool, showHidden: Bool) -> [LibraryRow] {
+    /// Names come from every recording of the course, so numbers don't shift when a filter hides some. `showAllSections` ignores the course's discussion choice, and hidden recordings appear only with `showHidden`. `deckTopics` fills lecture topics that titles lack.
+    static func rows(
+        course: Course,
+        recordings: [Recording],
+        showAllSections: Bool,
+        showHidden: Bool,
+        deckTopics: [Int: String] = [:]
+    ) -> [LibraryRow] {
         let raw = recordings.map { RawRecording(id: $0.id, title: $0.rawTitle, start: $0.start, fileUnder: $0.fileUnder) }
         let renames = recordings.reduce(into: [Int: String]()) { names, recording in
             if let name = recording.renameOverride {
@@ -34,6 +40,7 @@ enum LibraryListing {
             courseCode: course.code,
             term: course.term,
             recordings: raw,
+            deckTopics: deckTopics,
             renames: renames,
             timeZone: timeZone
         )
