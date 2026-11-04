@@ -38,6 +38,8 @@ final class AppModel {
     private(set) var jobFailed = false
     /// Sign-ins that stopped working while the app was running, until the owner signs in to that service again or out of it.
     private(set) var expiredSignIns: Set<SignInService> = []
+    /// Each course's latest slide review that still needs the owner, by course id. A clean sync removes the course's review.
+    private(set) var slideReviews: [Int: SlideReview] = [:]
     /// Required command-line tools that weren't found at launch. Optional tools are never listed.
     private(set) var missingRequiredTools: [String]
     /// The onboarding wizard, while onboarding is showing.
@@ -82,7 +84,8 @@ final class AppModel {
             googleSignedIn: googleSignedIn,
             missingRequiredTools: missingRequiredTools,
             jobFailed: jobFailed,
-            expiredSignIns: expiredSignIns
+            expiredSignIns: expiredSignIns,
+            slideReviews: Array(slideReviews.values)
         )
     }
 
@@ -226,6 +229,8 @@ final class AppModel {
             }
         case .jobFailedRepeatedly:
             jobFailed = true
+        case .slideReview(let review):
+            slideReviews[review.courseID] = review.isEmpty ? nil : review
         }
     }
 

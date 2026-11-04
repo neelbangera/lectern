@@ -72,6 +72,14 @@ extension LocalDatabase {
         }
     }
 
+    /// The owner's display names by recording id, for the recordings that have one.
+    public func renameOverrides() throws -> [Int: String] {
+        try queue.read { db in
+            let rows = try Row.fetchAll(db, sql: "SELECT recordingID, name FROM renames")
+            return Dictionary(rows.map { ($0["recordingID"], $0["name"]) }, uniquingKeysWith: { _, latest in latest })
+        }
+    }
+
     /// Throws `unknownRecording` unless a recording with this id is saved.
     static func requireRecording(_ id: Int, in db: Database) throws {
         let exists = try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM recordings WHERE id = ?)", arguments: [id])

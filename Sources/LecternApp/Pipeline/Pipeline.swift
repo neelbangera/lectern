@@ -103,6 +103,8 @@ actor Pipeline {
     private var again: Set<PipelineJob> = []
     /// Ids of failed jobs already reported, so each failure is reported once.
     private var reportedFailures: Set<Int> = []
+    /// The owner's renames at the last check, or nil before the first. A change queues a publish.
+    private var renames: [Int: String]?
     private var loop: Task<Void, Never>?
     private var woken = false
 
@@ -117,6 +119,11 @@ actor Pipeline {
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.database = database
+        // Each slide sync's report becomes a service event, so the app's banners can show what needs checking.
+        var work = work
+        work.slideReport = { [events] course, report in
+            events.send(.service(.slideReview(SlideReview(course: course, report: report))))
+        }
         self.work = work
         self.events = events
         self.periods = periods
@@ -216,6 +223,7 @@ actor Pipeline {
     /// Queues periodic jobs that are due and deferred jobs, starts any kind that has due work, and reports new failures.
     func cycle() {
         queuePeriodic()
+        queueRenamePublish()
         for job in again where requeue(job) {
             again.remove(job)
         }
@@ -309,6 +317,15 @@ actor Pipeline {
             }
             nextDue[job] = current.addingTimeInterval(every)
         }
+    }
+
+    /// Queues a publish when the owner's renames changed since the last check, so a renamed recording's file moves with `git mv`. The first check only records them.
+    func queueRenamePublish() {
+        guard let current = try? database.renameOverrides() else { return }
+        if let renames, renames != current {
+            queue(.publish)
+        }
+        renames = current
     }
 
     /// Reports each job that failed for good since the last check.

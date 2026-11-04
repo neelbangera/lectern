@@ -10,6 +10,8 @@ enum ServiceEvent: Sendable, Equatable {
     case sessionExpired(SignInService)
     /// A background job failed on every try and stopped.
     case jobFailedRepeatedly
+    /// A slide sync's review for one course: decks to check and files that didn't sync.
+    case slideReview(SlideReview)
 }
 
 /// Where the app hears about sign-ins expiring and jobs failing in the background. The live app hears the pipeline (`PipelineServiceEvents`).

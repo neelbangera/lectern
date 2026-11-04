@@ -26,6 +26,8 @@ struct PipelineWork: Sendable {
     var timeZone = TimeZone(identifier: "America/Detroit") ?? .current
     /// How long after a recording starts its captions are still checked for.
     var captionWindow: TimeInterval = 21 * 86_400
+    /// Hears each slide sync's report for its course, so the app can show what the owner needs to check.
+    var slideReport: @Sendable (Course, SlideSyncReport) -> Void = { _, _ in }
 
     /// Runs one job and returns the jobs that follow it. `publisher` is nil while publishing is off.
     func run(_ job: PipelineJob, publisher: (any LibraryPublishing)?) async throws -> [PipelineJob] {
@@ -253,6 +255,7 @@ struct PipelineWork: Sendable {
         } catch SlideSyncError.listingFailed where watched.signInNeeded {
             throw GoogleError.signInNeeded
         }
+        slideReport(course, report)
         let vocabularyMissing = !FileManager.default.fileExists(atPath: folders.context(course: course).appending(path: "lectures").path)
         guard !report.changedDecks.isEmpty || vocabularyMissing else { return [] }
         try rebuildVocabulary(course)
@@ -291,6 +294,16 @@ struct PipelineWork: Sendable {
         }
     }
 
+    /// The vocabulary the repository keeps from a course's `context/` folder: `glossary.txt` and the owner's `corrections.tsv`. Files not on disk yet are skipped.
+    private func contextChanges(_ course: Course, folder: String) -> [LibraryChange] {
+        let context = folders.context(course: course)
+        return ["glossary.txt", "corrections.tsv"].compactMap { name in
+            FileManager.default.contents(atPath: context.appending(path: name).path).map { data in
+                LibraryChange.file(path: "\(folder)/context/\(name)", contents: data)
+            }
+        }
+    }
+
     /// The library changes for every followed course, and the path each published recording now has.
     func libraryChanges() throws -> (changes: [LibraryChange], paths: [Int: String]) {
         let previous = try database.publishedPaths()
@@ -314,6 +327,7 @@ struct PipelineWork: Sendable {
                     slidePaths[number] = (pdf, text)
                 }
             }
+            changes += contextChanges(course, folder: folder)
             for (recording, name) in try kept(course) where recording.transcriptState == .final {
                 guard let number = name.number,
                       let transcript = try database.transcript(recordingID: recording.id), !transcript.isEmpty else { continue }
@@ -323,7 +337,8 @@ struct PipelineWork: Sendable {
                     kind: recording.kind,
                     number: number,
                     section: recording.section,
-                    topic: name.topic,
+                    // The owner's rename is the topic, so renaming a recording moves its file.
+                    topic: recording.renameOverride ?? name.topic,
                     date: recording.start,
                     duration: max(recording.duration, transcript.compactMap { $0.end ?? $0.start }.max() ?? 0),
                     instructor: name.instructor,

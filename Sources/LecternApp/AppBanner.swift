@@ -19,6 +19,8 @@ enum AppBanner: Hashable {
     case umichSignInExpired
     /// Slide folders are chosen, but Google isn't signed in to read them.
     case googleSignInNeeded
+    /// A course's last slide sync left decks whose names need a check, or files that didn't sync. It clears after a clean sync.
+    case slideReview(SlideReview)
     /// A followed course has discussion sections the owner was never offered, such as one posted after the last choice.
     case newSections(courseID: Int, code: String, sections: [CourseSection])
 
@@ -33,7 +35,8 @@ enum AppBanner: Hashable {
         googleSignedIn: Bool,
         missingRequiredTools: [String] = [],
         jobFailed: Bool = false,
-        expiredSignIns: Set<SignInService> = []
+        expiredSignIns: Set<SignInService> = [],
+        slideReviews: [SlideReview] = []
     ) -> [AppBanner] {
         var banners: [AppBanner] = []
         if let developmentPath {
@@ -60,6 +63,10 @@ enum AppBanner: Hashable {
         }
         if followed.contains(where: { $0.slideFolderID != nil }), !googleSignedIn {
             banners.append(.googleSignInNeeded)
+        }
+        // A review for a course the owner has unfollowed is left behind, since no sync clears it.
+        for review in slideReviews where !review.isEmpty && followed.contains(where: { $0.id == review.courseID }) {
+            banners.append(.slideReview(review))
         }
         for course in followed {
             // A course with no record yet has nothing to compare against, so nothing in it counts as new.
@@ -94,9 +101,23 @@ enum AppBanner: Hashable {
             "Your UMich sign-in has expired. Sign in again in Settings."
         case .googleSignInNeeded:
             "Google Drive needs you to sign in again to read slides."
+        case .slideReview(let review):
+            Self.slideReviewText(review)
         case .newSections(_, let code, let sections):
             Self.newSectionsText(code: code, sections: sections)
         }
+    }
+
+    /// The slide-review text, such as `FAKE 101 slides need a name check: 05-er.pdf. Check their names in Drive.`
+    private static func slideReviewText(_ review: SlideReview) -> String {
+        var sentences: [String] = []
+        if !review.needsReview.isEmpty {
+            sentences.append("\(review.code) slides need a name check: \(review.needsReview.joined(separator: ", ")). Check their names in Drive.")
+        }
+        if !review.issues.isEmpty {
+            sentences.append("\(review.code) slide files didn't sync and will be retried: \(review.issues.joined(separator: "; ")).")
+        }
+        return sentences.joined(separator: " ")
     }
 
     /// The new-section text, such as `FAKE 101 has a new discussion section: 002. Choose one in Settings or dismiss this.`
@@ -137,7 +158,7 @@ struct BannerView: View {
         case .newSections(let courseID, _, _):
             SettingsLink { Text("Open Settings") }
             Button("Dismiss") { app.dismissNewSections(courseID: courseID) }
-        case .development, .toolMissing, .publishFailed:
+        case .development, .toolMissing, .publishFailed, .slideReview:
             EmptyView()
         }
     }
