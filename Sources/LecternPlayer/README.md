@@ -13,7 +13,8 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
   record why.
 - **Whiteboard panel:** the separate time-coded JPEG sequence (about one
   every 3 s), showing the latest image at or before the playback time, with
-  prefetch and a small cache. Hidden when a recording has none.
+  prefetch and a small cache. Hidden when a recording has none, and by default
+  when Leccap's `showWhiteboard` is false.
 - **Transcript view:** segments with the current one highlighted, click to
   seek, auto-scroll unless the user recently scrolled, and a "temporary" or
   "final" label.
@@ -37,7 +38,7 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | `PlayerControls.swift` | Buttons, seek bar, speed, and panel toggles, with their shortcuts |
 | `PlaybackTimeline.swift` | Time lookup and clock text |
 
-Not built yet: the captions overlay and the "temporary" or "final" label. See
+Not built yet: the captions overlay. See
 [PLAYER_NOTES.md](../../docs/PLAYER_NOTES.md) for measurements and open problems.
 
 ## Doesn't own
@@ -48,3 +49,8 @@ Fetching `PlaybackInfo` or transcripts. It receives them from the app.
 
 The camera crop is only 640×480, so enlarging it looks soft. That's
 expected. The slides crop is 1280×800 with a letterboxed 4:3 slide inside.
+
+The "Temporary" or "Final" label comes from the `transcriptState` the app passes
+to `PlayerModel`. Without it, there's no label. Debug builds print AVPlayer's
+reason for each rate change, which is how the stops in PLAYER_NOTES.md are
+traced.

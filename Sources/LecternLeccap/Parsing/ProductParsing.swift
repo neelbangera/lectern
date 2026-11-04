@@ -57,6 +57,7 @@ public func parseProduct(_ data: Data) throws -> PlaybackInfo {
         },
         whiteboard: whiteboard,
         whiteboardFolder: whiteboardFolder,
+        showWhiteboard: response.info.showWhiteboard ?? false,
         captions: (response.info.captions ?? []).map {
             Caption(start: $0.intime, end: $0.outtime, text: captionText($0.text))
         }
@@ -93,6 +94,7 @@ private struct ProductResponse: Decodable {
         let thumbnails: [TimedPair<Int>]?
         let auxSources: [AuxSource]?
         let captions: [CaptionCue]?
+        let showWhiteboard: Bool?
     }
 
     /// One entry in `info.products`: the MP4 and where each view sits in it.

@@ -176,6 +176,39 @@ private func playback(video: Rect?, slides: Rect?) -> PlaybackInfo {
     #expect(model.currentSegment == 0)
 }
 
+@MainActor
+@Test func whiteboardStartsHiddenWhenLeccapHidesIt() {
+    // No folder, so the store never fetches an image.
+    var info = playback(video: nil, slides: nil)
+    info.whiteboard = [WhiteboardImage(file: "a1-0.jpg", seconds: 0)]
+    let hidden = PlayerModel(title: "Fake", info: info, transcript: [])
+    defer { hidden.stop() }
+    #expect(!hidden.layout.visible.contains(.whiteboard))
+    #expect(hidden.availablePanels.contains(.whiteboard))
+
+    info.showWhiteboard = true
+    let shown = PlayerModel(title: "Fake", info: info, transcript: [])
+    defer { shown.stop() }
+    #expect(shown.layout.visible.contains(.whiteboard))
+}
+
+@MainActor
+@Test func transcriptLabelSaysTemporaryOrFinal() {
+    let segments = [TranscriptSegment(start: 0, text: "line", source: .parakeet)]
+    let info = playback(video: nil, slides: nil)
+    let temporaryModel = PlayerModel(title: "Fake", info: info, transcript: segments, transcriptState: .temporary)
+    defer { temporaryModel.stop() }
+    #expect(temporaryModel.transcriptLabel == "Temporary")
+
+    let finalModel = PlayerModel(title: "Fake", info: info, transcript: segments, transcriptState: .final)
+    defer { finalModel.stop() }
+    #expect(finalModel.transcriptLabel == "Final")
+
+    let rawModel = PlayerModel(title: "Fake", info: info, transcript: segments)
+    defer { rawModel.stop() }
+    #expect(rawModel.transcriptLabel == nil)
+}
+
 @Test func testLectureLoadsFromAConfig() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
