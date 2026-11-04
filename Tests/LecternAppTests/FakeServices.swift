@@ -80,7 +80,7 @@ struct LeakyPublishError: LocalizedError {
     }
 }
 
-/// A model with fake services that never sign in or touch the network, the scripted publish and service events, and a throwaway defaults suite. Call `remove()` on the defaults in a `defer`. Every tool is found unless `installedTools` says otherwise, so the Mac's tools are never looked up.
+/// A model with fake services that never sign in or touch the network, the scripted publish and service events, and a throwaway defaults suite. Call `remove()` on the defaults in a `defer`. Every tool is found unless `installedTools` says otherwise, so the Mac's tools are never looked up. The background work is `NoBackgroundWork` unless a test passes its own.
 @MainActor
 func makeTestModel(
     publishing: [PublishEvent] = [],
@@ -88,7 +88,8 @@ func makeTestModel(
     umichSignedIn: Bool = false,
     googleSignedIn: Bool = false,
     installedTools: @escaping @Sendable (String) -> Bool = { _ in true },
-    databasePath: String? = nil
+    databasePath: String? = nil,
+    background: any BackgroundWork = NoBackgroundWork()
 ) -> (model: AppModel, defaults: ThrowawayDefaults) {
     let defaults = ThrowawayDefaults()
     let environment = AppEnvironment(
@@ -99,7 +100,7 @@ func makeTestModel(
         catalog: UnavailableLectureCatalog(),
         publishing: FakePublishEvents(scripted: publishing),
         services: FakeServiceEvents(scripted: services),
-        background: NoBackgroundWork(),
+        background: background,
         toolLookup: installedTools
     )
     let model = AppModel(environment: environment, defaults: defaults.defaults)

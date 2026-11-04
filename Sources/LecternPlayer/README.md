@@ -30,7 +30,8 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | --- | --- |
 | `PlayerView.swift` | `PlayerView`: the window's contents, dividers, and panels |
 | `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls |
-| `PlayerLayout.swift` | `PanelKind`, `PlayerLayout` (Codable, for T-26 to save), and the frame math |
+| `PlayerMemory.swift` | `PlayerMemory`: a course's saved layout and a recording's saved position, in UserDefaults |
+| `PlayerLayout.swift` | `PanelKind`, `PlayerLayout` (Codable, saved by `PlayerMemory`), and the frame math |
 | `PanelRegions.swift` | Normalized crop rectangles built from `PlaybackInfo` |
 | `CroppedVideoView.swift` | One crop: a full-frame `AVPlayerLayer` inside a clipping layer |
 | `WhiteboardStore.swift` | Loads, prefetches, and caches the whiteboard images |
@@ -54,3 +55,8 @@ The "Temporary" or "Final" label comes from the `transcriptState` the app passes
 to `PlayerModel`. Without it, there's no label. Debug builds print AVPlayer's
 reason for each rate change, which is how the stops in PLAYER_NOTES.md are
 traced.
+
+The layout is saved per course, and every recording of that course opens with
+it. The position is saved per recording, when playback pauses or the window
+closes, and is applied once the video is ready. A saved layout wins over
+Leccap's hidden whiteboard; without one, the whiteboard starts hidden.

@@ -16,9 +16,11 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `ToolCheckTests`: the launch tool check with a fake lookup; a missing LibreOffice shows no banner.
 - `LibraryEmptyStateTests`: which courses the library lists, from a throwaway database.
 - `PlayerLogicTests`: `LecternPlayer`'s time lookup, crop regions and placement, panel layout, dragging, the whiteboard's default, and the transcript label, plus reading the test lecture config. They're here because that target has no test target of its own; the model's two tests make no network request.
+- `PlayerMemoryTests`: a course's saved layout opens its other recordings, stays with its course, and beats Leccap's hidden whiteboard; a recording's position opens where it was left, and a seek replaces it. Each test uses a throwaway defaults suite and opens new models to check the restore.
+- `PlayerContentTests`: a real recording's `playerContent` carries its transcript state, and a player built from it shows the label. The database is a temporary file, and playback comes from a stub that makes no request.
 - `PipelineTests`: the job bodies on an in-memory database with fake Leccap, ffmpeg, Parakeet, Drive, and publisher: which recordings get work, the temporary → final swap, the caption window, expiry from Leccap and Drive, publishing and moving a file when its topic fills in, deck topics, job identities, the pre-lecture slide schedule, pausing on expiry, the store adapters, and `UserMessage`.
 - `RenameAndVocabularyPublishTests`: an owner rename becomes the topic and moves the published file, a rename queues a publish once, and the course's `context/` glossary and corrections are published.
 - `SlideReviewTests`: a slide sync reports decks whose names need a check and files that didn't sync, and the review's banner text.
 - `PipelineFakes.swift`: those fakes and `PipelineHarness`.
-- `FakeServices.swift`: scripted publish and service events, fake UMich and Google sign-ins, and `makeTestModel`.
+- `FakeServices.swift`: scripted publish and service events, fake UMich and Google sign-ins, and `makeTestModel` (its background work is optional).
 - `Fixtures.swift`: fake courses, sections, and recordings, an offered-record helper, a temporary-folder helper, and throwaway `UserDefaults` suites.

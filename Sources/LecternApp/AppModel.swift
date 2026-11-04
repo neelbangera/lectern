@@ -1,6 +1,7 @@
 import Foundation
 import LecternCore
 import LecternLibrary
+import LecternPlayer
 import LecternWorker
 import Observation
 
@@ -10,6 +11,10 @@ struct PlayerContent: Sendable {
     let title: String
     let info: PlaybackInfo
     let transcript: [TranscriptSegment]
+    /// The recording's transcript state, which labels the transcript in the player.
+    let transcriptState: TranscriptState
+    /// The course's layout and the recording's position, saved in the app's defaults.
+    let memory: PlayerMemory
 }
 
 /// App-wide state: the screen the window shows, the courses in the database, and the sign-in services.
@@ -157,7 +162,7 @@ final class AppModel {
         }
     }
 
-    /// What the player window shows for a recording: its standard name with the transcript's state, its playback info, and its transcript. Without a saved transcript, Leccap's captions show as they are.
+    /// What the player window shows for a recording: its standard name with the transcript's state, its playback info, its transcript, and what the player remembers for it. Without a saved transcript, Leccap's captions show as they are.
     func playerContent(recordingID: Int) async throws -> PlayerContent {
         guard let recording = try await store.recording(id: recordingID) else {
             throw ServiceError.notBuilt("This recording")
@@ -184,7 +189,11 @@ final class AppModel {
         case (_, _, true): "no transcript yet"
         default: "Leccap captions, not cleaned yet"
         }
-        return PlayerContent(title: "\(name) · \(label)", info: info, transcript: transcript)
+        let memory = PlayerMemory(defaults: defaults, courseID: recording.courseID, recordingID: recordingID)
+        return PlayerContent(
+            title: "\(name) · \(label)", info: info, transcript: transcript,
+            transcriptState: recording.transcriptState, memory: memory
+        )
     }
 
     /// Checks for new recordings, captions, and slides now.

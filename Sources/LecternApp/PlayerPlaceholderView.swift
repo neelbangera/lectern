@@ -50,7 +50,10 @@ struct PlayerPlaceholderView: View {
         #endif
         do {
             let content = try await app.playerContent(recordingID: recordingID)
-            model = PlayerModel(title: content.title, info: content.info, transcript: content.transcript)
+            model = PlayerModel(
+                title: content.title, info: content.info, transcript: content.transcript,
+                transcriptState: content.transcriptState, memory: content.memory
+            )
         } catch {
             problem = UserMessage.text(for: error)
         }

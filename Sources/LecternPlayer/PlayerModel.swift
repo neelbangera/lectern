@@ -19,9 +19,12 @@ public final class PlayerModel {
     let transcriptLabel: String?
     /// The one player. Exposed for development timing checks.
     public let player: AVPlayer
-    /// Arrangement of the panels.
+    /// Arrangement of the panels. A change is saved for the course when the model has a memory.
     public var layout = PlayerLayout() {
-        didSet { clockChanged(currentTime) }
+        didSet {
+            clockChanged(currentTime)
+            memory?.save(layout: layout)
+        }
     }
 
     /// Playback position in seconds.
@@ -46,6 +49,9 @@ public final class PlayerModel {
 
     @ObservationIgnored private let segmentStarts: [Double]
     @ObservationIgnored private let whiteboardTimes: [Double]
+    @ObservationIgnored private let memory: PlayerMemory?
+    /// The saved position, until the video is ready and playback has moved there.
+    @ObservationIgnored private var resumeAt: Double?
     @ObservationIgnored private var currentWhiteboard: Int?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
@@ -53,12 +59,13 @@ public final class PlayerModel {
     @ObservationIgnored private var rateObserver: (any NSObjectProtocol)?
     #endif
 
-    /// Creates a model and starts buffering the video, paused.
+    /// Creates a model and starts buffering the video, paused. A layout saved for the course, or a position saved for the recording, wins over the defaults.
     public init(
         title: String,
         info: PlaybackInfo,
         transcript: [TranscriptSegment],
-        transcriptState: TranscriptState = .none
+        transcriptState: TranscriptState = .none,
+        memory: PlayerMemory? = nil
     ) {
         self.title = title
         self.transcript = transcript
@@ -71,17 +78,21 @@ public final class PlayerModel {
         whiteboardTimes = info.whiteboard.map(\.seconds)
         regions = PanelRegions(info)
         whiteboard = WhiteboardStore(images: info.whiteboard, folder: info.whiteboardFolder)
+        self.memory = memory
 
         let item = AVPlayerItem(asset: AVURLAsset(url: info.mp4URL))
         // Keeps speech clear above 1×.
         item.audioTimePitchAlgorithm = .timeDomain
         player = AVPlayer(playerItem: item)
         observe(item)
-        // Leccap hides the whiteboard by default; the viewer can still show it.
-        if !info.showWhiteboard {
+        // Leccap hides the whiteboard by default; the viewer can still show it, and a saved layout keeps what the viewer chose.
+        let saved = memory?.savedLayout()
+        layout = saved ?? PlayerLayout()
+        if saved == nil, !info.showWhiteboard {
             layout.visible.remove(.whiteboard)
         }
-        clockChanged(0)
+        resumeAt = memory?.savedPosition()
+        clockChanged(resumeAt ?? 0)
     }
 
     /// The panels this recording has.
@@ -97,6 +108,7 @@ public final class PlayerModel {
     public func togglePlaying() {
         if isPlaying {
             player.pause()
+            rememberPosition()
             return
         }
         if duration > 0, currentTime >= duration - Self.tick {
@@ -105,8 +117,9 @@ public final class PlayerModel {
         player.play()
     }
 
-    /// Jumps to a time, exactly, and clamps it to the recording.
+    /// Jumps to a time, exactly, and clamps it to the recording. A seek replaces the saved position.
     public func seek(to seconds: Double) {
+        resumeAt = nil
         let target = max(0, duration > 0 ? min(seconds, duration) : seconds)
         clockChanged(target)
         player.seek(
@@ -133,6 +146,7 @@ public final class PlayerModel {
     /// Stops playback, the network, and the observers. Call when the window closes.
     public func stop() {
         player.pause()
+        rememberPosition()
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
         }
@@ -190,12 +204,22 @@ public final class PlayerModel {
             if item.duration.isNumeric {
                 duration = item.duration.seconds
             }
+            // The saved position waits for the video, so the seek happens once it can play.
+            if let target = resumeAt {
+                resumeAt = nil
+                seek(to: target)
+            }
         case .failed:
             let error = item.error as NSError?
             failure = "The video couldn't be loaded (\(error?.domain ?? "unknown error") \(error?.code ?? 0))."
         default:
             break
         }
+    }
+
+    /// Saves where playback is, so the recording opens here next time. A saved position the video hasn't reached yet is still the one to keep.
+    private func rememberPosition() {
+        memory?.save(position: resumeAt ?? currentTime)
     }
 
     /// Moves the transcript and whiteboard to a time. Observers only hear about real changes.

@@ -27,7 +27,7 @@ with fake sample courses and no background work (below).
 | `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, section and hidden filters, newest first |
 | `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the two toggles, hide, and rename |
 | `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open, hide, rename (sheet); empty state with no followed course |
-| `PlayerPlaceholderView.swift` | The player window: the recording's cached or freshly resolved playback info and its best transcript, titled with the transcript's state. The Dev menu's test lecture still plays in a debug build |
+| `PlayerPlaceholderView.swift` | The player window: the recording's cached or freshly resolved playback info and its best transcript, titled and labelled with the transcript's state, and remembering the course's layout and the recording's position. The Dev menu's test lecture still plays in a debug build |
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
@@ -109,7 +109,7 @@ A rebuilt binary can bring up a Keychain prompt, because it's signed ad hoc.
 - The owner's checks in the built app (IMPLEMENTATION_PLAN.md §12): play a
   lecture, sign-in expiry, a new recording, the temporary → final swap, and a
   publish.
-- Captions overlay and layout memory (T-26).
+- Captions overlay (T-26).
 - Hidden handling lives in `LibraryListing` (`!isHidden`). `SectionRules` has no
   hidden rule, and this target doesn't change `LecternCore`.
 
