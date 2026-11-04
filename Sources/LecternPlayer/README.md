@@ -18,7 +18,7 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 - **Transcript view:** segments with the current one highlighted, click to
   seek, auto-scroll unless the user recently scrolled, and a "temporary" or
   "final" label.
-- **Captions overlay** from the same segments.
+- **Captions overlay** from the same segments (not built yet).
 - **Controls and shortcuts:** play/pause, seek, ±10 s, speed 1×–2×, keys
   1/2/3 to toggle panels.
 - **Layout state:** sizes, visibility, which panel is big (saved by the app
@@ -59,4 +59,5 @@ traced.
 The layout is saved per course, and every recording of that course opens with
 it. The position is saved per recording, when playback pauses or the window
 closes, and is applied once the video is ready. A saved layout wins over
-Leccap's hidden whiteboard; without one, the whiteboard starts hidden.
+Leccap's whiteboard default. Without one, the whiteboard starts hidden when
+`showWhiteboard` is false, and shown otherwise.

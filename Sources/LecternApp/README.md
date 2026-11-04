@@ -31,6 +31,8 @@ with fake sample courses and no background work (below).
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
+| `OfferedSections.swift` | `OfferedSections`: the discussion section numbers offered per course, saved in UserDefaults, so a new-section prompt doesn't repeat |
+| `PublishEvents.swift` | `PublishEvent` (succeeded or failed; the error's text is never kept) and `PublishEventSource`; the live source is `PipelinePublishEvents` |
 | `SettingsView.swift` | Accounts, library folder and GitHub repository, follow toggles, each course's discussion section and slide folder |
 | `DevelopmentMode.swift` | Debug only: `LECTERN_DEV_HOME`, the development environment |
 | `DevelopmentSessionCheck.swift` | Debug only: the Dev menu (including **Open Test Lecture**) and the real-session check |
@@ -52,9 +54,12 @@ with fake sample courses and no background work (below).
 - **Library window:** followed courses, the chosen course's recordings with
   standard names and transcript state, Show hidden, Show all sections. Double-click
   or Open goes to the player window. Hide, Show, and Rename are in the context
-  menu. Rename saves the owner's name; a blank name clears it.
+  menu. Rename saves the owner's name, which becomes the topic and moves the
+  library file at the next publish; a blank name clears it.
 - **Player window:** plays the recording, with the saved transcript, or Leccap's
   raw captions when none is saved. The title says final, temporary, raw, or none.
+  The app passes the transcript state to the player, and `PlayerMemory` keeps each
+  course's layout and each recording's position in UserDefaults.
 - **Import:** with a library folder set, Settings offers the import or Skip
   Import. Publishing waits for one of them, because the import refuses to
   write over existing files.
@@ -64,8 +69,10 @@ with fake sample courses and no background work (below).
 - **Banners:** development run, failed action, a required tool missing (the
   launch check; LibreOffice never shows), failed publishing, a job that failed
   repeatedly (dismissed), a sign-in that expired while the app ran, UMich
-  sign-in expired, Google sign-in needed, new discussion sections. Each has
-  fixed text, never an error's text, token, URL, or cookie.
+  sign-in expired, Google sign-in needed, new discussion sections, and slide
+  review (decks whose names need a check, files that didn't sync), one per
+  followed course, kept in memory. Each has fixed text, never an error's text,
+  token, URL, or cookie.
 - **Library, no courses:** with no followed course, the library says to follow
   one in Settings.
 
@@ -109,7 +116,7 @@ A rebuilt binary can bring up a Keychain prompt, because it's signed ad hoc.
 - The owner's checks in the built app (IMPLEMENTATION_PLAN.md §12): play a
   lecture, sign-in expiry, a new recording, the temporary → final swap, and a
   publish.
-- Captions overlay (T-26).
+- Captions overlay in the player: not built, and no card covers it yet.
 - Hidden handling lives in `LibraryListing` (`!isHidden`). `SectionRules` has no
   hidden rule, and this target doesn't change `LecternCore`.
 
@@ -120,4 +127,5 @@ A rebuilt binary can bring up a Keychain prompt, because it's signed ad hoc.
 - Tests are in `Tests/LecternAppTests`: banners, offered sections, publish state,
   renames, library settings, tool checks, background events, and the library's
   course list. The SwiftUI views are checked by hand.
-- Keyboard shortcuts: space, arrows, 1/2/3 for panels, as in Leccap (player, not built yet).
+- The player's shortcuts (space, arrows, 1/2/3 for panels) are in
+  `LecternPlayer`'s `PlayerControls.swift`.

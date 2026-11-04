@@ -5,9 +5,11 @@ recordings. Lectern streams lectures from Leccap into its own player with
 resizable camera, slides, and whiteboard panels, with cleaner transcripts than
 Leccap's built-in captions.
 
-> Status: planned, no app code yet. Read [docs/OVERVIEW.md](docs/OVERVIEW.md)
-> (what it does) and [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
-> (how it's built).
+> Status: the app is built, with sign-in, the library, the player, and the
+> background pipeline in place. The pipeline is tested with fakes; the first
+> real run on lectures is the owner's (see [docs/HANDOFF.md](docs/HANDOFF.md)).
+> Read [docs/OVERVIEW.md](docs/OVERVIEW.md) (what it does) and
+> [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) (how it's built).
 
 ## Project structure
 
@@ -21,7 +23,9 @@ docs/             overview, implementation plan, research, briefs
 media/            local test media and captures (git-ignored)
 ```
 
-## Planned features
+## Features
+
+Slide navigation and the VLC export are not built yet.
 
 - **Library.** Lectures organized by course and term (for example
   `eecs484/fall-2026/001`).
@@ -47,7 +51,8 @@ media/            local test media and captures (git-ignored)
   Optionally, a lecture or whole course can be downloaded for offline use or
   safekeeping.
 - **Audio: kept.** Lectern downloads each lecture's audio track once,
-  compresses it to speech quality (about 15–20 MB per lecture), and keeps it.
+  compresses it to speech quality (about 21 MB per lecture at 32 kbps, on the
+  benchmark lecture), and keeps it.
   That keeps the lecture even if UMich removes or locks the video, and allows
   local transcription later if it's ever needed.
 - **Transcripts and metadata: kept.** Text with timestamps, a few hundred KB
@@ -75,21 +80,24 @@ Lectern (signed in to Leccap)
 Details, including naming rules and the favorite-discussion-section setting,
 are in [docs/LIBRARY_AND_INGEST.md](docs/LIBRARY_AND_INGEST.md). The
 [lecture-transcripts-extension](../lecture-transcripts-extension) is no longer
-needed for ingest; its Leccap parsing logic will be ported to Swift. See
+needed for ingest; its Leccap parsing logic is ported to Swift
+(`Sources/LecternLeccap/Parsing/`). See
 [docs/LECCAP_NOTES.md](docs/LECCAP_NOTES.md) for what is known about Leccap.
 
 ## Build order
 
 1. **Transcription benchmark.** Compare free transcription engines against
    Leccap's transcripts ([docs/TRANSCRIPTION.md](docs/TRANSCRIPTION.md)).
-2. **Player prototype.** Stream a lecture, crop the views into resizable
-   panels, show a clickable transcript
-   ([docs/PLAYER_PROTOTYPE.md](docs/PLAYER_PROTOTYPE.md)).
-3. **Leccap ingest.** In-app sign-in, course discovery, standard naming, and
-   discussion section filter ([docs/LIBRARY_AND_INGEST.md](docs/LIBRARY_AND_INGEST.md)).
-4. **Transcript cleanup and library.** Audio download and compression,
-   running the free transcript fixes, and the course library.
-5. **VLC export and offline downloads.**
+2. **Player prototype.** Built into the app: streams a lecture, crops the views
+   into resizable panels, and shows a clickable transcript
+   ([docs/PLAYER_PROTOTYPE.md](docs/PLAYER_PROTOTYPE.md)). The owner's check by
+   eye is open.
+3. **Leccap ingest.** Built: in-app sign-in, course discovery, standard naming,
+   and discussion section filter ([docs/LIBRARY_AND_INGEST.md](docs/LIBRARY_AND_INGEST.md)).
+   The first real run is open.
+4. **Transcript cleanup and library.** Built: audio download and compression,
+   the free transcript fixes, and the course library. The first real run is open.
+5. **VLC export and offline downloads.** Not started.
 
 ## Decided
 

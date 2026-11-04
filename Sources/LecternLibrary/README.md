@@ -34,5 +34,7 @@ Stores everything: app state locally, and course content in the
 ## Rules
 
 - Only final transcripts and the chosen discussion section are published.
+- From a course's `context/` folder, only `glossary.txt` and `corrections.tsv`
+  are published. `names.txt` and `lectures/` stay on the Mac.
 - Never publish audio, video, temporary transcripts, or anything outside the
   library layout.

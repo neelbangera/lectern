@@ -33,10 +33,11 @@ database adapter lives outside it.
   never retried. Any other status outside 2xx (404 included) throws
   `requestFailed` at once. A fetcher that doesn't set `statusCode` gets the
   default 200, so no backoff runs; one that doesn't set `headers` gets the
-  computed wait.
+  computed wait. `LeccapWebFetcher`, the real session's fetcher, fills
+  `headers` from `fetch` results (T-32); a tool launch or page fallback has none.
 - **Canvas pages.** The course list is read at `per_page=50` with `page=1, 2, …`
-  in order (`LeccapSessionFetcher` returns no headers, so `Link: rel="next"` can't
-  be read). A batch shorter than 50 is the last page. After
+  in order (the `Link` header isn't read, so `rel="next"` isn't used). A batch
+  shorter than 50 is the last page. After
   `canvasCoursePageLimit` (10) full pages the pass throws `unexpectedResponse`
   for `course list`, so a server that never sends a short page can't loop.
 - **Canvas first.** Each course in the active list that has a term and a
@@ -56,7 +57,9 @@ database adapter lives outside it.
   course again right before saving and never reuses an earlier value.
 - **Fields the site page lacks** keep their stored values: `duration` (0 for a
   new recording) and the app's own fields. `captionStatus` becomes `ready` when
-  the page says captions exist.
+  the page says captions exist. The pass sets no deck topic: a lecture with no
+  title topic is named `Untitled` until a slide deck's topic fills it in
+  (`Pipeline/DeckTopics.swift` in the app).
 - **New** means an id not saved for that course before the pass. The pass
   returns new recordings in site-page order, junk included, and the caller
   filters on `isJunk`.
@@ -68,11 +71,8 @@ database adapter lives outside it.
 - A real later pass, which fetches `/leccap/site/<sitekey>` through the WebView.
   The first-contact pass ran on the real session on 2026-11-02 (EECS 484 and
   491; see the T-17 status in `docs/ORCHESTRATION.md`).
-- Deck topics. The pass passes none, so a lecture with no title topic is saved
-  as `Untitled` until slide sync (T-21) gives its topic.
 - Recording length. The site page has none, and the product call's length isn't
   read here.
-- The `LocalDatabase` adapter for `DiscoveryStore` (T-25 wiring).
 
 ## Tests
 

@@ -108,7 +108,9 @@ everything the player needs:
     same folder. In this room it is a wide shot of the projection screens,
     with the instructor's pen annotations. Also `thumbnails` at 448x120.
   - `kind: display-screen`, `name: Second Projector`: empty here.
-  - `info.showWhiteboard`: whether the player shows it by default.
+  - `info.showWhiteboard`: whether the player shows it by default. Lectern reads
+    it as `PlaybackInfo.showWhiteboard` and hides the whiteboard when it's false
+    (T-30). A saved layout overrides it.
 - `info.captions`: Leccap's transcript, `[{text, intime, outtime}]` in
   seconds (1,473 entries), plus `captionStatus` (`ready`). No need to scrape
   the transcript panel. **Text holds literal `<br />` tags** (681 of the 1,473

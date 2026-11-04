@@ -7,7 +7,8 @@ IMPLEMENTATION_PLAN.md §3.
 ## Owns
 
 - **Models** in [Models/](Models/): `Course`, `Recording`, `PlaybackInfo` (MP4,
-  panel rectangles, slide times, whiteboard images, captions),
+  panel rectangles, slide times, whiteboard images and whether Leccap shows
+  them by default, captions),
   `TranscriptSegment`, `SlideDeck`, `DiscussionChoice` (all, none, or a
   section), settings values. Data only, see its README.
 - **Naming rules** in [Naming/](Naming/) (ported from the extension's `identity-derivation.ts`):

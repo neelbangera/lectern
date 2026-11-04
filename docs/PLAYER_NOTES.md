@@ -23,8 +23,8 @@ environment. Each rebuild has a new ad hoc signature, so macOS may ask again
 for Keychain access (the UMich session) and for the Documents folder (the test
 lecture). The app waits at launch until the Keychain dialog is answered.
 
-Until T-25 supplies real playback data, a debug build plays the test lecture
-for any recording, and a release build says the recording can't play yet.
+Real recordings play from the library, in debug and release builds alike. Only
+**Dev > Open Test Lecture** plays the ignored test lecture.
 
 Shortcuts: space (play or pause), left and right arrows (10 s), 1, 2, 3 (toggle
 camera, slides, whiteboard). Double-click a panel, or use the button that
@@ -56,7 +56,7 @@ full 1920x800 frame, with `.resize` gravity, sized and offset inside a smaller
 
 Panels sit in one `ZStack` at frames from `PlayerLayout.frames`, a pure,
 tested function, rather than in `HSplitView`. The dividers are custom, so their
-positions are plain numbers in a `Codable` struct that T-26 can save per course.
+positions are plain numbers in a `Codable` struct, which T-29 saves per course.
 
 ## Measurements
 
@@ -141,17 +141,19 @@ Both changes are outside the card's Touch list, as are the player's tests.
   owner's headphones to Brave in the same few seconds, and such commands also
   cluster around one of the other two. That points to the headphones, but the log
   doesn't show a command reaching Lectern, so the cause isn't proven. The app
-  shows Paused and resumes normally. If it happens with no headphone press, log
-  `AVPlayer.rateDidChangeNotification`'s reason to find out.
+  shows Paused and resumes normally. If it happens with no headphone press, the
+  debug build logs the reason for each rate change (`AVPlayer.rateDidChangeNotification`,
+  T-30). That log hasn't been checked against a real stop yet.
 - **The player doesn't handle a dropped connection specially.** A stream that
   fails before starting shows an error, but a failure in mid-playback hasn't been
   tested.
-- **Not built:** the captions overlay and the "temporary" or "final" label, which
-  are in the plan but not the brief, and saving the layout per course (T-26).
-  Playback position isn't remembered.
-- **Whiteboard:** `PlaybackInfo` doesn't carry Leccap's `info.showWhiteboard`
-  (false for this lecture), so the whiteboard shows by default. The panel's
-  images download only while it's visible.
+- **Not built:** the captions overlay. The "temporary" or "final" label is in
+  (T-30), and the layout per course and the playback position per lecture are
+  saved (T-29).
+- **Whiteboard:** `PlaybackInfo` carries Leccap's `info.showWhiteboard` (T-30).
+  It was false for this lecture when measured, so the whiteboard now starts
+  hidden for lectures like it. The panel's images download only while it's
+  visible.
 
 ## Not yet checked
 
@@ -160,3 +162,6 @@ dragging all three dividers, the keyboard shortcuts, the hover button,
 double-click to make big, clicking a transcript line, sound, speed changes from
 the menu, and auto-scroll pausing after a manual scroll. The panel toggles and
 swaps were driven from code, not from clicks.
+
+The rate-change log (T-30) also needs a real stop to check against. It's manual
+check 8 in [ORCHESTRATION.md](ORCHESTRATION.md).

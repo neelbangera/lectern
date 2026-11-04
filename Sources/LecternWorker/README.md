@@ -33,11 +33,12 @@ which can reach every target.
   - `syncSlides(course)`: Google Drive folder → new or changed slides
   - `publish(change)`: write to `lectern-library`, commit, push
 - **Scheduling:** on launch, every few hours, and extra slide checks before
-  each course's usual lecture time. Uses `NSBackgroundActivityScheduler` while
-  the app runs. No launch agent in v1.
+  each course's usual lecture time. `JobScheduler` queues each periodic job when
+  it comes due. The app's `Pipeline` actor runs a cycle about every 30 seconds
+  while the app is open. Nothing runs when the app is closed; no launch agent in v1.
 - **Filtering:** skips hidden sections and junk recordings.
 
 ## Doesn't own
 
-What each job actually does. It calls `LecternLeccap`, `LecternTranscripts`,
-`LecternSlides`, and `LecternLibrary`.
+The job bodies (what each job does) are in `Sources/LecternApp/Pipeline/`. They
+call `LecternLeccap`, `LecternTranscripts`, `LecternSlides`, and `LecternLibrary`.

@@ -182,13 +182,19 @@ average over mixed ones.
 | ⏳ | **T-20 Google sign-in:** in the built app on 2026-11-02, the owner signed in, a relaunch kept the sign-in, and `LECTERN_DEV_DRIVE_CHECK=484` listed `Public EECS 484 F26`; its `Lecture` subfolder has 13 decks. Only the 7-day check is open: Google stated a refresh lifetime of 167 hours, but no real expiry has happened. Rerun the check on or after 2026-11-09 and record the result. A real download or export hasn't run (T-21 does), and those paths are tested with fakes. Expiry reaches the app only as `GoogleError.signInNeeded`; T-25 has to turn it into the banner. Lectern never deletes tokens on its own, only on the owner's sign-out. The owner hasn't published the app yet; the steps are in `SETUP.md`, and publishing is what should lift the 7-day limit. The picker lists every folder in the account. The slide folder is the `Lecture` subfolder, not the course folder. Shortcuts in a folder count as unsupported files |
 | ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data. The owner chooses in the app, not in chat or config (see the card). The caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional. Section discussions match recordings by date, but the app caller must pass `recordings`; without them every section discussion shows as unmatched |
 | ✅ | **T-16 UMich session:** in the built app after sign-in, discovery listed EECS 484 (26 recordings) and EECS 491 (63), and a relaunch kept the session with no window. Login cookies are session-only, so they're kept in the Keychain, a decision made during this card. `URLSession` with copied cookies passed (see `LECCAP_NOTES.md`). The check ran through `LECTERN_DEV_SESSION_CHECK`; the Dev menu item itself isn't confirmed to have run. Not run for real: the fallback for an expired Leccap session. A Canvas 401 reports expiry; a tool launch ending on a Canvas sign-in page doesn't |
-| ⏳ | **T-17 discovery:** first contact ran on the real session through T-16's check, with names read in part; `/leccap/site/<sitekey>` through the WebView, full name checking, and real 429 or 503 handling haven't run. T-25 adds the `LocalDatabase` adapter. Backoff and paging past one page are tested with fakes only; `Retry-After` isn't read. Deck topics, and recording length aren't done |
+| ⏳ | **T-17 discovery:** first contact ran on the real session through T-16's check, with names read in part; `/leccap/site/<sitekey>` through the WebView, full name checking, and real 429 or 503 handling haven't run. T-25 adds the `LocalDatabase` adapter. Backoff and paging past one page are tested with fakes only. `Retry-After` is read from the real fetcher's headers (T-27, T-32). Deck topics, and recording length aren't done |
 | ⏳ | **T-21 slide sync:** tested with fakes only; the real EECS 484 sync can run now that T-20 lists the folder; pick its `Lecture` subfolder. T-25 adds the store adapter and triggers vocabulary refresh and topic fill-in from `changedDecks`. Real `soffice` not run. A renamed deck's old `.pdf` and `.md` are removed after the new records save; a failed delete is silent. Run one sync per course at a time (one job per kind covers this) |
-| ⏳ | **T-24 app shell:** works with stubs through `tools/run-dev.sh`, checked by a harness that wasn't committed; nobody has confirmed the window by eye. Waits for T-17 and T-25's catalog wiring for the real library. New-section and publishing-failure banners, library settings, renaming, and `LecternAppTests` are in, tested without a window, and not checked by eye. Settings use UserDefaults, and nothing reads them yet |
-| ⏳ | **T-26 polish:** `ToolCheck` runs at launch for `ffmpeg`, `uv`, `git`, and LibreOffice. Session-expired, missing-tool, and failed-job banners and the empty library state are in, with fake events only; `tools/run-dev.sh` can't show them. T-25 must supply real events and decide whether an expiry signs the service out. The `.failure` banner still shows raw error text. Layout memory and documentation updates aren't done |
-| ⏳ | **T-11 player:** built in `PlayerPlaceholderView` on T-02's models; plays the real lecture from S3 in the debug app, through **Dev > Open Test Lecture**. Waits for the owner's check by eye of dividers, shortcuts, clicks, and sound; the list is in `PLAYER_NOTES.md`, with measurements. Real playback data waits for T-25; until then a debug build plays the test lecture for any recording. Outside the Touch list: `parseProduct` now reads Leccap's string numbers and strips `<br />`, and the player's tests are in `LecternAppTests`, since `LecternPlayer` has no test target. Open: `AVPlayer` reads ahead about 470 MB, and `preferredForwardBufferDuration` doesn't limit it; playback stopped by itself in 3 of 7 runs, probably from headphone commands (unproven). Captions overlay and the temporary or final label aren't built |
-| ⏳ | **T-25 wiring:** code done and tested with fakes (2026-11-03): `Sources/LecternApp/Pipeline/` runs discover → resolve → fetch audio → temporary transcript → caption check → final transcript → publish, and slide sync on a schedule, on the database queue. Real catalog for onboarding, `LocalDatabase` and slide-store adapters, real service and publish events, the player on real recordings, the import (migration with `recordings`) from Settings, and fixed banner text (`UserMessage`). Decision: an expiry doesn't sign out; it pauses that service's jobs without using attempts until the owner signs in again. Publishing waits until the library folder is set and the import is run or skipped. Not run for real: the §12 checklist (play, expiry, new recording, temporary → final swap, publish) needs the owner. Gaps: renames don't move library files, slide `needsReview` isn't shown, `context/` isn't published |
+| ⏳ | **T-24 app shell:** works with stubs through `tools/run-dev.sh`, checked by a harness that wasn't committed; nobody has confirmed the window by eye. The real library runs through T-25's wiring; the owner's check by eye is open. New-section and publishing-failure banners, library settings, renaming, and `LecternAppTests` are in, tested without a window, and not checked by eye. Settings use UserDefaults, and nothing reads them yet |
+| ✅ | **T-26 polish:** `ToolCheck` runs at launch for `ffmpeg`, `uv`, `git`, and LibreOffice. Session-expired, missing-tool, and failed-job banners and the empty library state are in; `tools/run-dev.sh` still can't show them. The rest moved to T-29 (layout memory) and T-31 (documentation), both done |
+| ⏳ | **T-11 player:** built in `PlayerPlaceholderView` on T-02's models; plays the real lecture from S3 in the debug app, through **Dev > Open Test Lecture**. Waits for the owner's check by eye of dividers, shortcuts, clicks, and sound; the list is in `PLAYER_NOTES.md`, with measurements. Real playback data waits for T-25; until then a debug build plays the test lecture for any recording. Outside the Touch list: `parseProduct` now reads Leccap's string numbers and strips `<br />`, and the player's tests are in `LecternAppTests`, since `LecternPlayer` has no test target. Open: `AVPlayer` reads ahead about 470 MB, and `preferredForwardBufferDuration` doesn't limit it; playback stopped by itself in 3 of 7 runs, probably from headphone commands (unproven). Captions overlay isn't built. The temporary or final label is in (T-30) |
+| ⏳ | **T-25 wiring:** code done and tested with fakes (2026-11-03): `Sources/LecternApp/Pipeline/` runs discover → resolve → fetch audio → temporary transcript → caption check → final transcript → publish, and slide sync on a schedule, on the database queue. The catalog, the `LocalDatabase` and slide-store adapters, the service and publish events, the player on real recordings, the import from Settings, and the fixed banner text (`UserMessage`) are in the app. Decision: an expiry doesn't sign out; it pauses that service's jobs without using attempts until the owner signs in again. Publishing waits until the library folder is set and the import is run or skipped. Not run for real: the §12 checklist (play, expiry, new recording, temporary → final swap, publish) needs the owner. The renames, slide review, and `context/` gaps were closed by T-28 |
 | ✅ | **T-22 publishing:** real GitHub push untested. No pull or rebase (single writer), no file removal, retries stop after about 45 minutes, no Keychain token fallback, and a local failure drops its batch |
+| ✅ | **T-27 Retry-After:** discovery waits for `Retry-After` on 429 and 503, as seconds or an IMF-fixdate, capped at 8 s; a missing or unreadable value uses the computed wait. T-32 fills the headers from the real fetcher |
+| ✅ | **T-28 library gaps:** a rename becomes the topic and moves the library file with `git mv`. The pipeline checks the renames table each cycle (about 30 s) and publishes after the 60 s debounce. Slide review (`needsReview`, file issues) shows as an in-memory banner per followed course. `context/glossary.txt` and `corrections.tsv` publish; `names.txt` and `lectures/` don't. Not run on a real library |
+| ✅ | **T-29 layout memory:** `PlayerMemory` saves each course's panel layout and each recording's position in UserDefaults. A saved layout beats Leccap's whiteboard default. The layout is written on every change, with no throttle. The app passes `transcriptState` to the player |
+| ✅ | **T-30 player data gaps:** `PlaybackInfo.showWhiteboard` is read from Leccap's `info.showWhiteboard`, and the whiteboard starts hidden when it's false. A cache row written before the key reads as shown. The "Temporary" or "Final" label is in. Debug-only log of `AVPlayer`'s rate-change reason, not yet checked against a real stop (manual check 8) |
+| ✅ | **T-31 documentation:** folder READMEs, `OVERVIEW.md`, the IMPLEMENTATION_PLAN milestones, `HANDOFF.md`, and the player and Leccap notes now match the code. Not committed when written |
+| ✅ | **T-32 headers from the real fetcher:** `fetch` results carry response headers into `FetchedResponse`; a tool launch and the Okta page fallback return none and use the computed wait. A real 429 or 503 is manual check 5 |
 
 ## Dependency waves
 
@@ -516,3 +522,96 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
 ### T-26 Polish · S · depends: T-25
 - Error states, layout memory per course, launch checks for `ffmpeg`, `uv`,
   `git`, and LibreOffice, and documentation updates.
+- What's left of it moved to T-29 (layout memory) and T-31 (documentation).
+
+## Finishing cards (added 2026-11-03)
+
+The build cards are done. These are the coding work left, from the status rows
+above and `PLAYER_NOTES.md`. Real-service and by-eye checks aren't cards; they
+are listed under [Manual checks](#manual-checks), and a bug found there becomes
+a new card. T-27, T-28, and T-30 only need fakes and can run in parallel;
+T-27 and T-30 fit `routine-worker`. T-27 to T-32 are done; T-32 came out of
+T-27's gap.
+
+### T-27 Read `Retry-After` · H · depends: none
+- **Touch:** `Sources/LecternLeccap/Discovery/`, `Tests/LecternLeccapTests/`.
+- **Do:** On a 429 or 503, wait for the `Retry-After` header (seconds or an
+  HTTP date) when present, capped at the longest backoff, instead of the
+  computed delay. `FetchedResponse` may need a headers field; set it in
+  `LeccapSessionFetcher` too.
+- **Done when:** fake-fetcher tests cover seconds, a date, a missing header,
+  and a value over the cap.
+
+### T-28 Library gaps from T-25 · S · depends: none
+- **Touch:** `Sources/LecternApp/Pipeline/`, `Sources/LecternLibrary/`,
+  `Sources/LecternApp/` (banner only), tests.
+- **Do:** A rename moves the recording's library file with `git mv` through
+  `LibraryPublisher`. Slide sync's `needsReview` and file issues show as a
+  banner or a list in the course view. Publish the course's `context/`
+  vocabulary as COURSE_REPO.md describes.
+- **Done when:** tests against a temporary bare repository show a rename
+  moving the file and `context/` published, and an app test shows the
+  `needsReview` state.
+
+### T-29 Layout memory per course · S · depends: none
+- **Touch:** `Sources/LecternPlayer/`, `Sources/LecternApp/`, tests.
+- **Do:** Save which panels are shown, which is large, and the divider
+  positions per course, and restore them when a recording from that course
+  opens. Also remember the playback position per recording.
+- **Done when:** app tests cover save and restore across a new model
+  instance.
+
+### T-30 Player data gaps · H · depends: none
+- **Touch:** `Sources/LecternCore/Models/`, `Sources/LecternLeccap/Parsing/`,
+  `Sources/LecternPlayer/`, their tests.
+- **Do:** Carry Leccap's `info.showWhiteboard` in `PlaybackInfo` and hide the
+  whiteboard panel by default when it's false. Show a "Temporary" or "Final"
+  label for the transcript. Log `AVPlayer.rateDidChangeNotification`'s reason
+  in debug builds, to find the stops in `PLAYER_NOTES.md`.
+- **Done when:** parsing tests read `showWhiteboard` from the fixtures, and
+  the player builds with the label.
+
+### T-31 Documentation · S · depends: T-27 to T-30
+- **Do:** Bring every folder README, `OVERVIEW.md`, `IMPLEMENTATION_PLAN.md`
+  milestones, and `HANDOFF.md` up to date with the finished code. Remove
+  dev-only steps the owner no longer needs.
+- **Done when:** each README matches its folder, and no doc names a stub or
+  card as pending that is done.
+
+### T-32 Headers from the real fetcher · H · depends: none
+- **Touch:** `Sources/LecternLeccap/Session/`, `Tests/LecternLeccapTests/`.
+- **Do:** Fill `FetchedResponse.headers` in `LeccapWebFetcher`. The WebView's
+  `fetch` result carries the status and final URL today, not the headers, so
+  add them there and map them in the pure step that builds `FetchedResponse`.
+  Discovery already matches `Retry-After` case-insensitively. Don't log headers.
+- **Done when:** a test of that mapping shows headers passing through, and a
+  429 with `Retry-After` in the fake path waits the header's time. The real 429
+  or 503 is the owner's check (manual check 5).
+
+## Manual checks
+
+Done by the owner, with a session at hand to fix what turns up. Not task
+cards.
+
+1. **By eye:** the main window through `tools/run-dev.sh`, and the player's
+   "Not yet checked" list in `PLAYER_NOTES.md`.
+2. **First real run:** the §12 checklist in IMPLEMENTATION_PLAN.md on real
+   data: onboarding, play a real recording, a fresh lecture going temporary →
+   final, and a publish to `lectern-library`. This is the first real run of
+   T-17 discovery, T-19's HTTP download, and T-22's push.
+3. **Slide sync:** EECS 484's `Lecture` subfolder against
+   `~/Documents/lecture-transcripts` (read only), with LibreOffice for any
+   `.pptx` (T-21).
+4. **Migration:** the import from Settings, dry run reviewed, then approved
+   (T-23).
+5. **Failure paths:** Leccap session expiry, a tool launch ending on a Canvas
+   sign-in page, a dropped connection mid-playback, real 429 or 503, and
+   whether the player's read-ahead (about 470 MB in the first minute) needs a
+   limit.
+6. **Google re-sign-in:** on or after 2026-11-09, rerun the check in
+   `Sources/LecternSlides/Google/README.md` (T-20).
+7. **Daily use:** a week of lectures without touching Terminal (milestone
+   M9).
+8. **Playback stops:** run a debug build until playback stops, and compare the
+   reason logged for the rate change (T-30) with what happened. Record the result
+   in `PLAYER_NOTES.md`.

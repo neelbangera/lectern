@@ -163,9 +163,9 @@ on the extension's Go uploader queue. Jobs:
 | `publish(change)` | final transcript, slides, rename | write files into `lectern-library`, commit, push |
 
 Scheduling: on launch, then every few hours; extra slide checks shortly
-before each course's usual lecture time (learned from recording times).
-macOS `NSBackgroundActivityScheduler` while the app runs. No launch agent in
-v1.
+before each course's usual lecture time (learned from recording times). The
+app's `Pipeline` actor runs its cycle while the app is open, not through
+`NSBackgroundActivityScheduler`. No launch agent in v1.
 
 ## 7. Transcripts (`LecternTranscripts`)
 
@@ -220,9 +220,11 @@ v1.
 **Local state:** `~/Library/Application Support/Lectern/`
 
 ```text
-lectern.sqlite        courses, recordings, playback cache, jobs, settings, renames
+lectern.sqlite        courses, recordings, playback cache, jobs, settings, renames,
+                      transcripts (temporary and final; a temporary one never replaces a final one)
 audio/<course>/<id>.m4a        disposable
-transcripts/temp/<course>/<id>.json   temporary Parakeet transcripts
+slides/<term>/<course>/        slide decks and their text
+context/<term>/<course>/       vocabulary, glossary, corrections.tsv
 cache/whiteboard/...           image cache, size-limited
 logs/                          no transcript text, no tokens
 ```
@@ -304,16 +306,21 @@ parallel in separate T3 Code worktrees.
 | # | Milestone | Done when |
 | --- | --- | --- |
 | M0 ✅ | **Skeleton:** `Package.swift`, empty targets, `tools/build-app.sh` makes `Lectern.app`, smoke tests (done 2026-10-31) | `swift build` and `swift test` pass; app opens an empty window |
-| M1 ★ | **Player prototype** ([PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md)) from a local config and a saved product response | streams lecture 01 with camera, slides, whiteboard panels and a clickable transcript |
-| M2 ★ | **Core rules:** models, naming, section and junk rules, with tests | all naming cases from both courses pass |
-| M3 ★ | **Transcript cleanup in Swift** + vocabulary builder, matching the Python output on lecture 01 | same changes as `fix_transcript.py` |
-| M4 | **Leccap session and discovery:** sign-in window, Canvas courses, LTI first contact, site page parsing, product API | the library lists real EECS 484 and 491 recordings with correct names |
-| M5 | **Local store and worker:** database, job queue, scheduler, onboarding including the section prompt | relaunching keeps state; new recordings get jobs |
-| M6 | **Transcripts end to end:** audio fetch, Parakeet helper, temporary → final swap | a fresh recording shows a temporary transcript, then the final one |
-| M7 ★ | **Slides:** Google sign-in, folder sync, conversion, text extraction, topic and vocabulary refresh | new slides appear and fill "Untitled" topics |
-| M8 | **Library publishing:** writer, indexes, git push, migration from `lecture-transcripts` | `lectern-library` on GitHub has both courses in the new layout |
-| M9 | **Polish:** settings, banners, error states, layout memory | daily use without touching Terminal |
+| M1 ★ ⏳ | **Player prototype** ([PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md)) from a local config and a saved product response | streams lecture 01 with camera, slides, whiteboard panels and a clickable transcript |
+| M2 ★ ✅ | **Core rules:** models, naming, section and junk rules, with tests | all naming cases from both courses pass |
+| M3 ★ ✅ | **Transcript cleanup in Swift** + vocabulary builder, matching the Python output on lecture 01 | same changes as `fix_transcript.py` |
+| M4 ⏳ | **Leccap session and discovery:** sign-in window, Canvas courses, LTI first contact, site page parsing, product API | the library lists real EECS 484 and 491 recordings with correct names |
+| M5 ⏳ | **Local store and worker:** database, job queue, scheduler, onboarding including the section prompt | relaunching keeps state; new recordings get jobs |
+| M6 ⏳ | **Transcripts end to end:** audio fetch, Parakeet helper, temporary → final swap | a fresh recording shows a temporary transcript, then the final one |
+| M7 ★ ⏳ | **Slides:** Google sign-in, folder sync, conversion, text extraction, topic and vocabulary refresh | new slides appear and fill "Untitled" topics |
+| M8 ⏳ | **Library publishing:** writer, indexes, git push, migration from `lecture-transcripts` | `lectern-library` on GitHub has both courses in the new layout |
+| M9 ⏳ | **Polish:** settings, banners, error states, layout memory | daily use without touching Terminal |
 | M10 | **Later:** VLC/IINA export (`.mkv` with captions and slide chapters), offline downloads | — |
+
+Status: ✅ done; ⏳ built and tested with fakes, with the real-run checks still
+open (the Status table and "Manual checks" in [ORCHESTRATION.md](ORCHESTRATION.md)).
+The caption overlay in §5 isn't built, and no card covers it yet. Layout memory
+(M9) is in: T-29. M10 hasn't started.
 
 ## 14. Risks
 

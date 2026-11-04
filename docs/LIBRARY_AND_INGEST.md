@@ -169,4 +169,5 @@ personal data). Findings are in [LECCAP_NOTES.md](LECCAP_NOTES.md).
 
 - How long a saved sign-in lasts before Duo is required again (learned by
   use). Okta's device cookie is dated 7 days out.
-- The slide source choice (Google Drive sign-in or a more frequent sync).
+- The slide source is decided: Google Drive sign-in inside Lectern (see
+  [OVERVIEW.md](OVERVIEW.md)).

@@ -22,8 +22,10 @@ in `Parsing/`; the session is in `Session/`.
   `var recordings = [...]` JSON.
 - **Product API:** `/leccap/player/api/product/?rk=<rk>` → `PlaybackInfo`
   (MP4 URL from `mediaPrefix` + `sitekey` + `movie_exported_name`, panel
-  rectangles, thumbnails `[n, seconds]`, whiteboard `aux_sources`, captions).
-- **Politeness:** one request at a time, small delays, backoff.
+  rectangles, thumbnails `[n, seconds]`, whiteboard `aux_sources` and
+  `info.showWhiteboard`, captions).
+- **Politeness:** one request at a time, small delays, backoff. Discovery reads
+  `Retry-After` from the real fetcher's headers (T-32).
 
 ## Never
 

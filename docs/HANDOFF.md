@@ -136,25 +136,14 @@ make Claude/cloud calls from scripts without asking the owner.
 Card status and each card's known gaps are in
 [ORCHESTRATION.md](ORCHESTRATION.md). Nothing has been pushed.
 
-- **Done:** everything except the cards below.
-- **T-11:** the player works in the debug app against the real lecture, through
-  `tools/run-dev.sh` and **Dev > Open Test Lecture**. Not committed yet, and the
-  owner's check by eye is still open; see [PLAYER_NOTES.md](PLAYER_NOTES.md).
-- **Partly done, with fakes or stubs:** T-17, T-21, T-23, T-24, T-26. Their
-  fake-testable gaps are finished; what's left needs T-25, or a real run now
-  that T-16 and T-20 work.
-- **T-20:** sign-in and the EECS 484 listing work in the built app, using the
-  client ID in the ignored `media/dev/google-oauth.json`. On or after 2026-11-09,
-  rerun the check in [Google/README.md](../Sources/LecternSlides/Google/README.md)
-  and record whether Google forced a re-sign-in. Google stated 167 hours. Publishing
-  the app should lift that limit (see [SETUP.md](SETUP.md)); after publishing and
-  signing in again, the check should show no stated lifetime.
-- **T-25:** code done and tested with fakes; see its Status row. Next is the
-  owner's run of the IMPLEMENTATION_PLAN.md §12 checklist in the built app:
-  Settings → library folder → Import (or Skip), then watch a lecture get a
-  temporary and then a final transcript, and a publish.
-- **After those:** the real T-17, T-21, and T-23 runs, then T-26's layout
-  memory and documentation updates.
+- **Done:** all build cards, T-02 to T-26, are committed. T-25 wired the
+  real pipeline, tested with fakes. The finishing cards T-27 to T-32 are on
+  `main`; T-32 makes the real Leccap fetcher pass response headers, so
+  `Retry-After` works in the app. A real 429 or 503 is still unchecked.
+- **Manual checks:** the owner's list under "Manual checks" in the same file,
+  starting with the window check by eye and the first real run of the §12
+  checklist. Item 8 is the playback-stop log check (T-30). The Google re-sign-in
+  check is due on or after 2026-11-09.
 - **Try first:** `tools/run-dev.sh` opens the app with fake courses. Nobody
   has confirmed that window by eye yet.
 - **Worker notes:** tell workers to finish and commit in the foreground, and

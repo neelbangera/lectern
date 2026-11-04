@@ -5,8 +5,8 @@ stems. Pure string rules, no files. Plan: IMPLEMENTATION_PLAN.md §8.
 
 ## Holds
 
-- `SlideDeckName`: `lec07-lec8-SQL.pdf` → lectures 7…8, stem `07-08-sql`.
-  `LecternSlides` will call it during sync (T-21).
+- `SlideDeckName` (`SlideDeckName.swift`): `lec07-lec8-SQL.pdf` → lectures 7…8, stem `07-08-sql`.
+  `LecternSlides` calls it during sync.
 
 ## Rules
 

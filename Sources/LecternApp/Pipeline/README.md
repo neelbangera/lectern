@@ -36,7 +36,8 @@ calls every other target. Plan: IMPLEMENTATION_PLAN.md §6.
   slides and their text, indexes). Files that didn't change make no commit.
   A topic change, or an owner rename (which becomes the topic), moves the
   file with `git mv`. Each cycle (about every 30 seconds) compares the renames
-  with the last check and queues a publish when they changed. The course's
+  with the last check and queues a publish when they changed; the publish runs
+  after the 60 s debounce. The course's
   `context/glossary.txt` and `corrections.tsv` are published too. Off until
   the library folder is set and the import is run or skipped.
 

@@ -9,6 +9,8 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `AppBannerTests`: which banners show for a given app state.
 - `NewSectionBannerTests` (in `AppBannerTests.swift`): the new-section banner, its text, and its order.
 - `OfferedSectionsTests`: the saved record of discussion sections the owner was offered.
+- `PublishStateTests`: a publish's outcome sets the app's publish state, with no error text kept.
+- `PublishFailureBannerTests`: a failed publish shows the publish banner.
 - `LibrarySettingsTests`: the library folder and GitHub repository checks, and what `AppModel` saves.
 - `LibraryRenameTests`: trimming and clearing a rename, and the list and the store after a rename (a throwaway database in a temporary folder).
 - `ServiceBannerTests`: the tool, job, and session banners: when each shows, their order, and their fixed text, with no URL, token, cookie, or path.

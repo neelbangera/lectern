@@ -19,4 +19,5 @@ Launch checks for the command-line tools that background jobs call.
 
 ## Doesn't own
 
-Showing the result in the UI, and running the tools. Nothing calls `ToolCheck` yet.
+Showing the result in the UI, and running the tools. `AppModel` runs the check at
+launch and shows the missing-tool banner (see `Sources/LecternApp/README.md`).

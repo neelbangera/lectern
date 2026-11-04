@@ -10,5 +10,6 @@
 | [LIBRARY_AND_INGEST.md](LIBRARY_AND_INGEST.md) | Finding recordings, naming, discussion sections, slides from Drive |
 | [SETUP.md](SETUP.md) | Owner steps: Google Cloud project and client ID for Drive sign-in |
 | [PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md) | Brief for milestone M1, the player prototype |
+| [PLAYER_NOTES.md](PLAYER_NOTES.md) | Player measurements, what's checked by eye, and open playback problems |
 | [TRANSCRIPTION.md](TRANSCRIPTION.md) | Transcript decision, cleanup, benchmark summary |
 | [COURSE_REPO.md](COURSE_REPO.md) | The `lectern-library` GitHub repository: layout and publishing |

@@ -12,7 +12,7 @@ Plan: [IMPLEMENTATION_PLAN.md §3](../../../docs/IMPLEMENTATION_PLAN.md).
 | `DiscussionChoice.swift` | `DiscussionChoice` (`all`, `none`, `section`), stored as one string |
 | `Recording.swift` | `Recording`, `RecordingKind`, `TranscriptState` |
 | `Rect.swift` | `Rect` (pixels, with `normalized(in:)`), `Size` |
-| `PlaybackInfo.swift` | `PlaybackInfo`, `SlideTime`, `WhiteboardImage`, `Caption` |
+| `PlaybackInfo.swift` | `PlaybackInfo` (with `showWhiteboard`, which reads as true when an old cache row lacks it), `SlideTime`, `WhiteboardImage`, `Caption` |
 | `TranscriptSegment.swift` | `TranscriptSegment`, `TranscriptSource` |
 | `SlideDeck.swift` | `SlideDeck` |
 

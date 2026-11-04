@@ -1,8 +1,8 @@
 # Sources
 
 The Lectern macOS app, as Swift package targets (one folder per target,
-declared in `../Package.swift`). Each target has only a placeholder file so
-far; see [../docs/IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) and
+declared in `../Package.swift`). Each target has its code and a README in its
+folder; see [../docs/IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) and
 [../docs/ORCHESTRATION.md](../docs/ORCHESTRATION.md).
 
 | Target | Job | Depends on |
@@ -18,7 +18,8 @@ far; see [../docs/IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) and
 
 Rules for every target:
 
-- Only `LecternApp` imports SwiftUI. Other targets stay testable without UI.
+- Views are in `LecternApp` and in `LecternPlayer` (SwiftUI). The sign-in window
+  is in `LecternLeccap/Session/`. Other targets stay testable without UI.
 - `LecternCore` has no networking, files, or databases.
 - No media, recording URLs, site keys, cookies, tokens, or transcript text
   in logs or in git.

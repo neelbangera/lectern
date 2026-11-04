@@ -15,8 +15,7 @@ in the step.
   Testing needs no Google review and is enough for one user.
 - **Client type: iOS.** Use Google's iOS type for the macOS app. It has no
   client secret, supports PKCE, and its redirect is a custom URL scheme, which
-  is the first option in T-20. Google's Desktop type uses loopback redirects
-  instead.
+  is what the app uses. Google's Desktop type uses loopback redirects instead.
 - **Scope: `https://www.googleapis.com/auth/drive.readonly`.** It is the
   narrowest scope that can list a folder someone else shared with you and
   download or export its files. `drive.file` only sees files the app created or
@@ -98,7 +97,7 @@ doesn't.
    Keep the client ID out of chats, commits, and docs. It isn't a secret, but
    it identifies your project.
 
-10. **First sign-in (after T-20 ships).** Lectern opens Google sign-in. Use the
+10. **First sign-in.** Lectern opens Google sign-in. Use the
     account from step 1. If Google asks you to sign in through a browser, finish
     it in Brave. Google may say the app isn't verified. That is expected in
     Testing, so continue. The consent screen should describe read-only Drive
@@ -132,7 +131,7 @@ months, you revoke Lectern's access, or Google changes its rules.
 - **Sign-in works but the folder is empty:** the signed-in account can't see the
   folder (step 1).
 
-## For the app build (T-20)
+## For the app build
 
 The redirect URL scheme is `com.googleusercontent.apps.` followed by the client
 ID with `.apps.googleusercontent.com` removed. `tools/build-app.sh` reads the

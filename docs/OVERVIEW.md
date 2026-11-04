@@ -67,9 +67,11 @@ You can change any of these later in Settings.
 
   You can resize panels, hide them, or make any one the big view. Keys 1, 2,
   and 3 toggle them, like Leccap. Usual controls: play/pause, skip 10
-  seconds, speed up to 2×.
-- **Captions** can be shown over the video, using the same cleaned
-  transcript.
+  seconds, speed up to 2×. The whiteboard starts hidden when Leccap hides it
+  for that recording. Lectern remembers each course's layout and where you
+  stopped in each lecture.
+- **Captions** over the video, using the same cleaned transcript, are not
+  built yet.
 
 ## Names you can trust
 
@@ -83,7 +85,8 @@ Empty discussion"). Lectern names everything the same way:
   class).
 - Empty or junk recordings are hidden (you can still find them under "Show
   hidden").
-- You can rename anything, and your name sticks.
+- You can rename anything, and your name sticks. The name becomes the lecture's
+  topic, and its file in the library moves to match.
 
 ## Discussion sections
 
@@ -117,7 +120,8 @@ No AI service or cloud transcription is used. Everything runs on your Mac.
 Lectern checks each course's Google Drive slide folder when it opens and
 before each lecture. New or updated slides are downloaded, PowerPoint files
 are turned into PDFs, and the slide text is pulled out so AI chats can read
-it. This replaces the current once-a-day slide sync.
+it. This replaces the current once-a-day slide sync. If a deck's name needs
+a look, or a file didn't sync, Lectern shows a banner for that course.
 
 ## Your class library on GitHub
 
@@ -185,7 +189,8 @@ Total local space: a few GB per semester.
 | Platform | Mac only, native app (Swift/SwiftUI) |
 | Finding lectures | Lectern signs in itself; courses from Canvas, recordings from Leccap; never open Leccap |
 | Video | Streamed from Leccap; the camera and slides come from one video, the whiteboard from a separate image series |
-| Player | Resizable, hideable, swappable panels; clickable transcript; captions |
+| Player | Resizable, hideable, swappable panels; clickable transcript; captions (not built yet) |
+| Layout memory | Panel layout saved per course; playback position saved per lecture; a layout you set beats Leccap's whiteboard default |
 | Naming | Standard names from course, section, date; topics from slides when missing; junk hidden; renames stick |
 | Discussion section | Asked at first launch (and when a course or section is new); changeable in Settings; only that section is shown and published |
 | Transcripts | Leccap's transcript plus free cleanup; temporary local transcript (Parakeet) until Leccap's arrives, then replaced |

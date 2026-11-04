@@ -40,3 +40,6 @@ LECTERN_DEV_DRIVE_CHECK=484 build/Lectern.app/Contents/MacOS/Lectern 2>media/dev
 ```
 
 It also prints the saved sign-in's age and the refresh lifetime Google stated.
+
+The 7-day re-sign-in check (T-20) is due on or after 2026-11-09. Record its
+result in the T-20 row of the Status table in `docs/ORCHESTRATION.md`.
