@@ -15,6 +15,18 @@ import Testing
     #expect(decodeFetchResult(#"{"status":200}"#) == nil)
 }
 
+@Test func fetchResultKeepsHeaders() throws {
+    let json = #"{"status":429,"url":"https://leccap.example.invalid/page","headers":{"retry-after":"3","content-type":"text/plain"},"body":""}"#
+    let response = try #require(decodeFetchResult(json))
+    #expect(response.headers == ["retry-after": "3", "content-type": "text/plain"])
+}
+
+@Test func fetchResultWithoutHeadersHasNone() throws {
+    let json = #"{"status":200,"url":"https://leccap.example.invalid/page","body":""}"#
+    let response = try #require(decodeFetchResult(json))
+    #expect(response.headers.isEmpty)
+}
+
 @Test func onlyCanvasToolPagesAreLaunched() throws {
     let tool = try #require(URL(string: "https://umich.instructure.com/courses/100001/external_tools/1262"))
     let tabs = try #require(URL(string: "https://umich.instructure.com/api/v1/courses/100001/tabs"))

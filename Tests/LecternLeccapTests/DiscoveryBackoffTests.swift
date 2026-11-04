@@ -122,6 +122,21 @@ func retryAfterOverTheCapWaitsTheLongestBackoff(retryAfter: String) async throws
     #expect(Array(events.prefix(3)) == [.request("/api/v1/courses"), .pause(.seconds(8)), .request("/api/v1/courses")])
 }
 
+@Test func fetchedRetryAfterHeaderReplacesTheComputedWait() async throws {
+    // The JSON `LeccapWebFetcher` decodes from the WebView, where `Headers.forEach` lowercases the header name.
+    let json = #"{"status":429,"url":"https://canvas.example.invalid/api/v1/courses","headers":{"retry-after":"3"},"body":""}"#
+    let response = try #require(decodeFetchResult(json))
+    let session = try FakeSession(
+        pages: fixturePages(),
+        scripted: ["/api/v1/courses": [response]]
+    )
+
+    _ = try await makeDiscovery(session: session, store: FakeStore()).discover()
+
+    let events = await session.events
+    #expect(Array(events.prefix(3)) == [.request("/api/v1/courses"), .pause(.seconds(3)), .request("/api/v1/courses")])
+}
+
 @Test(arguments: [200, 429, 503])
 func sessionExpiryIsNotRetried(statusCode: Int) async throws {
     let session = try FakeSession(

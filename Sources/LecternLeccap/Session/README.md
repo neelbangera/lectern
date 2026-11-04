@@ -30,6 +30,8 @@ sign-in view shares the fetcher's data store.
   CORS headers. The URL is then opened as a page, which lets Okta redirect back
   if its own session is alive, and `fetch` is tried once more. A page that stops
   at sign-in is returned with its final URL, so `isSessionExpired` sees it.
+- **Headers** come with the `fetch` result, so a `Retry-After` reaches Discovery.
+  Browsers hide `Set-Cookie` from scripts, so no cookie comes through.
 - **Tool pages** (`/courses/<id>/external_tools/<id>`) are opened with
   `display=borderless`, so the LTI launch fills the window. The body is the HTML
   of the Leccap page it ends on.
@@ -37,12 +39,14 @@ sign-in view shares the fetcher's data store.
   Canvas answers a signed-out API call with 401 and no Okta redirect.
 - **One request at a time,** queued inside the fetcher, since one web view can't
   serve two.
-- **Never log** cookies, URLs, or bodies.
+- **Never log** cookies, headers, URLs, or bodies.
 
 ## Not done yet
 
 - The fallback after a failed `fetch` hasn't run against a real expired Leccap
   session.
+- Only a `fetch` result has headers. A tool launch and the Okta fallback page
+  return none, so a throttled launch waits the computed backoff.
 - A tool launch that ends on a Canvas sign-in page reports `unexpectedResponse`,
   not expiry. In a pass, the Canvas API's 401 comes first.
 - How long a session lasts on the server is unknown.

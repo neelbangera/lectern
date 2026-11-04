@@ -12,7 +12,9 @@ private let navigationPoll: Duration = .milliseconds(100)
 private let fetchScript = """
     try {
         const response = await fetch(url, { credentials: "include", signal: AbortSignal.timeout(30000) });
-        return JSON.stringify({ status: response.status, url: response.url, body: await response.text() });
+        const headers = {};
+        response.headers.forEach((value, name) => { headers[name] = value; });
+        return JSON.stringify({ status: response.status, url: response.url, headers, body: await response.text() });
     } catch {
         return null;
     }
@@ -184,17 +186,23 @@ extension LeccapWebFetcher: WKNavigationDelegate {
     }
 }
 
-/// What `fetchScript` returns.
+/// What `fetchScript` returns. `headers` is optional, so a result without it still decodes instead of failing the request.
 private struct FetchResult: Decodable {
     let status: Int
     let url: String
+    let headers: [String: String]?
     let body: String
 }
 
-/// Reads `fetchScript`'s JSON into a response, or returns nil when it can't be read.
+/// Reads `fetchScript`'s JSON into a response, headers included, or returns nil when it can't be read.
 func decodeFetchResult(_ json: String) -> FetchedResponse? {
     guard let result = try? JSONDecoder().decode(FetchResult.self, from: Data(json.utf8)) else { return nil }
-    return FetchedResponse(body: Data(result.body.utf8), finalURL: URL(string: result.url), statusCode: result.status)
+    return FetchedResponse(
+        body: Data(result.body.utf8),
+        finalURL: URL(string: result.url),
+        statusCode: result.status,
+        headers: result.headers ?? [:]
+    )
 }
 
 /// Whether a URL is a Canvas tool page, which only signs its LTI launch when opened as a page.
