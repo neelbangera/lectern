@@ -13,7 +13,7 @@ database adapter lives outside it.
 
 | File | Contents |
 | --- | --- |
-| `LeccapSessionFetcher.swift` | `LeccapSessionFetcher` (one GET: body, final URL, and HTTP status), `FetchedResponse` |
+| `LeccapSessionFetcher.swift` | `LeccapSessionFetcher` (one GET: body, final URL, HTTP status, and headers), `FetchedResponse` |
 | `DiscoveryStore.swift` | `DiscoveryStore` (read a course and its recordings; upsert a course and recordings) |
 | `LeccapDiscoveryError.swift` | `LeccapDiscoveryError`: session expired, request failed, unreadable response, storage failed |
 | `LeccapDiscovery.swift` | `LeccapDiscovery.discover()` and the private `Requests` that paces and checks each call |
@@ -23,12 +23,17 @@ database adapter lives outside it.
 - **One request at a time.** Every request after the first waits `spacing`
   (2 s) through the injected `pause`, so tests never wait in real time.
 - **Backoff.** A 429 or 503 is retried for the same URL, up to
-  `backoffRetryLimit` (3) times. The retries wait through `pause` for 2 s, 4 s,
-  then 8 s, in place of `spacing`. After the last retry the pass throws
-  `requestFailed`. Session expiry is checked first and never retried. Any other
-  status outside 2xx (404 included) throws `requestFailed` at once. `Retry-After`
-  is not read, because `FetchedResponse` has no headers. A fetcher that doesn't
-  set `statusCode` gets the default 200, so no backoff runs.
+  `backoffRetryLimit` (3) times. Each retry waits through `pause` for the
+  `Retry-After` header when present, capped at 8 s (the longest backoff).
+  Without the header it waits 2 s, 4 s, then 8 s, in place of `spacing`.
+  `Retry-After` is read as delay seconds or an IMF-fixdate HTTP date, measured
+  from the pass's `now` (the system clock by default). A date already past
+  waits zero, and an unreadable value falls back to the computed wait. After the
+  last retry the pass throws `requestFailed`. Session expiry is checked first and
+  never retried. Any other status outside 2xx (404 included) throws
+  `requestFailed` at once. A fetcher that doesn't set `statusCode` gets the
+  default 200, so no backoff runs; one that doesn't set `headers` gets the
+  computed wait.
 - **Canvas pages.** The course list is read at `per_page=50` with `page=1, 2, …`
   in order (`LeccapSessionFetcher` returns no headers, so `Link: rel="next"` can't
   be read). A batch shorter than 50 is the last page. After
@@ -82,7 +87,9 @@ path key. A fake `scripted` response for a path is used first, one per
 request in order, before the pages answer.
 [DiscoveryBackoffTests.swift](../../../Tests/LecternLeccapTests/DiscoveryBackoffTests.swift):
 429 then success, 503 until the retries run out (pauses of 2, 4, and 8 s),
-404 not retried, and session expiry not retried at 200, 429, or 503.
+404 not retried, session expiry not retried at 200, 429, or 503, and
+`Retry-After` as seconds (429 and 503), as an HTTP date, missing (the computed
+2 s), and over the cap (8 s).
 [CanvasPagingTests.swift](../../../Tests/LecternLeccapTests/CanvasPagingTests.swift):
 two course-list pages combined, and the page cap ending the pass with
 `unexpectedResponse`.

@@ -174,13 +174,15 @@ func courseRow(id: Int = 100001, code: String = "TEST 101", sitekey: String, fol
 func makeDiscovery(
     session: FakeSession,
     store: FakeStore,
-    spacing: Duration = .seconds(2)
+    spacing: Duration = .seconds(2),
+    now: @escaping @Sendable () -> Date = { Date() }
 ) -> LeccapDiscovery {
     LeccapDiscovery(
         fetcher: session,
         store: store,
         spacing: spacing,
-        pause: { duration in await session.recordPause(duration) }
+        pause: { duration in await session.recordPause(duration) },
+        now: now
     )
 }
 

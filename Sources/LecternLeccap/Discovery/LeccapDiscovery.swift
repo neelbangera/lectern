@@ -20,20 +20,23 @@ public struct LeccapDiscovery: Sendable {
     private let store: any DiscoveryStore
     private let spacing: Duration
     private let pause: @Sendable (Duration) async throws -> Void
+    private let now: @Sendable () -> Date
     private let timeZone: TimeZone
 
-    /// Creates a discovery pass. Tests pass a `pause` that records instead of waiting.
+    /// Creates a discovery pass. Tests pass a `pause` that records instead of waiting, and a `now` that fixes the clock an HTTP-date `Retry-After` is measured from.
     public init(
         fetcher: any LeccapSessionFetcher,
         store: any DiscoveryStore,
         spacing: Duration = .seconds(2),
         pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        now: @escaping @Sendable () -> Date = { Date() },
         timeZone: TimeZone = TimeZone(identifier: "America/Detroit") ?? .current
     ) {
         self.fetcher = fetcher
         self.store = store
         self.spacing = spacing
         self.pause = pause
+        self.now = now
         self.timeZone = timeZone
     }
 
@@ -41,7 +44,7 @@ public struct LeccapDiscovery: Sendable {
     ///
     /// Each such course is saved with its catalog fields, whether or not the owner follows it. Only followed courses get Leccap requests. A followed course with no `sitekey` yet goes through first contact: the tool page, then one product call for the `sitekey`.
     public func discover() async throws -> [Recording] {
-        var requests = Requests(fetcher: fetcher, spacing: spacing, pause: pause)
+        var requests = Requests(fetcher: fetcher, spacing: spacing, pause: pause, now: now)
         var newRecordings: [Recording] = []
         for canvas in try await requests.canvasCourses() {
             guard let term = canvas.termName, let code = courseCode(canvas.code) else { continue }
@@ -125,6 +128,7 @@ private struct Requests {
     let fetcher: any LeccapSessionFetcher
     let spacing: Duration
     let pause: @Sendable (Duration) async throws -> Void
+    let now: @Sendable () -> Date
     var sent = 0
 
     /// The Canvas course list, with terms. Reads pages in order until one comes back short, and throws `unexpectedResponse` after `canvasCoursePageLimit` full pages.
@@ -193,7 +197,7 @@ private struct Requests {
 
     /// Fetches one page and returns its body. Waits `spacing` before every request but the first, and throws `sessionExpired` when the response shows the session has ended.
     ///
-    /// A 429 or 503 is retried for the same URL up to `backoffRetryLimit` times, each retry waiting through `pause` for `spacing` times 1, 2, then 4. Session expiry is checked first and never retried. Any other status outside 2xx throws `requestFailed`.
+    /// A 429 or 503 is retried for the same URL up to `backoffRetryLimit` times. Each retry waits through `pause` for the `Retry-After` header when present, capped at the longest backoff, and otherwise for `spacing` times 1, 2, then 4. Session expiry is checked first and never retried. Any other status outside 2xx throws `requestFailed`.
     private mutating func fetch(_ url: URL) async throws -> Data {
         if sent > 0 {
             try await pause(spacing)
@@ -224,7 +228,10 @@ private struct Requests {
             guard retries < backoffRetryLimit else {
                 throw LeccapDiscoveryError.requestFailed
             }
-            try await pause(spacing * (1 << retries))
+            let computed = spacing * (1 << retries)
+            let longest = spacing * (1 << (backoffRetryLimit - 1))
+            let wait = retryAfterDelay(response.headers, now: now()).map { min($0, longest) } ?? computed
+            try await pause(wait)
             retries += 1
         }
     }
@@ -256,6 +263,25 @@ private func requestURL(_ host: String, _ path: String, query: [URLQueryItem] = 
         throw LeccapDiscoveryError.unexpectedResponse(step: "request URL")
     }
     return url
+}
+
+/// The wait a `Retry-After` header asks for, as delay seconds or an IMF-fixdate HTTP date measured from `now`. A date already past waits zero. Nil when the header is absent or in neither form.
+private func retryAfterDelay(_ headers: [String: String], now: Date) -> Duration? {
+    guard let value = headers.first(where: { $0.key.caseInsensitiveCompare("Retry-After") == .orderedSame })?.value else {
+        return nil
+    }
+    let text = value.trimmingCharacters(in: .whitespaces)
+    if let seconds = Int(text), seconds >= 0 {
+        return .seconds(seconds)
+    }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(identifier: "GMT")
+    formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+    guard let date = formatter.date(from: text) else {
+        return nil
+    }
+    return .seconds(Int(max(0, date.timeIntervalSince(now)).rounded(.up)))
 }
 
 /// Runs a parser and turns any failure into `unexpectedResponse`, so the parser's own message (which can carry data) is dropped.

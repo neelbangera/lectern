@@ -64,6 +64,64 @@ private func httpResponse(_ code: Int, body: String = "") -> FetchedResponse {
     #expect(await session.events == [.request("/api/v1/courses")])
 }
 
+/// A throttled response with a `Retry-After` header, as the fake session sends it.
+private func throttled(_ statusCode: Int, retryAfter: String) -> FetchedResponse {
+    FetchedResponse(body: Data(), finalURL: nil, statusCode: statusCode, headers: ["Retry-After": retryAfter])
+}
+
+@Test(arguments: [429, 503])
+func retryAfterSecondsReplacesTheComputedWait(statusCode: Int) async throws {
+    let session = try FakeSession(
+        pages: fixturePages(),
+        scripted: ["/api/v1/courses": [throttled(statusCode, retryAfter: "3")]]
+    )
+
+    _ = try await makeDiscovery(session: session, store: FakeStore()).discover()
+
+    // The header's 3 s replaces the 2 s first backoff step, and the retry then sends the same request.
+    let events = await session.events
+    #expect(Array(events.prefix(3)) == [.request("/api/v1/courses"), .pause(.seconds(3)), .request("/api/v1/courses")])
+}
+
+@Test func retryAfterHTTPDateReplacesTheComputedWait() async throws {
+    let session = try FakeSession(
+        pages: fixturePages(),
+        scripted: ["/api/v1/courses": [throttled(429, retryAfter: "Thu, 01 Jan 1970 00:00:05 GMT")]]
+    )
+
+    // The clock is the epoch, so that date is 5 s away.
+    _ = try await makeDiscovery(session: session, store: FakeStore(), now: { Date(timeIntervalSince1970: 0) }).discover()
+
+    let events = await session.events
+    #expect(Array(events.prefix(3)) == [.request("/api/v1/courses"), .pause(.seconds(5)), .request("/api/v1/courses")])
+}
+
+@Test func missingRetryAfterUsesTheComputedWait() async throws {
+    let session = try FakeSession(
+        pages: fixturePages(),
+        scripted: ["/api/v1/courses": [httpResponse(429)]]
+    )
+
+    _ = try await makeDiscovery(session: session, store: FakeStore()).discover()
+
+    let events = await session.events
+    #expect(Array(events.prefix(3)) == [.request("/api/v1/courses"), .pause(.seconds(2)), .request("/api/v1/courses")])
+}
+
+@Test(arguments: ["600", "Thu, 01 Jan 1970 00:10:00 GMT"])
+func retryAfterOverTheCapWaitsTheLongestBackoff(retryAfter: String) async throws {
+    let session = try FakeSession(
+        pages: fixturePages(),
+        scripted: ["/api/v1/courses": [throttled(429, retryAfter: retryAfter)]]
+    )
+
+    // Both forms ask for 600 s from the epoch clock, so both are capped at 8 s, the last retry's backoff.
+    _ = try await makeDiscovery(session: session, store: FakeStore(), now: { Date(timeIntervalSince1970: 0) }).discover()
+
+    let events = await session.events
+    #expect(Array(events.prefix(3)) == [.request("/api/v1/courses"), .pause(.seconds(8)), .request("/api/v1/courses")])
+}
+
 @Test(arguments: [200, 429, 503])
 func sessionExpiryIsNotRetried(statusCode: Int) async throws {
     let session = try FakeSession(

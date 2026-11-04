@@ -8,7 +8,7 @@ public protocol LeccapSessionFetcher: Sendable {
     func fetch(_ url: URL) async throws -> FetchedResponse
 }
 
-/// A fetched page: its body, the URL it ended at, and its HTTP status. An Okta final host or an Okta sign-in body means the session has expired.
+/// A fetched page: its body, the URL it ended at, its HTTP status, and its headers. An Okta final host or an Okta sign-in body means the session has expired.
 public struct FetchedResponse: Sendable, Equatable {
     /// Response body, as received.
     public var body: Data
@@ -16,11 +16,14 @@ public struct FetchedResponse: Sendable, Equatable {
     public var finalURL: URL?
     /// HTTP status. A fetcher that doesn't report one leaves the default 200, so no backoff ever runs.
     public var statusCode: Int
+    /// Response headers by name. A fetcher that doesn't report them leaves this empty, so a 429 or 503 waits the computed backoff.
+    public var headers: [String: String]
 
     /// Creates a response.
-    public init(body: Data, finalURL: URL?, statusCode: Int = 200) {
+    public init(body: Data, finalURL: URL?, statusCode: Int = 200, headers: [String: String] = [:]) {
         self.body = body
         self.finalURL = finalURL
         self.statusCode = statusCode
+        self.headers = headers
     }
 }
