@@ -11,6 +11,7 @@ calls every other target. Plan: IMPLEMENTATION_PLAN.md §6.
 | `Pipeline.swift` | `Pipeline` actor (periodic jobs, the run loop, pausing on expiry, failure reports), `PipelineEvents`, and the service and publish event sources on it |
 | `BackgroundWork.swift` | `BackgroundWork` (the app's view of it), `LiveBackgroundWork`, `NoBackgroundWork` for development runs and tests |
 | `PipelineServices.swift` | `SpeechAudioMaking`, `SpeechTranscribing`, `LibraryPublishing` (fakeable), `WordFrequencies`, `PipelineFolders` |
+| `SlideReview.swift` | `SlideReview`: one slide sync's review for a course (decks whose names need a check, files that didn't sync), made from `SlideSyncReport` |
 | `DatabaseStores.swift` | `DatabaseDiscoveryStore`, `DatabaseSlideDeckStore`, the onboarding `LiveLectureCatalog` and its in-memory store |
 | `DeckTopics.swift` | Lecture topics from slide decks |
 | `VocabularyDeck.swift` | A name for `LecternTranscripts.SlideDeck`, which clashes with `LecternCore.SlideDeck` |
@@ -29,11 +30,15 @@ calls every other target. Plan: IMPLEMENTATION_PLAN.md §6.
   temporary one, which can never replace it back) → `publish`.
 - `syncSlides` per course with a folder (every 3 hours, every 30 minutes in
   the 2 hours before a usual lecture): changed decks rebuild the course
-  vocabulary and `publish`, since topics may fill in.
+  vocabulary and `publish`, since topics may fill in. Every sync sends its
+  review (decks to check, files that didn't sync) to the app's banners.
 - `publish`: the whole library for followed courses (final transcripts,
   slides and their text, indexes). Files that didn't change make no commit.
-  A topic change moves the file. Off until the library folder is set and the
-  import is run or skipped.
+  A topic change, or an owner rename (which becomes the topic), moves the
+  file with `git mv`. Each cycle (about every 30 seconds) compares the renames
+  with the last check and queues a publish when they changed. The course's
+  `context/glossary.txt` and `corrections.tsv` are published too. Off until
+  the library folder is set and the import is run or skipped.
 
 ## Rules
 
@@ -45,12 +50,11 @@ calls every other target. Plan: IMPLEMENTATION_PLAN.md §6.
 - **Errors stored with jobs** have fixed text (`LeccapDiscoveryError`,
   `SlideSyncError`, `GoogleError`, `AudioError`), never a URL or token.
 - Files live under Application Support/Lectern: `audio/`, `slides/`,
-  `context/` (vocabulary, and the owner's `corrections.tsv`, never
-  overwritten).
+  `context/` (vocabulary, and the owner's `corrections.tsv`, which the rebuild
+  never overwrites).
 
 ## Not done
 
-- Owner renames don't move library files; the library uses standard names.
-- `needsReview` and file issues from slide sync aren't shown anywhere.
-- The course `context/` folder isn't published.
+- Slide reviews are kept in memory: after a relaunch they come back with the
+  first sync, which runs once Google is signed in.
 - Publishing reads every slide PDF each time; git skips unchanged files.

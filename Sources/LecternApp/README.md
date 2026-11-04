@@ -14,7 +14,7 @@ with fake sample courses and no background work (below).
 | --- | --- |
 | `LecternApp.swift` | `@main` `LecternApp`: the main window, the player window, Settings |
 | `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, the launch tool check, background events, Settings actions |
-| `ServiceEvents.swift` | `ServiceEvent` (session expired, job failed repeatedly), `SignInService`, `ServiceEventSource`; `UnavailableServiceEvents` |
+| `ServiceEvents.swift` | `ServiceEvent` (session expired, job failed repeatedly, slide review), `SignInService`, `ServiceEventSource`; `UnavailableServiceEvents` |
 | `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
 | `AppEnvironment.swift` | `AppEnvironment`: database path, services, event sources, background work, and tool lookup for this run; `live`, `current()`, `supportFolder` |
 | `Pipeline/` | The background jobs, their schedule, the database adapters, and their events. See its README |

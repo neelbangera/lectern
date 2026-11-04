@@ -192,6 +192,33 @@ func discussionChoiceDecidesWhetherASectionIsPublished(choice: DiscussionChoice)
     ])
 }
 
+@Test func renamesAndPublishesVocabularyInOneBatch() async throws {
+    let fixture = try await PublishingFixture()
+    let time = FakeClock(detroit(2030, 9, 15))
+    let publisher = fixture.publisher(time: time)
+
+    let first = await publisher.submit([.entry(entry(topic: "Old Name"))])
+    await time.waitForSleeps(1)
+    time.allowSleep()
+    await first.value
+
+    let second = await publisher.submit([
+        .entry(entry(topic: "New Name"), renamedFrom: "fall-2030/demo101/lectures/05-old-name.md"),
+        .file(path: "fall-2030/demo101/context/glossary.txt", contents: fakeFile),
+        .file(path: "fall-2030/demo101/context/corrections.tsv", contents: Data("# heard\tcorrect\n".utf8)),
+    ])
+    await time.waitForSleeps(2)
+    time.allowSleep()
+    await second.value
+
+    #expect(try await fixture.remoteFiles() == [
+        "fall-2030/demo101/context/corrections.tsv",
+        "fall-2030/demo101/context/glossary.txt",
+        "fall-2030/demo101/lectures/05-new-name.md",
+    ])
+    #expect(try await fixture.remoteCommitCount() == 2)
+}
+
 @Test func retriesThePushWhileOffline() async throws {
     let fixture = try await PublishingFixture()
     let time = FakeClock(detroit(2030, 9, 15))

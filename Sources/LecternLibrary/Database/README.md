@@ -16,7 +16,7 @@ GRDB.
 | `LocalDatabase+Courses.swift` | `upsertCourse`, `courses` |
 | `CourseSettings.swift` | `CourseSettings` (discussion choice and slide folder for one course) |
 | `LocalDatabase+Settings.swift` | `courseSettings`, `setCourseSettings` |
-| `LocalDatabase+Recordings.swift` | upsert from Leccap, list by course, transcript state, hidden flag, rename |
+| `LocalDatabase+Recordings.swift` | upsert from Leccap, list by course, transcript state, hidden flag, rename, and all renames by id |
 | `LocalDatabase+PlaybackCache.swift` | `cachePlaybackInfo`, `cachedPlaybackInfo` |
 | `LocalDatabase+Transcripts.swift` | `saveTranscript` (segments and state together; a temporary one never replaces a final one), `transcript`, `recording(id:)` |
 | `LocalDatabase+Pipeline.swift` | slide deck records per Drive folder (JSON), published library paths, `failedJobs` |
