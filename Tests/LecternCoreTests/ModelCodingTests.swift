@@ -120,18 +120,18 @@ func transcriptStateRoundTrips(_ state: TranscriptState) throws {
     #expect(try roundTrip(info) == info)
 }
 
-@Test func playbackInfoCachedBeforeShowWhiteboardReadsAsHidden() throws {
+@Test func playbackInfoCachedBeforeShowWhiteboardReadsAsShown() throws {
     let info = PlaybackInfo(
         mp4URL: URL(string: "https://media.example.invalid/fake/recording.mp4")!,
         frameSize: Size(width: 1920, height: 800),
-        showWhiteboard: true
+        showWhiteboard: false
     )
     // The cache rows written before this field had no key for it.
     var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(info)) as? [String: Any])
     object["showWhiteboard"] = nil
     let cached = try JSONDecoder().decode(PlaybackInfo.self, from: JSONSerialization.data(withJSONObject: object))
     var expected = info
-    expected.showWhiteboard = false
+    expected.showWhiteboard = true
     #expect(cached == expected)
 }
 

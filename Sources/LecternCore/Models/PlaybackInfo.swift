@@ -46,7 +46,7 @@ public struct PlaybackInfo: Codable, Sendable, Hashable {
 }
 
 extension PlaybackInfo {
-    /// Reads playback info. A cache written before `showWhiteboard` existed reads it as false.
+    /// Reads playback info. A cache written before `showWhiteboard` existed reads it as true, as it showed then.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
@@ -57,7 +57,7 @@ extension PlaybackInfo {
             slideTimes: try container.decode([SlideTime].self, forKey: .slideTimes),
             whiteboard: try container.decode([WhiteboardImage].self, forKey: .whiteboard),
             whiteboardFolder: try container.decodeIfPresent(URL.self, forKey: .whiteboardFolder),
-            showWhiteboard: try container.decodeIfPresent(Bool.self, forKey: .showWhiteboard) ?? false,
+            showWhiteboard: try container.decodeIfPresent(Bool.self, forKey: .showWhiteboard) ?? true,
             captions: try container.decode([Caption].self, forKey: .captions)
         )
     }

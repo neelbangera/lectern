@@ -4,7 +4,7 @@ Unit tests for `LecternCore`. See [../README.md](../README.md) for what each tes
 
 | File | Covers |
 | --- | --- |
-| `ModelCodingTests.swift` | JSON round trip for every model in `Sources/LecternCore/Models/`, a `PlaybackInfo` cache written before `showWhiteboard` reading as hidden, the one-string `DiscussionChoice` form, and a Detroit-time `Recording` start |
+| `ModelCodingTests.swift` | JSON round trip for every model in `Sources/LecternCore/Models/`, a `PlaybackInfo` cache written before `showWhiteboard` reading as shown, the one-string `DiscussionChoice` form, and a Detroit-time `Recording` start |
 | `RectTests.swift` | `Rect.normalized(in:)` scaling, and nil for an empty frame |
 | `RecordingNamingTests.swift` | `RecordingNaming`: both site-page answer keys, deck topics, renames, subtitles, and `fileUnder` formats |
 | `SectionRulesTests.swift` | `SectionRules`: discussion sections and choice flag from both site-page answer keys, usual weekday and start, the choice filter, new sections |
