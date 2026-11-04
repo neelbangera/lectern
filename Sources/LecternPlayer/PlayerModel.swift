@@ -15,6 +15,8 @@ public final class PlayerModel {
     public let title: String
     /// The transcript, in time order.
     public let transcript: [TranscriptSegment]
+    /// "Temporary" or "Final" for the transcript, or nil when it has no label.
+    let transcriptLabel: String?
     /// The one player. Exposed for development timing checks.
     public let player: AVPlayer
     /// Arrangement of the panels.
@@ -47,11 +49,24 @@ public final class PlayerModel {
     @ObservationIgnored private var currentWhiteboard: Int?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+    #if DEBUG
+    @ObservationIgnored private var rateObserver: (any NSObjectProtocol)?
+    #endif
 
     /// Creates a model and starts buffering the video, paused.
-    public init(title: String, info: PlaybackInfo, transcript: [TranscriptSegment]) {
+    public init(
+        title: String,
+        info: PlaybackInfo,
+        transcript: [TranscriptSegment],
+        transcriptState: TranscriptState = .none
+    ) {
         self.title = title
         self.transcript = transcript
+        transcriptLabel = switch transcriptState {
+        case .temporary: "Temporary"
+        case .final: "Final"
+        case .none: nil
+        }
         segmentStarts = transcript.map(\.start)
         whiteboardTimes = info.whiteboard.map(\.seconds)
         regions = PanelRegions(info)
@@ -62,6 +77,10 @@ public final class PlayerModel {
         item.audioTimePitchAlgorithm = .timeDomain
         player = AVPlayer(playerItem: item)
         observe(item)
+        // Leccap hides the whiteboard by default; the viewer can still show it.
+        if !info.showWhiteboard {
+            layout.visible.remove(.whiteboard)
+        }
         clockChanged(0)
     }
 
@@ -119,6 +138,12 @@ public final class PlayerModel {
         }
         timeObserver = nil
         observations = []
+        #if DEBUG
+        if let rateObserver {
+            NotificationCenter.default.removeObserver(rateObserver)
+        }
+        rateObserver = nil
+        #endif
         player.replaceCurrentItem(with: nil)
         whiteboard.stop()
     }
@@ -141,6 +166,16 @@ public final class PlayerModel {
                 Task { @MainActor in self?.itemChanged() }
             },
         ]
+        #if DEBUG
+        // Finds what stops playback: the reason is the one AVPlayer gives for each rate change.
+        let reasonKey = AVPlayer.rateDidChangeReasonKey
+        rateObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayer.rateDidChangeNotification, object: player, queue: .main
+        ) { notification in
+            let reason = notification.userInfo?[reasonKey] as? String
+            print("Playback rate changed, reason: \(reason ?? "none")")
+        }
+        #endif
     }
 
     private func statusChanged() {

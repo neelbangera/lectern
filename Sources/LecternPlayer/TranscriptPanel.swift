@@ -13,7 +13,15 @@ struct TranscriptPanel: View {
         if model.transcript.isEmpty {
             ContentUnavailableView("No transcript yet", systemImage: "text.alignleft")
         } else {
-            lines
+            VStack(alignment: .leading, spacing: 0) {
+                if let label = model.transcriptLabel {
+                    Text(label)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .padding(8)
+                }
+                lines
+            }
         }
     }
 

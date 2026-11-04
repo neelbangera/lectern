@@ -16,6 +16,8 @@ public struct PlaybackInfo: Codable, Sendable, Hashable {
     public var whiteboard: [WhiteboardImage]
     /// Folder that the whiteboard file names are relative to, or nil without a whiteboard.
     public var whiteboardFolder: URL?
+    /// Whether Leccap shows the whiteboard by default.
+    public var showWhiteboard: Bool
     /// Leccap's own captions, in order.
     public var captions: [Caption]
 
@@ -28,6 +30,7 @@ public struct PlaybackInfo: Codable, Sendable, Hashable {
         slideTimes: [SlideTime] = [],
         whiteboard: [WhiteboardImage] = [],
         whiteboardFolder: URL? = nil,
+        showWhiteboard: Bool = false,
         captions: [Caption] = []
     ) {
         self.mp4URL = mp4URL
@@ -37,7 +40,26 @@ public struct PlaybackInfo: Codable, Sendable, Hashable {
         self.slideTimes = slideTimes
         self.whiteboard = whiteboard
         self.whiteboardFolder = whiteboardFolder
+        self.showWhiteboard = showWhiteboard
         self.captions = captions
+    }
+}
+
+extension PlaybackInfo {
+    /// Reads playback info. A cache written before `showWhiteboard` existed reads it as false.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            mp4URL: try container.decode(URL.self, forKey: .mp4URL),
+            frameSize: try container.decode(Size.self, forKey: .frameSize),
+            videoRect: try container.decodeIfPresent(Rect.self, forKey: .videoRect),
+            slidesRect: try container.decodeIfPresent(Rect.self, forKey: .slidesRect),
+            slideTimes: try container.decode([SlideTime].self, forKey: .slideTimes),
+            whiteboard: try container.decode([WhiteboardImage].self, forKey: .whiteboard),
+            whiteboardFolder: try container.decodeIfPresent(URL.self, forKey: .whiteboardFolder),
+            showWhiteboard: try container.decodeIfPresent(Bool.self, forKey: .showWhiteboard) ?? false,
+            captions: try container.decode([Caption].self, forKey: .captions)
+        )
     }
 }
 

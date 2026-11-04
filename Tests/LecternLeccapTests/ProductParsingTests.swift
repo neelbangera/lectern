@@ -50,6 +50,26 @@ import Testing
     #expect(info.whiteboardFolder == URL(string: "https://s3.amazonaws.com/leccap.example.invalid/media/testsitekey0000000/1700000000-000-O-c0-tok12345/"))
 }
 
+@Test func productReadsShowWhiteboardFromInfo() throws {
+    // Both fixtures say Leccap hides the whiteboard by default.
+    #expect(try parseProduct(fixtureData("product.json")).showWhiteboard == false)
+    #expect(try parseProduct(fixtureData("product-captions-pending.json")).showWhiteboard == false)
+}
+
+@Test func productShowsWhiteboardWhenLeccapSaysSo() throws {
+    let fixture = String(decoding: try fixtureData("product.json"), as: UTF8.self)
+    let shown = fixture.replacing("\"showWhiteboard\": false", with: "\"showWhiteboard\": true")
+    #expect(shown != fixture)
+    #expect(try parseProduct(Data(shown.utf8)).showWhiteboard)
+}
+
+@Test func productWithoutShowWhiteboardHidesIt() throws {
+    let fixture = String(decoding: try fixtureData("product.json"), as: UTF8.self)
+    let missing = fixture.replacing(/,\s*"showWhiteboard": false/, with: "")
+    #expect(missing != fixture)
+    #expect(try parseProduct(Data(missing.utf8)).showWhiteboard == false)
+}
+
 @Test func productKeepsCaptionsInOrderIncludingRepeats() throws {
     let info = try parseProduct(fixtureData("product.json"))
     #expect(info.captions.count == 7)

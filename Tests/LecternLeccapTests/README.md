@@ -6,7 +6,7 @@ Unit tests for `LecternLeccap`. See [../README.md](../README.md) for what each t
 | --- | --- |
 | `CanvasParsingTests.swift` | course list (code, id, trimmed term, `while(1);` prefix, sign-in page rejected), "Lecture Recordings" tab found or absent |
 | `SitePageParsingTests.swift` | site page title and recordings from `site-page-101.html` and `site-page-202.html`, `\/` escapes, brackets in titles, Detroit-time start, missing list throws |
-| `ProductParsingTests.swift` | MP4 URL, frame size, layout rectangles (only with `_present` 1), slide times, whiteboard from the writing-surface source, captions in order, pending captions, missing media throws |
+| `ProductParsingTests.swift` | MP4 URL, frame size, layout rectangles (only with `_present` 1), slide times, whiteboard from the writing-surface source, `showWhiteboard` from `info` (false when missing), captions in order, pending captions, missing media throws |
 | `SessionParsingTests.swift` | expiry from the Okta fixture and an Okta host; normal Leccap page and a mention of Okta in text are not expired |
 | `DiscoveryTests.swift` | a discovery pass over fakes: first contact and sitekey, naming and sections, a second pass with nothing new, a later pass with exactly one new recording, sequential paced requests, `statsURL` never requested, expiry stops the pass, a follow change during the pass, kept app fields, errors name the step not a URL |
 | `CanvasPagingTests.swift` | course list read over two pages (page 1 full, page 2 short) and combined; the page cap ends the pass with `unexpectedResponse` after exactly the cap's number of course-list requests |

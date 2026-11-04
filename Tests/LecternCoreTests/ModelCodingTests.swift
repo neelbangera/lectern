@@ -106,6 +106,7 @@ func transcriptStateRoundTrips(_ state: TranscriptState) throws {
             WhiteboardImage(file: "a1-1.jpg", seconds: 5),
         ],
         whiteboardFolder: URL(string: "https://media.example.invalid/fake/whiteboard/")!,
+        showWhiteboard: true,
         captions: [Caption(start: 0, end: 2.1, text: "Example caption.")]
     )
     #expect(try roundTrip(info) == info)
@@ -117,6 +118,21 @@ func transcriptStateRoundTrips(_ state: TranscriptState) throws {
         frameSize: Size(width: 1920, height: 800)
     )
     #expect(try roundTrip(info) == info)
+}
+
+@Test func playbackInfoCachedBeforeShowWhiteboardReadsAsHidden() throws {
+    let info = PlaybackInfo(
+        mp4URL: URL(string: "https://media.example.invalid/fake/recording.mp4")!,
+        frameSize: Size(width: 1920, height: 800),
+        showWhiteboard: true
+    )
+    // The cache rows written before this field had no key for it.
+    var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(info)) as? [String: Any])
+    object["showWhiteboard"] = nil
+    let cached = try JSONDecoder().decode(PlaybackInfo.self, from: JSONSerialization.data(withJSONObject: object))
+    var expected = info
+    expected.showWhiteboard = false
+    #expect(cached == expected)
 }
 
 @Test func transcriptSegmentRoundTrips() throws {
