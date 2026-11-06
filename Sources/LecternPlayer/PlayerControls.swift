@@ -1,6 +1,7 @@
+import AppKit
 import SwiftUI
 
-/// Play, skip, seek, speed, and panel toggles, with the keyboard shortcuts on the same buttons.
+/// Play, skip, seek, speed, volume, focus, and panel toggles, with the keyboard shortcuts on the same buttons.
 struct PlayerControls: View {
     /// Seconds moved by the skip buttons and arrow keys.
     private static let skip = 10.0
@@ -8,6 +9,8 @@ struct PlayerControls: View {
     let model: PlayerModel
     /// The seek bar's position while it's being dragged.
     @State private var dragPosition: Double?
+    /// Whether the volume popover is open.
+    @State private var showsVolume = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -36,7 +39,11 @@ struct PlayerControls: View {
                 }
             }
             .fixedSize()
-            .background(speedKeys)
+            .background(hiddenKeys)
+
+            Button("Volume", systemImage: volumeIcon) { showsVolume.toggle() }
+                .popover(isPresented: $showsVolume) { volumeControl }
+                .help("Volume (M mutes)")
 
             Toggle("Captions", systemImage: "captions.bubble", isOn: Bindable(model).captionStyle.isOn)
                 .toggleStyle(.button)
@@ -45,9 +52,16 @@ struct PlayerControls: View {
                 .help("Show captions (C)")
             captionMenu
 
+            Toggle("Focus", systemImage: "viewfinder", isOn: focusBinding)
+                .toggleStyle(.button)
+                .keyboardShortcut(plainKey("f"))
+                .disabled(!model.canFocus)
+                .help("Show only the big panel (F). Leaving focus restores the layout.")
+
             Toggle("Transcript", systemImage: "sidebar.right", isOn: Bindable(model).showsTranscript)
                 .toggleStyle(.button)
                 .keyboardShortcut(plainKey("t"))
+                .disabled(model.isFocused)
                 .help("Show the transcript (T)")
             // Hidden: only its shortcut is needed, to open the transcript with the cursor in its search field.
             Button("Search Transcript", action: model.requestSearch)
@@ -60,7 +74,7 @@ struct PlayerControls: View {
                 Toggle(panel.title, isOn: visibility(of: panel))
                     .toggleStyle(.button)
                     .keyboardShortcut(plainKey(KeyEquivalent(Character(String(number + 1)))))
-                    .disabled(!model.availablePanels.contains(panel))
+                    .disabled(model.isFocused || !model.availablePanels.contains(panel))
             }
         }
         .labelStyle(.iconOnly)
@@ -106,13 +120,43 @@ struct PlayerControls: View {
         model.isTypingSearch ? nil : KeyboardShortcut(key, modifiers: [])
     }
 
-    /// Hidden: `<` slows the speed down a step and `>` speeds it up, clamped at the ends. Both keys are typed with Shift.
-    private var speedKeys: some View {
+    /// The speaker's popover: mute and a volume slider.
+    private var volumeControl: some View {
+        HStack(spacing: 10) {
+            Button(model.isMuted ? "Unmute" : "Mute", systemImage: volumeIcon) { model.toggleMute() }
+                .help("Mute (M)")
+            Slider(value: volumeBinding, in: 0...1)
+                .frame(width: 160)
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .padding(12)
+    }
+
+    /// The speaker icon for the sound's state, crossed out when muted or at zero.
+    private var volumeIcon: String {
+        model.isMuted || model.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill"
+    }
+
+    private var volumeBinding: Binding<Float> {
+        Binding(get: { model.volume }, set: { model.setVolume($0) })
+    }
+
+    private var focusBinding: Binding<Bool> {
+        Binding(get: { model.isFocused }, set: { _ in model.toggleFocus() })
+    }
+
+    /// Hidden: `<` slows the speed down a step and `>` speeds it up, clamped at the ends. Both keys are typed with Shift. `m` mutes, and ⌃⌘F toggles full screen.
+    private var hiddenKeys: some View {
         Group {
             Button("Slower") { model.setSpeed(PlayerModel.speed(after: model.speed, steppingBy: -1)) }
                 .keyboardShortcut(plainKey("<"))
             Button("Faster") { model.setSpeed(PlayerModel.speed(after: model.speed, steppingBy: 1)) }
                 .keyboardShortcut(plainKey(">"))
+            Button("Mute") { model.toggleMute() }
+                .keyboardShortcut(plainKey("m"))
+            Button("Full Screen") { NSApp.keyWindow?.toggleFullScreen(nil) }
+                .keyboardShortcut("f", modifiers: [.control, .command])
         }
         .frame(width: 0, height: 0)
         .opacity(0)

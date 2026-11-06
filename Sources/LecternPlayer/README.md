@@ -44,8 +44,8 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | File | What it holds |
 | --- | --- |
 | `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions |
-| `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls; `nextMatch`, the pure rule that picks the next or previous search match and wraps at both ends |
-| `PlayerMemory.swift` | `PlayerMemory`: a course's saved layout, a recording's saved position, and the shared caption style, in UserDefaults |
+| `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls, volume and mute, and focus (`frames(in:)` derives a one-panel layout from a copy, so the saved layout never changes); `nextMatch`, the pure rule that picks the next or previous search match and wraps at both ends |
+| `PlayerMemory.swift` | `PlayerMemory`: a course's saved layout, a recording's saved position, the shared caption style, and the shared volume, in UserDefaults |
 | `WatchHistory.swift` | `WatchHistory`, `WatchStatus`: saved positions and watched marks; unwatched under 30 s, watched within 5 minutes of the end (half way for clips under 10 minutes) or when marked. The library reads it |
 | `CaptionStyle.swift` | `CaptionStyle` (Codable): caption on/off, size, font, bold, color, background, position |
 | `PlayerLayout.swift` | `PanelKind`, `PlayerLayout` (Codable, saved by `PlayerMemory`), and the frame math |
@@ -53,7 +53,7 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | `CroppedVideoView.swift` | One crop: a full-frame `AVPlayerLayer` inside a clipping layer |
 | `WhiteboardStore.swift` | Loads, prefetches, and caches the whiteboard images |
 | `TranscriptPanel.swift` | Transcript sidebar: search with next and previous match, copy or save, highlighted, clickable, auto-scrolling lines, and "Back to current line" |
-| `PlayerControls.swift` | Buttons, seek bar, speed, and panel toggles, with their shortcuts |
+| `PlayerControls.swift` | Buttons, seek bar, speed, the volume popover (`M` mutes), focus (`F`), and panel toggles, with their shortcuts; ⌃⌘F toggles full screen |
 | `PlaybackTimeline.swift` | Time lookup and clock text |
 
 See

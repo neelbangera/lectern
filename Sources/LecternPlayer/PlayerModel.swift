@@ -58,6 +58,10 @@ public final class PlayerModel {
     public private(set) var speed: Float = 1
     /// The speed shown over the video just after a change, such as "1.75×", or nil once it has faded.
     private(set) var speedNote: String?
+    /// The volume, from 0 to 1. A change is saved for every recording when the model has a memory.
+    public private(set) var volume: Float = 1
+    /// Whether the sound is muted. The volume is kept under mute, so unmuting returns to it. Mute isn't saved.
+    public private(set) var isMuted = false
     /// Whether the transcript sidebar is open. Closed by default; the choice is saved for every recording when the model has a memory.
     public var showsTranscript = false {
         didSet { memory?.save(showsTranscript: showsTranscript) }
@@ -66,14 +70,22 @@ public final class PlayerModel {
     var isTypingSearch = false
     /// Bumped to open the transcript and put the cursor in its search field.
     private(set) var searchRequest = 0
+    /// The panel that focus mode shows alone, or nil when focus mode is off. Focus is never saved, so leaving it restores the layout as it was.
+    public private(set) var focusedPanel: PanelKind? {
+        didSet { clockChanged(currentTime) }
+    }
+
+    /// Whether focus mode is on: only the big panel shows, with no transcript.
+    public var isFocused: Bool { focusedPanel != nil }
 
     /// Whether and how captions show on the big panel. A change is saved for every recording when the model has a memory.
     public var captionStyle = CaptionStyle() {
         didSet { memory?.save(captionStyle: captionStyle) }
     }
 
-    /// Opens the transcript and asks it to focus its search field.
+    /// Opens the transcript and asks it to focus its search field. Leaves focus mode, which hides the transcript.
     func requestSearch() {
+        focusedPanel = nil
         showsTranscript = true
         searchRequest += 1
     }
@@ -157,6 +169,9 @@ public final class PlayerModel {
         resumeAt = memory?.savedPosition()
         speed = memory?.savedSpeed() ?? 1
         player.defaultRate = speed
+        // The volume is saved for every recording. Restoring it doesn't save it again.
+        volume = memory?.savedVolume().map { min(max($0, 0), 1) } ?? 1
+        player.volume = volume
         clockChanged(resumeAt ?? 0)
     }
 
@@ -167,6 +182,35 @@ public final class PlayerModel {
         if regions.slides != nil { panels.insert(.slides) }
         if !whiteboardTimes.isEmpty { panels.insert(.whiteboard) }
         return panels
+    }
+
+    /// The panel focus mode would show: the big one, or the first panel the recording has when the big one is missing. Nil when the recording has no panels.
+    private var bigPanel: PanelKind? {
+        if availablePanels.contains(layout.big) { return layout.big }
+        return PanelKind.allCases.first { availablePanels.contains($0) }
+    }
+
+    /// Whether focus mode can be turned on. A recording with no panels has nothing to focus.
+    public var canFocus: Bool { bigPanel != nil }
+
+    /// Turns focus mode on, showing only the big panel, or turns it off. The saved layout is never changed, so turning it off restores the layout as it was.
+    public func toggleFocus() {
+        if isFocused {
+            focusedPanel = nil
+        } else {
+            focusedPanel = bigPanel
+        }
+    }
+
+    /// The panels as they're shown now. In focus mode that's the focused panel alone, full size, with no transcript. Otherwise it's the layout.
+    func frames(in size: CGSize) -> PlayerFrames {
+        guard let focusedPanel else {
+            return layout.frames(in: size, available: availablePanels, showsTranscript: showsTranscript)
+        }
+        var focused = layout
+        focused.big = focusedPanel
+        focused.visible = [focusedPanel]
+        return focused.frames(in: size, available: [focusedPanel], showsTranscript: false)
     }
 
     /// Plays or pauses. Playing from the very end starts over.
@@ -211,6 +255,23 @@ public final class PlayerModel {
         if changed {
             showSpeedNote()
         }
+    }
+
+    /// Sets the volume from 0 to 1, clamped, and saves it for every recording. A volume above zero unmutes.
+    public func setVolume(_ newVolume: Float) {
+        volume = min(max(newVolume, 0), 1)
+        player.volume = volume
+        if volume > 0 {
+            isMuted = false
+            player.isMuted = false
+        }
+        memory?.save(volume: volume)
+    }
+
+    /// Mutes or unmutes the sound. The volume is kept, and mute isn't saved.
+    public func toggleMute() {
+        isMuted.toggle()
+        player.isMuted = isMuted
     }
 
     /// Shows the speed over the video, and hides it again after a moment.
@@ -304,6 +365,12 @@ public final class PlayerModel {
         memory?.save(position: resumeAt ?? currentTime, duration: duration)
     }
 
+    /// Whether the whiteboard is on screen now: alone in focus mode, or shown in the layout.
+    private var showsWhiteboard: Bool {
+        if let focusedPanel { return focusedPanel == .whiteboard }
+        return layout.visible.contains(.whiteboard)
+    }
+
     /// Moves the transcript and whiteboard to a time. Observers only hear about real changes.
     private func clockChanged(_ seconds: Double) {
         guard seconds.isFinite else { return }
@@ -313,7 +380,7 @@ public final class PlayerModel {
             currentSegment = segment
         }
         // A hidden whiteboard downloads nothing. It catches up when it's shown.
-        guard layout.visible.contains(.whiteboard) else { return }
+        guard showsWhiteboard else { return }
         let image = lastIndex(atOrBefore: seconds, in: whiteboardTimes)
         if image != currentWhiteboard {
             currentWhiteboard = image

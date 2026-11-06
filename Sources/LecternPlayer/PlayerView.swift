@@ -45,7 +45,7 @@ public struct PlayerView: View {
     }
 
     private func arrangement(in size: CGSize) -> some View {
-        let frames = model.layout.frames(in: size, available: model.availablePanels, showsTranscript: model.showsTranscript)
+        let frames = model.frames(in: size)
         // Everything keeps its place in this ZStack, so a swap moves panels without rebuilding their video layers.
         return ZStack(alignment: .topLeading) {
             ForEach(PanelKind.allCases) { kind in

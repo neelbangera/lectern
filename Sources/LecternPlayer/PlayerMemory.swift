@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the player remembers for one recording, in UserDefaults: its course's layout and playback speed, which every recording of the course shares, the recording's playback position, and the caption style, which every recording shares.
+/// What the player remembers for one recording, in UserDefaults: its course's layout and playback speed, which every recording of the course shares, the recording's playback position, the caption style, and the volume, which every recording shares.
 // UserDefaults is thread-safe, so the struct can be passed between actors.
 public struct PlayerMemory: @unchecked Sendable {
     /// The layout's key prefix; the course id follows it. Positions are kept by `WatchHistory`.
@@ -11,6 +11,8 @@ public struct PlayerMemory: @unchecked Sendable {
     private static let captionStyleKey = "playerCaptionStyle"
     /// Whether the transcript sidebar is open. One choice covers every course.
     private static let showsTranscriptKey = "playerShowsTranscript"
+    /// The volume's key. One volume covers every course.
+    private static let volumeKey = "playerVolume"
 
     private let defaults: UserDefaults
     private let courseID: Int
@@ -73,6 +75,17 @@ public struct PlayerMemory: @unchecked Sendable {
     /// Saves whether the transcript is open, for every recording.
     func save(showsTranscript: Bool) {
         defaults.set(showsTranscript, forKey: Self.showsTranscriptKey)
+    }
+
+    /// The volume the viewer last chose, from 0 to 1, or nil when none is saved.
+    func savedVolume() -> Float? {
+        guard defaults.object(forKey: Self.volumeKey) != nil else { return nil }
+        return Float(defaults.double(forKey: Self.volumeKey))
+    }
+
+    /// Saves the volume for every recording.
+    func save(volume: Float) {
+        defaults.set(Double(volume), forKey: Self.volumeKey)
     }
 
     /// The playback position saved for the recording, in seconds, or nil when none is saved.
