@@ -10,11 +10,12 @@ struct LecternApp: App {
         WindowGroup("Lectern", id: "main") {
             RootView()
                 .environment(app)
-                .environment(playerWindow)
                 #if DEBUG
                 .task { await DevelopmentSessionCheck.runIfRequested(session: app.environment.umich) }
                 .modifier(DevelopmentPlayerLaunch())
                 #endif
+                // After the Dev modifier, which reads it too.
+                .environment(playerWindow)
         }
         #if DEBUG
         .commands { DevelopmentCommands(app: app, playerWindow: playerWindow) }
