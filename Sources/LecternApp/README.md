@@ -27,7 +27,7 @@ with fake sample courses and no background work (below).
 | `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; `GoogleWebSession` and the debug `DevelopmentDriveCheck`; `UMichWebSession`'s conformance; unavailable stand-ins for real runs |
 | `RootView.swift` | Banners above whichever screen the phase shows |
 | `AppBanner.swift` | `AppBanner` (which banners apply) and `BannerView` |
-| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, watch status, length, section, hidden, kind, and unwatched filters, newest first; `durationText`, `timeLeftText` (at 1×), `lengthLabel`, and `unwatchedCount` for the row captions and sidebar badges; `nextToWatch` for Play Next and the player's Next card |
+| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, watch status, length, section, hidden, kind, and unwatched filters, newest first, each row carrying its course's saved playback speed (`savedSpeed`, read from `defaults`); `durationText`, `timeLeftText` (at 1×, plus the faster time at a saved speed other than 1×), `lengthLabel`, and `unwatchedCount` for the row captions and sidebar badges; `nextToWatch` for Play Next and the player's Next card |
 | `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the filters, unwatched counts, the sidebar's per-course unwatched count (visible recordings only), mark watched, hide, and rename |
 | `LibraryCalendar.swift` | Month-grid logic for the calendar: the days of a month in whole weeks, recordings grouped by local day, short names such as `Lecture 16` |
 | `LibraryCalendarView.swift` | The library as a month calendar: each recording on its day, with its course's colour and number when several courses share it, marked unwatched, started, or watched; click to open, right-click for the list's menu, ⌘← and ⌘→ change month |
@@ -60,7 +60,9 @@ with fake sample courses and no background work (below).
   standard names, transcript state, and a watch mark (blue dot unwatched, ring
   started, check watched), with a count of unwatched lectures and discussions.
   Each row shows its length (`1 h 18 min`), and a started one adds its time
-  left at 1× (`· 39 min left`). Each sidebar course shows its unwatched count
+  left at 1× (`· 39 min left`). When the course has a saved playback speed
+  other than 1×, the started row adds the faster time (`· 39 min left · 20 at 2×`).
+  Each sidebar course shows its unwatched count
   as a badge, and the sidebar loads every followed course so the counts are
   complete.
   Toolbar: All/Lectures/Discussions, Unwatched only, Show hidden, Show all
