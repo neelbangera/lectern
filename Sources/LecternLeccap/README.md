@@ -9,7 +9,7 @@ in `Parsing/`; the session is in `Session/`.
 
 - **Session:** a persistent `WKWebsiteDataStore` shared by the visible
   sign-in view (Canvas login, Okta and Duo) and a hidden worker `WKWebView`,
-  with session-only cookies kept in the Keychain. See `Session/README.md`.
+  with session-only cookies kept in a private file. See `Session/README.md`.
 - **Request path:** Leccap calls run inside the hidden WebView via
   `callAsyncJavaScript` + `fetch`, because Leccap sits behind Cloudflare.
   `URLSession` with copied cookies also passed on 2026-11-02, but isn't used.

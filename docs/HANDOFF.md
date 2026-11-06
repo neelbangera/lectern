@@ -149,9 +149,11 @@ Card status and each card's known gaps are in
 - **Worker notes:** tell workers to finish and commit in the foreground, and
   run `swift build --build-tests` then `swift test --skip-build`. The Mac's
   sleep stalls long test runs.
-- **Launching the app from a script:** a rebuilt app can block at launch on a
-  Keychain dialog, because its ad hoc signature changes. Set `LECTERN_DEV_HOME`
-  for checks that don't need the real sessions. Real responses can differ from
+- **Launching the app from a script:** sign-ins live in files under
+  `Application Support/Lectern/credentials/`, not the Keychain, because the
+  Keychain prompted after every ad hoc rebuild (a self-signed certificate
+  doesn't help: without an Apple Team ID macOS still keys access by cdhash).
+  Set `LECTERN_DEV_HOME` for checks that don't need the real sessions. Real responses can differ from
   the fixtures, so run new parsing on `media/` captures.
 
 ## Owner preferences

@@ -1,50 +1,38 @@
 import AppKit
 import AuthenticationServices
 import Foundation
-import Security
 
-/// Keychain service for the Google tokens.
-private let keychainService = "com.neelbangera.lectern.google-drive"
-/// Keychain account for the Google tokens.
-private let keychainAccount = "oauth-tokens"
+/// Keeps the Google tokens in a file only the owner can read. A file, not the Keychain: the app is signed without an Apple Team ID, so the Keychain asks again after every rebuild.
+public struct GoogleTokenFile: GoogleTokenStore {
+    /// The file holding the tokens.
+    public let file: URL
 
-/// Keeps the Google tokens in the Keychain.
-public struct GoogleTokenKeychain: GoogleTokenStore {
-    /// Creates the store.
-    public init() {}
+    /// Uses `credentials/google-drive.json` in Lectern's Application Support folder.
+    public init(
+        file: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Lectern/credentials/google-drive.json")
+    ) {
+        self.file = file
+    }
 
     public func load() -> GoogleTokens? {
-        var query = baseQuery
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else {
-            return nil
-        }
+        guard let data = try? Data(contentsOf: file) else { return nil }
         return try? JSONDecoder().decode(GoogleTokens.self, from: data)
     }
 
     /// A failed save is dropped, and the next launch signs in again.
     public func save(_ tokens: GoogleTokens) {
         guard let data = try? JSONEncoder().encode(tokens) else { return }
-        let update = [kSecValueData as String: data] as CFDictionary
-        if SecItemUpdate(baseQuery as CFDictionary, update) == errSecItemNotFound {
-            var item = baseQuery
-            item[kSecValueData as String] = data
-            SecItemAdd(item as CFDictionary, nil)
-        }
+        let manager = FileManager.default
+        let folder = file.deletingLastPathComponent()
+        try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        guard (try? data.write(to: file, options: .atomic)) != nil else { return }
+        try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
 
     public func delete() {
-        SecItemDelete(baseQuery as CFDictionary)
-    }
-
-    private var baseQuery: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
-        ]
+        try? FileManager.default.removeItem(at: file)
     }
 }
 

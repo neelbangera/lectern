@@ -1,11 +1,14 @@
 import Foundation
 
-/// What the player remembers for one recording, in UserDefaults: its course's layout, which every recording of the course shares, and the recording's playback position.
+/// What the player remembers for one recording, in UserDefaults: its course's layout, which every recording of the course shares, the recording's playback position, and the caption style, which every recording shares.
 // UserDefaults is thread-safe, so the struct can be passed between actors.
 public struct PlayerMemory: @unchecked Sendable {
-    /// The UserDefaults key prefixes. The course or recording id follows each one.
+    /// The layout's key prefix; the course id follows it. Positions are kept by `WatchHistory`.
     private static let layoutKey = "playerLayout.course."
-    private static let positionKey = "playerPosition.recording."
+    /// The caption style's key. One style covers every course.
+    private static let captionStyleKey = "playerCaptionStyle"
+    /// Whether the transcript sidebar is open. One choice covers every course.
+    private static let showsTranscriptKey = "playerShowsTranscript"
 
     private let defaults: UserDefaults
     private let courseID: Int
@@ -30,13 +33,35 @@ public struct PlayerMemory: @unchecked Sendable {
         defaults.set(data, forKey: Self.layoutKey + "\(courseID)")
     }
 
-    /// The playback position saved for the recording, in seconds, or nil when none is saved.
-    func savedPosition() -> Double? {
-        defaults.object(forKey: Self.positionKey + "\(recordingID)") as? Double
+    /// The saved caption style, or nil when none is saved or it can't be read.
+    func savedCaptionStyle() -> CaptionStyle? {
+        guard let data = defaults.data(forKey: Self.captionStyleKey) else { return nil }
+        return try? JSONDecoder().decode(CaptionStyle.self, from: data)
     }
 
-    /// Saves the recording's playback position in seconds.
-    func save(position: Double) {
-        defaults.set(position, forKey: Self.positionKey + "\(recordingID)")
+    /// Saves the caption style for every recording.
+    func save(captionStyle: CaptionStyle) {
+        guard let data = try? JSONEncoder().encode(captionStyle) else { return }
+        defaults.set(data, forKey: Self.captionStyleKey)
+    }
+
+    /// Whether the viewer left the transcript open, or nil when they never chose.
+    func savedShowsTranscript() -> Bool? {
+        defaults.object(forKey: Self.showsTranscriptKey) as? Bool
+    }
+
+    /// Saves whether the transcript is open, for every recording.
+    func save(showsTranscript: Bool) {
+        defaults.set(showsTranscript, forKey: Self.showsTranscriptKey)
+    }
+
+    /// The playback position saved for the recording, in seconds, or nil when none is saved.
+    func savedPosition() -> Double? {
+        WatchHistory(defaults: defaults).position(recordingID: recordingID)
+    }
+
+    /// Saves the recording's playback position in seconds, marking it watched near the end of `duration`.
+    func save(position: Double, duration: TimeInterval) {
+        WatchHistory(defaults: defaults).save(position: position, recordingID: recordingID, duration: duration)
     }
 }

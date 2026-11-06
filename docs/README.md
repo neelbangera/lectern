@@ -12,4 +12,5 @@
 | [PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md) | Brief for milestone M1, the player prototype |
 | [PLAYER_NOTES.md](PLAYER_NOTES.md) | Player measurements, what's checked by eye, and open playback problems |
 | [TRANSCRIPTION.md](TRANSCRIPTION.md) | Transcript decision, cleanup, benchmark summary |
+| [UI_BACKLOG.md](UI_BACKLOG.md) | Usability and look improvements to build later (course colours, vim keys, play next) |
 | [COURSE_REPO.md](COURSE_REPO.md) | The `lectern-library` GitHub repository: layout and publishing |

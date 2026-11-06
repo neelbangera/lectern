@@ -8,7 +8,7 @@ Google sign-in and the read-only Drive client. Setup and scope choice:
 | [GoogleOAuth.swift](GoogleOAuth.swift) | `GoogleError`, `GoogleOAuthClient` (URLs and token requests), PKCE, redirect parsing, token types |
 | [GoogleAuthorizer.swift](GoogleAuthorizer.swift) | `GoogleAuthorizer` actor (sign-in, refresh, sign-out) and the protocols it takes: `GoogleTransport`, `GoogleTokenStore`, `GoogleWebSignIn` |
 | [GoogleDriveClient.swift](GoogleDriveClient.swift) | `GoogleDriveClient`, which implements `DriveClient` and adds `folders()` and `metadata(fileID:)` |
-| [GoogleSystemServices.swift](GoogleSystemServices.swift) | The real services: Keychain store, `URLSession` transport, `ASWebAuthenticationSession` sign-in |
+| [GoogleSystemServices.swift](GoogleSystemServices.swift) | The real services: token file (`GoogleTokenFile`), `URLSession` transport, `ASWebAuthenticationSession` sign-in |
 
 ## Rules
 

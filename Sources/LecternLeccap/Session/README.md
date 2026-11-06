@@ -9,16 +9,18 @@ and Cloudflare").
 | `UMichWebSession.swift` | `UMichWebSession`: the persistent data store, sign-in, sign-out, restoring and saving cookies; `UMichSignInError` |
 | `SignInWindow.swift` | The visible window: opens Canvas, finishes when `/api/v1/users/self` answers 200 |
 | `LeccapWebFetcher.swift` | `LeccapWebFetcher`, the real `LeccapSessionFetcher`, and its pure rules |
-| `SessionCookieVault.swift` | `SessionCookieVault`: session-only cookies in the Keychain |
+| `SessionCookieVault.swift` | `SessionCookieVault`: session-only cookies in a private file |
 
 This is the one place outside `LecternApp` that draws a window, because the
 sign-in view shares the fetcher's data store.
 
 ## Rules
 
-- **Cookies in the Keychain.** Canvas and Okta hold the login in session-only
+- **Cookies in a private file.** Canvas and Okta hold the login in session-only
   cookies, which WebKit drops on quit, so the persistent data store alone
-  doesn't survive a relaunch. They are copied to the Keychain a second after
+  doesn't survive a relaunch. They are copied to
+  `~/Library/Application Support/Lectern/credentials/umich-session.plist` (folder 0700, file
+  0600) a second after
   they change and restored before the first request. Sign-out deletes them.
   The password never passes through Lectern.
 - **Signed-in flag.** `isSignedIn` needs the saved flag and saved cookies. It
@@ -54,5 +56,5 @@ sign-in view shares the fetcher's data store.
 ## Tests
 
 `Tests/LecternLeccapTests/WebFetcherRulesTests.swift` covers the pure rules and
-cookie encoding. The web views and Keychain need the real app; run a debug build
+cookie encoding. The web views need the real app; run a debug build
 with `LECTERN_DEV_SESSION_CHECK=1` (see `Sources/LecternApp/README.md`).

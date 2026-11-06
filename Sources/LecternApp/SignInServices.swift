@@ -76,7 +76,7 @@ final class GoogleWebSession: GoogleDriveSession {
     let drive: GoogleDriveClient
 
     init() {
-        let store = GoogleTokenKeychain()
+        let store = GoogleTokenFile()
         let transport = URLSessionGoogleTransport()
         let clientID = Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String
         authorizer = GoogleAuthorizer(

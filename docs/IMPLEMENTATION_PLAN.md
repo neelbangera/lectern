@@ -195,7 +195,8 @@ app's `Pipeline` actor runs its cycle while the app is open, not through
 
 - **Google sign-in:** OAuth 2.0 with PKCE via `ASWebAuthenticationSession`
   (or a loopback redirect on `127.0.0.1` if a custom URL scheme is awkward
-  without Xcode). Tokens in the Keychain. Needs a Google Cloud project with
+  without Xcode). Tokens in a private file
+  (not the Keychain, which prompts after every ad hoc rebuild). Needs a Google Cloud project with
   the Drive API and a desktop or iOS/macOS client id (setup steps in
   `docs/SETUP.md`).
 - **Scope:** narrowest that can read the instructor's shared folders, likely

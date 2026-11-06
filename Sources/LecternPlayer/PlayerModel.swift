@@ -43,6 +43,50 @@ public final class PlayerModel {
     public private(set) var currentSegment: Int?
     /// The chosen playback speed.
     public private(set) var speed: Float = 1
+    /// Whether the transcript sidebar is open. Closed by default; the choice is saved for every recording when the model has a memory.
+    public var showsTranscript = false {
+        didSet { memory?.save(showsTranscript: showsTranscript) }
+    }
+    /// Whether the transcript's search field has the cursor, so single-key shortcuts stay out of the way of typing.
+    var isTypingSearch = false
+    /// Bumped to open the transcript and put the cursor in its search field.
+    private(set) var searchRequest = 0
+
+    /// Whether and how captions show on the big panel. A change is saved for every recording when the model has a memory.
+    public var captionStyle = CaptionStyle() {
+        didSet { memory?.save(captionStyle: captionStyle) }
+    }
+
+    /// Opens the transcript and asks it to focus its search field.
+    func requestSearch() {
+        showsTranscript = true
+        searchRequest += 1
+    }
+
+    /// The whole transcript as plain text, one `[4:05] words` line per segment, under the title.
+    var transcriptText: String {
+        let lines = transcript.map { "[\(clockText($0.start))] \($0.text)" }
+        return ([title, ""] + lines).joined(separator: "\n") + "\n"
+    }
+
+    /// Indices of the segments whose text contains `query`, ignoring case and accents. Blank text matches nothing.
+    func segments(matching query: String) -> [Int] {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return [] }
+        return transcript.indices.filter {
+            transcript[$0].text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+    }
+
+    /// The words spoken at the current time, for the captions. Nil when captions are off or nobody is speaking.
+    var caption: String? {
+        guard captionStyle.isOn, let currentSegment else { return nil }
+        let segment = transcript[currentSegment]
+        // A segment without an end runs until the next one starts.
+        let next = transcript.indices.contains(currentSegment + 1) ? transcript[currentSegment + 1].start : nil
+        guard let end = segment.end ?? next else { return segment.text }
+        return currentTime < end ? segment.text : nil
+    }
 
     let regions: PanelRegions
     let whiteboard: WhiteboardStore
@@ -91,6 +135,8 @@ public final class PlayerModel {
         if saved == nil, !info.showWhiteboard {
             layout.visible.remove(.whiteboard)
         }
+        captionStyle = memory?.savedCaptionStyle() ?? CaptionStyle()
+        showsTranscript = memory?.savedShowsTranscript() ?? false
         resumeAt = memory?.savedPosition()
         clockChanged(resumeAt ?? 0)
     }
@@ -219,7 +265,7 @@ public final class PlayerModel {
 
     /// Saves where playback is, so the recording opens here next time. A saved position the video hasn't reached yet is still the one to keep.
     private func rememberPosition() {
-        memory?.save(position: resumeAt ?? currentTime)
+        memory?.save(position: resumeAt ?? currentTime, duration: duration)
     }
 
     /// Moves the transcript and whiteboard to a time. Observers only hear about real changes.

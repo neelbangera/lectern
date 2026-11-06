@@ -1,24 +1,48 @@
 import LecternCore
+import LecternPlayer
 import SwiftUI
 
-/// The library window: followed courses on the left, the chosen course's recordings on the right.
+/// What the sidebar has chosen: every followed course together, or one.
+enum LibrarySelection: Hashable {
+    case allCourses
+    case course(Int)
+}
+
+/// The library window: All Courses and the followed courses on the left, their recordings on the right.
 struct LibraryView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
-    @State private var selectedCourseID: Int?
+    @State private var selection: LibrarySelection? = .allCourses
     /// The recording being renamed, while its sheet is open.
     @State private var renaming: LibraryRow?
+    /// The selected recordings, so several can be marked watched at once.
+    @State private var selectedRows: Set<Int> = []
+    /// Whether recordings show as a list or on a month calendar. Remembered between launches.
+    @AppStorage("libraryShowsCalendar") private var showsCalendar = false
 
     var body: some View {
         @Bindable var library = app.library
         NavigationSplitView {
-            List(selection: $selectedCourseID) {
+            List(selection: $selection) {
+                if app.followedCourses.count > 1 {
+                    Label("All Courses", systemImage: "square.stack")
+                        .font(.headline)
+                        .tag(LibrarySelection.allCourses)
+                }
                 ForEach(app.followedCourses, id: \.id) { course in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(course.code).font(.headline)
-                        Text(course.term).font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        Circle().fill(courseColor(course.id)).frame(width: 8, height: 8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(course.code).font(.headline)
+                            Text(course.term).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
-                    .tag(course.id)
+                    .tag(LibrarySelection.course(course.id))
+                    .contextMenu {
+                        Picker("Colour", selection: colorBinding(course.id)) {
+                            ForEach(CourseColor.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
                 }
             }
             .navigationSplitViewColumnWidth(min: 170, ideal: 200)
@@ -26,21 +50,46 @@ struct LibraryView: View {
             detail
         }
         .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Picker("View", selection: $showsCalendar) {
+                    Label("List", systemImage: "list.bullet").tag(false)
+                    Label("Calendar", systemImage: "calendar").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .help("Show recordings as a list or on a calendar")
+            }
+            ToolbarItem(placement: .principal) {
+                Picker("Show", selection: $library.kindFilter) {
+                    Text("All").tag(RecordingKind?.none)
+                    Text("Lectures").tag(RecordingKind?.some(.lecture))
+                    Text("Discussions").tag(RecordingKind?.some(.discussion))
+                }
+                .pickerStyle(.segmented)
+                .help("Show only lectures or only discussions")
+            }
             ToolbarItemGroup {
                 Button("Check Now", systemImage: "arrow.clockwise") { app.refresh() }
                     .help("Check for new recordings, captions, and slides")
+                // Checkboxes, because the toolbar's default button style barely shows whether a toggle is on.
+                Toggle("Unwatched only", isOn: $library.unwatchedOnly)
+                    .toggleStyle(.checkbox)
+                    .help("Hide recordings you've finished")
                 Toggle("Show hidden", isOn: $library.showHidden)
+                    .toggleStyle(.checkbox)
                 Toggle("Show all sections", isOn: $library.showAllSections)
+                    .toggleStyle(.checkbox)
+                    .help("Show every discussion section, not only the one chosen in Settings")
             }
         }
-        .onAppear {
-            if selectedCourseID == nil {
-                selectedCourseID = app.followedCourses.first?.id
-            }
+        .task(id: LoadKey(selection: selection, followed: app.followedCourses.map(\.id))) {
+            let ids = shownCourses.map(\.id)
+            guard !ids.isEmpty else { return }
+            selectedRows = []
+            await library.load(courseIDs: ids)
         }
-        .task(id: selectedCourseID) {
-            guard let selectedCourseID else { return }
-            await library.load(courseID: selectedCourseID)
+        // The player saves positions in the same defaults; this catches them when it pauses or closes.
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            library.watchPositionsChanged()
         }
         .sheet(item: $renaming) { row in
             RenameSheet(
@@ -54,7 +103,28 @@ struct LibraryView: View {
         }
     }
 
-    /// The selected course's recordings. A prompt shows when no course is followed or none is selected.
+    /// The courses on show: all followed ones, or the one chosen. A single followed course is shown on its own.
+    private var shownCourses: [Course] {
+        switch selection {
+        case .course(let id): app.followedCourses.filter { $0.id == id }
+        case .allCourses, nil: app.followedCourses
+        }
+    }
+
+    /// Each course's colour, as the owner chose it or as it was first given.
+    private func courseColor(_ courseID: Int) -> Color {
+        app.courseColor(courseID)
+    }
+
+    /// A course's saved colour, for its menu.
+    private func colorBinding(_ courseID: Int) -> Binding<CourseColor> {
+        Binding(
+            get: { app.courseColors[courseID] ?? CourseColor.allCases[0] },
+            set: { app.setCourseColor($0, courseID: courseID) }
+        )
+    }
+
+    /// The recordings of the courses on show. A prompt shows when no course is followed.
     @ViewBuilder private var detail: some View {
         if app.followedCourses.isEmpty {
             ContentUnavailableView(
@@ -62,30 +132,40 @@ struct LibraryView: View {
                 systemImage: "books.vertical",
                 description: Text("Follow a course in Settings to see its recordings.")
             )
-        } else if let course = app.followedCourses.first(where: { $0.id == selectedCourseID }) {
-            let rows = app.library.rows(for: course)
+        } else if !shownCourses.isEmpty {
+            let courses = shownCourses
+            let rows = app.library.rows(for: courses)
             VStack(alignment: .leading, spacing: 0) {
                 if let message = app.library.errorMessage {
                     Text(message).foregroundStyle(.red).padding(10)
                 }
-                if rows.isEmpty {
+                unwatchedSummary(courses)
+                if showsCalendar {
+                    // An empty month still shows, so the calendar can be paged through.
+                    LibraryCalendarView(
+                        rows: rows,
+                        courses: courses.count > 1 ? courses.map { ($0.code, courseColor($0.id)) } : [],
+                        courseColor: courseColor,
+                        open: { openWindow(id: "player", value: $0) }
+                    ) { row in
+                        recordingMenu(for: [row.id], in: rows)
+                    }
+                } else if rows.isEmpty {
                     ContentUnavailableView(
-                        "No recordings to show",
-                        systemImage: "tray",
-                        description: Text("Hidden recordings are left out unless you choose Show hidden.")
+                        app.library.unwatchedOnly ? "All caught up" : "No recordings to show",
+                        systemImage: app.library.unwatchedOnly ? "checkmark.circle" : "tray",
+                        description: Text(app.library.unwatchedOnly
+                            ? "You've watched everything here. Turn off Unwatched only to see it all."
+                            : "Hidden recordings are left out unless you choose Show hidden.")
                     )
                 } else {
-                    List(rows) { row in
+                    List(rows, selection: $selectedRows) { row in
                         recordingRow(row)
-                            .contentShape(Rectangle())
-                            .onTapGesture(count: 2) { openWindow(id: "player", value: row.id) }
-                            .contextMenu {
-                                Button("Open") { openWindow(id: "player", value: row.id) }
-                                Button("Rename…") { renaming = row }
-                                Button(row.isHidden ? "Show" : "Hide") {
-                                    Task { await app.library.setHidden(!row.isHidden, recordingID: row.id) }
-                                }
-                            }
+                    }
+                    .contextMenu(forSelectionType: Int.self) { ids in
+                        recordingMenu(for: ids, in: rows)
+                    } primaryAction: { ids in
+                        ids.forEach { openWindow(id: "player", value: $0) }
                     }
                 }
             }
@@ -94,9 +174,74 @@ struct LibraryView: View {
         }
     }
 
-    /// One recording: its standard name and subtitle, with its transcript state on the right.
+    /// Reloads when the sidebar choice or the followed courses change.
+    private struct LoadKey: Hashable {
+        let selection: LibrarySelection?
+        let followed: [Int]
+    }
+
+    /// The right-click menu for the clicked recording, or for every selected one when the click was on the selection.
+    @ViewBuilder private func recordingMenu(for ids: Set<Int>, in rows: [LibraryRow]) -> some View {
+        let chosen = rows.filter { ids.contains($0.id) }
+        if !chosen.isEmpty {
+            Button(chosen.count == 1 ? "Open" : "Open \(chosen.count) Videos") {
+                chosen.forEach { openWindow(id: "player", value: $0.id) }
+            }
+            Divider()
+            if chosen.contains(where: \.isUnwatched) {
+                Button(chosen.count == 1 ? "Mark as Watched" : "Mark \(chosen.count) as Watched") {
+                    app.library.setWatched(true, recordingIDs: chosen.map(\.id))
+                }
+            }
+            if chosen.contains(where: { $0.watch != .unwatched }) {
+                Button(chosen.count == 1 ? "Mark as Unwatched" : "Mark \(chosen.count) as Unwatched") {
+                    app.library.setWatched(false, recordingIDs: chosen.map(\.id))
+                }
+            }
+            // Catching up: everything older in the same course, as the list shows it.
+            if chosen.count == 1, let row = chosen.first {
+                let older = rows.filter { $0.courseID == row.courseID && $0.start <= row.start }
+                if older.count > 1 {
+                    Button("Mark This and All Older \(row.courseCode) as Watched") {
+                        app.library.setWatched(true, recordingIDs: older.map(\.id))
+                    }
+                }
+            }
+            if chosen.count == 1, let row = chosen.first {
+                Divider()
+                Button("Rename…") { renaming = row }
+                Button(row.isHidden ? "Show" : "Hide") {
+                    Task { await app.library.setHidden(!row.isHidden, recordingID: row.id) }
+                }
+            }
+        }
+    }
+
+    /// "3 unwatched lectures · 1 unwatched discussion" above the list, or nothing when everything is watched.
+    @ViewBuilder private func unwatchedSummary(_ courses: [Course]) -> some View {
+        let counts = app.library.unwatchedCounts(for: courses)
+        let parts = [
+            counts.lectures > 0 ? "\(counts.lectures) unwatched \(counts.lectures == 1 ? "lecture" : "lectures")" : nil,
+            counts.discussions > 0 ? "\(counts.discussions) unwatched \(counts.discussions == 1 ? "discussion" : "discussions")" : nil,
+        ].compactMap(\.self)
+        if !parts.isEmpty {
+            Text(parts.joined(separator: " · "))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+        }
+    }
+
+    /// One recording: a watch mark, its standard name and subtitle, with its transcript state on the right.
     private func recordingRow(_ row: LibraryRow) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center) {
+            if app.followedCourses.count > 1 {
+                RoundedRectangle(cornerRadius: 1.5).fill(courseColor(row.courseID)).frame(width: 3, height: 28)
+            }
+            WatchMark(status: row.watch) {
+                app.library.setWatched(row.watch != .watched, recordingIDs: [row.id])
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.displayName)
                 Text(row.subtitle).font(.caption).foregroundStyle(.secondary)
@@ -117,6 +262,62 @@ struct LibraryView: View {
         case .temporary: "Temporary transcript"
         case .final: "Final transcript"
         }
+    }
+}
+
+/// A blue dot for unwatched, a progress ring for started, a check for watched. Clicking it marks the recording watched, or a watched one unwatched.
+private struct WatchMark: View {
+    let status: WatchStatus
+    let toggle: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: toggle) {
+            WatchSymbol(status: status)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(.quaternary).opacity(hovering ? 1 : 0))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(status == .watched ? "Watched. Click to mark as unwatched." : "\(WatchSymbol.text(for: status)). Click to mark as watched.")
+        .accessibilityLabel(status == .watched ? "Mark as unwatched" : "Mark as watched")
+    }
+}
+
+/// A blue dot for unwatched, a progress ring for started, a check for watched.
+struct WatchSymbol: View {
+    let status: WatchStatus
+
+    /// Words for a status, such as `40% watched`.
+    static func text(for status: WatchStatus) -> String {
+        switch status {
+        case .unwatched: "Unwatched"
+        case .inProgress(let fraction): "\(Int((fraction * 100).rounded()))% watched"
+        case .watched: "Watched"
+        }
+    }
+
+    var body: some View {
+        Group {
+            switch status {
+            case .unwatched:
+                Circle().fill(Color.accentColor).frame(width: 8, height: 8)
+            case .inProgress(let fraction):
+                ZStack {
+                    Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 2)
+                    Circle().trim(from: 0, to: fraction)
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 11, height: 11)
+            case .watched:
+                Image(systemName: "checkmark")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .frame(width: 14)
     }
 }
 

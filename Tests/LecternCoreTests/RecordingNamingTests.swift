@@ -154,3 +154,61 @@ func fileUnderSetsKindAndSection(
     #expect(named.first?.kind == .discussion)
     #expect(named.first?.section == nil)
 }
+
+/// Names one course's recordings, each a day apart in the given order.
+private func nameInOrder(_ titles: [(title: String, fileUnder: String)]) -> [NamedRecording] {
+    RecordingNaming.name(
+        courseCode: "TEST 101",
+        term: "Fall 2026",
+        recordings: titles.enumerated().map { index, row in
+            RawRecording(id: index + 1, title: row.title, start: Date(timeIntervalSince1970: Double(index) * 86_400), fileUnder: row.fileUnder)
+        }
+    )
+}
+
+@Test func titledExtraDoesNotTakeALectureNumber() throws {
+    let named = nameInOrder([
+        ("13 Storage, Exampleson", "Lecture - 001"),
+        ("Midterm Review Session(Lecture)", "Lecture - 001"),
+        ("14 Tree Indexes, Exampleson", "Lecture - 001"),
+        ("Lecture recorded on 11/3/2026", "Lecture - 001"),
+    ])
+    let extra = try recording(2, in: named)
+    #expect(extra.number == nil)
+    #expect(extra.libraryID == nil)
+    #expect(extra.topic == "Midterm Review Session(Lecture)")
+    #expect(extra.displayName == "TEST 101 · Midterm Review Session(Lecture)")
+    #expect(try recording(3, in: named).number == 14)
+    #expect(try recording(4, in: named).number == 15)
+}
+
+@Test func discussionTitleNumbersWin() throws {
+    let named = nameInOrder([
+        ("Discussion 5", "Discussion - 012"),
+        ("Midterm Review Discussion", "Discussion - 012"),
+        ("Discussion 6", "Discussion - 012"),
+        ("Lecture recorded on 11/6/2026", "Discussion - 012"),
+    ])
+    #expect(try recording(1, in: named).displayName == "TEST 101 · Discussion 05 · Untitled")
+    #expect(try recording(2, in: named).number == nil)
+    #expect(try recording(3, in: named).number == 6)
+    #expect(try recording(4, in: named).number == 7)
+}
+
+@Test func unnumberedCourseCountsTitlesInOrder() throws {
+    let named = nameInOrder([
+        ("Intro to Things, Exampleson", "Lecture - 001"),
+        ("Lecture recorded on 9/3/2026", "Lecture - 001"),
+        ("More Things", "Lecture - 001"),
+    ])
+    #expect(named.map(\.number) == [1, 2, 3])
+    #expect(try recording(1, in: named).displayName == "TEST 101 · Lecture 01 · Intro to Things")
+    #expect(try recording(1, in: named).instructor == "Exampleson")
+    #expect(try recording(2, in: named).topic == "Untitled")
+}
+
+@Test func lectureWordNumberIsRead() throws {
+    let named = nameInOrder([("Lecture: 5 Joins", "Lecture - 001")])
+    #expect(try recording(1, in: named).number == 5)
+    #expect(try recording(1, in: named).topic == "Joins")
+}

@@ -33,18 +33,20 @@ private func lookup(_ installed: Set<String>) -> ToolCheck.Lookup {
     #expect(tools.filter { !$0.isRequired }.map(\.name) == ["soffice"])
 }
 
+private let localBin = NSHomeDirectory() + "/.local/bin"
+
 @Test func searchDirectoriesKeepsPathOrderThenAddsHomebrew() {
     let directories = ToolCheck.searchDirectories(path: "/usr/bin:/bin")
-    #expect(directories == ["/usr/bin", "/bin", "/opt/homebrew/bin", "/usr/local/bin"])
+    #expect(directories == ["/usr/bin", "/bin", "/opt/homebrew/bin", "/usr/local/bin", localBin])
 }
 
 @Test func searchDirectoriesRemovesRepeatsAndEmptyEntries() {
     let directories = ToolCheck.searchDirectories(path: "/usr/local/bin::/usr/bin:/usr/bin")
-    #expect(directories == ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin"])
+    #expect(directories == ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin", localBin])
 }
 
 @Test func searchDirectoriesWithoutPathStillSearchesHomebrew() {
-    #expect(ToolCheck.searchDirectories(path: nil) == ["/opt/homebrew/bin", "/usr/local/bin"])
+    #expect(ToolCheck.searchDirectories(path: nil) == ["/opt/homebrew/bin", "/usr/local/bin", localBin])
 }
 
 @Test func systemLookupFindsOnlyExecutablesInTheSearchPath() throws {

@@ -1,49 +1,47 @@
 import Foundation
-import Security
 
-/// Keychain service for the saved cookies.
-private let vaultService = "com.neelbangera.lectern.umich-session"
-/// Keychain account for the saved cookies.
-private let vaultAccount = "session-cookies"
-
-/// Keeps the session-only cookies in the Keychain. Canvas and Okta hold the login in cookies with no expiry date, and WebKit drops those when the app quits, so a persistent data store alone loses the session.
+/// Keeps the session-only cookies in a file only the owner can read. Canvas and Okta hold the login in cookies with no expiry date, and WebKit drops those when the app quits, so a persistent data store alone loses the session. A file, not the Keychain: the app is signed without an Apple Team ID, so the Keychain asks again after every rebuild.
 struct SessionCookieVault {
+    /// The file holding the cookies.
+    let file: URL
+
+    /// Uses `credentials/umich-session.plist` in Lectern's Application Support folder.
+    init(file: URL = credentialsFolder().appendingPathComponent("umich-session.plist")) {
+        self.file = file
+    }
+
     /// The saved cookies, or none when nothing is saved or it can't be read.
     func load() -> [HTTPCookie] {
-        var query = baseQuery
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else {
-            return []
-        }
+        guard let data = try? Data(contentsOf: file) else { return [] }
         return decodeCookies(data)
     }
 
     /// Replaces the saved cookies. A failed save is dropped, and the next sign-in starts from the window.
     func save(_ cookies: [HTTPCookie]) {
         guard let data = encodeCookies(cookies) else { return }
-        let update = [kSecValueData as String: data] as CFDictionary
-        if SecItemUpdate(baseQuery as CFDictionary, update) == errSecItemNotFound {
-            var item = baseQuery
-            item[kSecValueData as String] = data
-            SecItemAdd(item as CFDictionary, nil)
-        }
+        writePrivately(data, to: file)
     }
 
     /// Deletes the saved cookies.
     func delete() {
-        SecItemDelete(baseQuery as CFDictionary)
+        try? FileManager.default.removeItem(at: file)
     }
+}
 
-    /// The query that finds the Keychain item.
-    private var baseQuery: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: vaultService,
-            kSecAttrAccount as String: vaultAccount,
-        ]
-    }
+/// Lectern's folder for sign-in files, in Application Support.
+func credentialsFolder() -> URL {
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Lectern/credentials", isDirectory: true)
+}
+
+/// Writes `data` to `file`, with the folder readable only by the owner (0700) and the file too (0600). Errors are dropped.
+func writePrivately(_ data: Data, to file: URL) {
+    let manager = FileManager.default
+    let folder = file.deletingLastPathComponent()
+    try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
+    try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+    guard (try? data.write(to: file, options: .atomic)) != nil else { return }
+    try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
 }
 
 /// A property list of the cookies' properties, or nil when one can't be written.

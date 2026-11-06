@@ -15,7 +15,7 @@ Launch checks for the command-line tools that background jobs call.
 
 ## Lookup
 
-`ToolCheck.systemLookup()` searches the process PATH, then `/opt/homebrew/bin` and `/usr/local/bin`, because GUI apps get a short PATH. Tests pass a fake lookup and never depend on the Mac's tools.
+`ToolCheck.systemLookup()` searches the process PATH, then `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` (where uv installs itself), the same folders the jobs search, because GUI apps get a short PATH. Tests pass a fake lookup and never depend on the Mac's tools.
 
 ## Doesn't own
 

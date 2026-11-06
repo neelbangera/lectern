@@ -9,5 +9,6 @@ Unit tests for `LecternSlides`. See [../README.md](../README.md) for what each t
 | `DeckFileNameTests.swift` | Name-to-lecture mapping table (T-06 examples, spaced names, ambiguous and untitled cases), the `Lec 06` join, and file kinds by MIME type |
 | `GoogleAuthorizerTests.swift` | PKCE (RFC 7636 example), client ID shape, sign-in URL, redirect checks, token exchange, refresh, shared refresh, `invalid_grant`, sign-out, error codes |
 | `GoogleDriveClientTests.swift` | Folder queries and escaping, paging, metadata, download and Slides export, failed downloads, the 401 retry, error text |
+| `GoogleTokenFileTests.swift` | The token file in a temporary folder: save, load, delete, and 0600 permissions |
 | `GoogleFakes.swift` | Fake token store, sign-in page, and transport |
 | `SlideSyncFakes.swift` | Fake `DriveClient` (an actor), `SlideDeckStore` (an actor, with a switch that makes saves fail), and `PresentationConverter`, plus the fixture, temporary-folder, and Detroit-date helpers. No network, Google, or LibreOffice |

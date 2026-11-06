@@ -118,3 +118,34 @@ private func openRecording(
     defer { third.stop() }
     #expect(third.currentTime == 3)
 }
+
+@MainActor
+@Test func theCaptionStyleCarriesToEveryCourse() {
+    let throwaway = ThrowawayDefaults()
+    defer { throwaway.remove() }
+    let first = openRecording(throwaway.defaults, course: 1, recording: 10)
+    defer { first.stop() }
+    #expect(first.captionStyle == CaptionStyle())
+    first.captionStyle.size = .extraLarge
+    first.captionStyle.typeface = .serif
+    first.captionStyle.position = .top
+    first.captionStyle.isOn = false
+
+    let other = openRecording(throwaway.defaults, course: 2, recording: 20)
+    defer { other.stop() }
+    #expect(other.captionStyle == first.captionStyle)
+}
+
+@MainActor
+@Test func anOpenedTranscriptStaysOpenForEveryRecording() {
+    let throwaway = ThrowawayDefaults()
+    defer { throwaway.remove() }
+    let first = openRecording(throwaway.defaults, course: 1, recording: 10)
+    defer { first.stop() }
+    #expect(!first.showsTranscript)
+    first.showsTranscript = true
+
+    let other = openRecording(throwaway.defaults, course: 2, recording: 20)
+    defer { other.stop() }
+    #expect(other.showsTranscript)
+}

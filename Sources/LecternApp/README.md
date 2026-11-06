@@ -15,6 +15,7 @@ with fake sample courses and no background work (below).
 | `LecternApp.swift` | `@main` `LecternApp`: the main window, the player window, Settings |
 | `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, the launch tool check, background events, Settings actions |
 | `ServiceEvents.swift` | `ServiceEvent` (session expired, job failed repeatedly, slide review), `SignInService`, `ServiceEventSource`; `UnavailableServiceEvents` |
+| `CourseColor.swift` | `CourseColor`: the twelve course colours (light and dark shades), the first-unused default for new courses, saved in UserDefaults by course id |
 | `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
 | `AppEnvironment.swift` | `AppEnvironment`: database path, services, event sources, background work, and tool lookup for this run; `live`, `current()`, `supportFolder` |
 | `Pipeline/` | The background jobs, their schedule, the database adapters, and their events. See its README |
@@ -24,16 +25,18 @@ with fake sample courses and no background work (below).
 | `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; `GoogleWebSession` and the debug `DevelopmentDriveCheck`; `UMichWebSession`'s conformance; unavailable stand-ins for real runs |
 | `RootView.swift` | Banners above whichever screen the phase shows |
 | `AppBanner.swift` | `AppBanner` (which banners apply) and `BannerView` |
-| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, section and hidden filters, newest first |
-| `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the two toggles, hide, and rename |
-| `LibraryView.swift` | Courses sidebar, recordings list, Show hidden, Show all sections, open, hide, rename (sheet); empty state with no followed course |
-| `PlayerPlaceholderView.swift` | The player window: the recording's cached or freshly resolved playback info and its best transcript, titled and labelled with the transcript's state, and remembering the course's layout and the recording's position. The Dev menu's test lecture still plays in a debug build |
+| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, watch status, section, hidden, kind, and unwatched filters, newest first |
+| `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the filters, unwatched counts, mark watched, hide, and rename |
+| `LibraryCalendar.swift` | Month-grid logic for the calendar: the days of a month in whole weeks, recordings grouped by local day, short names such as `Lecture 16` |
+| `LibraryCalendarView.swift` | The library as a month calendar: each recording on its day, with its course's colour and number when several courses share it, marked unwatched, started, or watched; click to open, right-click for the list's menu, ⌘← and ⌘→ change month |
+| `LibraryView.swift` | Sidebar with All Courses (the default: every followed course on one list or calendar, each in its own colour) and each course (right-click for its Colour menu), List or Calendar switch (remembered), recordings list with clickable watch marks (click to mark watched or unwatched), All/Lectures/Discussions, Unwatched only, Show hidden, Show all sections; multi-select with open, mark watched or unwatched, mark this and all older watched, hide, rename (sheet); empty state with no followed course |
+| `PlayerPlaceholderView.swift` | The player window: the recording's cached or freshly resolved playback info and its best transcript, titled and labelled with the transcript's state, and remembering the course's layout and the recording's position, tinted with the course's colour, with a "‹ Library" button at the top left that closes the video and brings the library forward. The Dev menu's test lecture still plays in a debug build |
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
 | `OfferedSections.swift` | `OfferedSections`: the discussion section numbers offered per course, saved in UserDefaults, so a new-section prompt doesn't repeat |
 | `PublishEvents.swift` | `PublishEvent` (succeeded or failed; the error's text is never kept) and `PublishEventSource`; the live source is `PipelinePublishEvents` |
-| `SettingsView.swift` | Accounts, library folder and GitHub repository, follow toggles, each course's discussion section and slide folder |
+| `SettingsView.swift` | Accounts, library folder and GitHub repository, follow toggles, each course's colour, discussion section, and slide folder |
 | `DevelopmentMode.swift` | Debug only: `LECTERN_DEV_HOME`, the development environment |
 | `DevelopmentSessionCheck.swift` | Debug only: the Dev menu (including **Open Test Lecture**) and the real-session check |
 | `DevelopmentLecture.swift` | Debug only: reads the test lecture from the ignored `media/dev/lecture.json`; errors never carry the URL |
@@ -52,9 +55,11 @@ with fake sample courses and no background work (below).
   the settings of the followed ones, through one `LibraryStore` call. Nothing is
   saved before Finish, so quitting mid-onboarding starts it again.
 - **Library window:** followed courses, the chosen course's recordings with
-  standard names and transcript state, Show hidden, Show all sections. Double-click
-  or Open goes to the player window. Hide, Show, and Rename are in the context
-  menu. Rename saves the owner's name, which becomes the topic and moves the
+  standard names, transcript state, and a watch mark (blue dot unwatched, ring
+  started, check watched), with a count of unwatched lectures and discussions.
+  Toolbar: All/Lectures/Discussions, Unwatched only, Show hidden, Show all
+  sections. Double-click or Open goes to the player window. Mark as Watched or
+  Unwatched, Hide, Show, and Rename are in the context menu. Rename saves the owner's name, which becomes the topic and moves the
   library file at the next publish; a blank name clears it.
 - **Player window:** plays the recording, with the saved transcript, or Leccap's
   raw captions when none is saved. The title says final, temporary, raw, or none.
@@ -109,7 +114,6 @@ as followed, saves nothing to the library, and reports course codes, recordings,
 and whether `URLSession` with copied cookies gets through. Run
 `LECTERN_DEV_SESSION_CHECK=1 build/Lectern.app/Contents/MacOS/Lectern` to do the
 same at launch: it signs in only if needed, writes to standard error, and quits.
-A rebuilt binary can bring up a Keychain prompt, because it's signed ad hoc.
 
 ## Not done yet
 

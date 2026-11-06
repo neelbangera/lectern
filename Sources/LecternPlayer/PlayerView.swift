@@ -30,7 +30,7 @@ public struct PlayerView: View {
     }
 
     private func arrangement(in size: CGSize) -> some View {
-        let frames = model.layout.frames(in: size, available: model.availablePanels)
+        let frames = model.layout.frames(in: size, available: model.availablePanels, showsTranscript: model.showsTranscript)
         // Everything keeps its place in this ZStack, so a swap moves panels without rebuilding their video layers.
         return ZStack(alignment: .topLeading) {
             ForEach(PanelKind.allCases) { kind in
@@ -40,9 +40,17 @@ public struct PlayerView: View {
                         .position(x: frame.midX, y: frame.midY)
                 }
             }
-            TranscriptPanel(model: model)
-                .frame(width: frames.transcript.width, height: frames.transcript.height)
-                .position(x: frames.transcript.midX, y: frames.transcript.midY)
+            if let lead = frames.lead, let frame = frames.panels[lead], let caption = model.caption {
+                CaptionView(text: caption, width: frame.width, style: model.captionStyle)
+                    .frame(width: frame.width, height: frame.height, alignment: model.captionStyle.position == .top ? .top : .bottom)
+                    .position(x: frame.midX, y: frame.midY)
+                    .allowsHitTesting(false)
+            }
+            if let transcript = frames.transcript {
+                TranscriptPanel(model: model)
+                    .frame(width: transcript.width, height: transcript.height)
+                    .position(x: transcript.midX, y: transcript.midY)
+            }
             dividers(frames, size: size)
         }
         .frame(width: size.width, height: size.height)
@@ -56,9 +64,10 @@ public struct PlayerView: View {
                 model.layout.dragTranscriptDivider(toX: point.x, width: size.width)
             }
         }
-        if let frame = frames.bigDivider, let stage = frames.transcriptDivider {
+        if let frame = frames.bigDivider {
+            let stageWidth = frames.transcriptDivider?.minX ?? size.width
             PanelDivider(frame: frame, axis: .horizontal, space: Self.space) { point in
-                model.layout.dragBigDivider(toX: point.x, stageWidth: stage.minX)
+                model.layout.dragBigDivider(toX: point.x, stageWidth: stageWidth)
             }
         }
         if let frame = frames.sideDivider {
@@ -66,6 +75,29 @@ public struct PlayerView: View {
                 model.layout.dragSideDivider(toY: point.y, height: size.height)
             }
         }
+    }
+}
+
+/// The current caption, centered near the top or bottom of the big panel in the viewer's style. The text grows with the panel, within limits.
+private struct CaptionView: View {
+    let text: String
+    let width: CGFloat
+    let style: CaptionStyle
+
+    var body: some View {
+        let outline = style.background == .none ? Color.black : .clear
+        Text(text)
+            .font(.system(size: style.pointSize(forWidth: width), weight: style.bold ? .bold : .medium, design: style.typeface.design))
+            .foregroundStyle(style.textColor.color)
+            .shadow(color: outline, radius: 1)
+            .shadow(color: outline, radius: 2)
+            .multilineTextAlignment(.center)
+            .lineLimit(3)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(.black.opacity(style.background.opacity), in: RoundedRectangle(cornerRadius: 6))
+            .frame(maxWidth: width * 0.85)
+            .padding(style.position == .top ? .top : .bottom, 16)
     }
 }
 

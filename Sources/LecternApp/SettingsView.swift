@@ -1,7 +1,7 @@
 import LecternCore
 import SwiftUI
 
-/// Settings: the two sign-ins, the library folder and GitHub repository, which courses are followed, and each course's discussion section and slide folder.
+/// Settings: the two sign-ins, the library folder and GitHub repository, which courses are followed, and each course's colour, discussion section, and slide folder.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var folders: [SlideFolder] = []
@@ -81,6 +81,16 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    Picker("Colour", selection: colorBinding(course)) {
+                        ForEach(CourseColor.allCases) { color in
+                            Label {
+                                Text(color.title)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(color.color)
+                            }
+                            .tag(color)
+                        }
+                    }
                     Picker("Slide folder", selection: folderBinding(course)) {
                         Text("None").tag("")
                         ForEach(folders) { folder in
@@ -126,6 +136,14 @@ struct SettingsView: View {
         Binding(
             get: { course.isFollowed },
             set: { value in Task { await app.setFollowed(value, course: course) } }
+        )
+    }
+
+    /// A course's colour.
+    private func colorBinding(_ course: Course) -> Binding<CourseColor> {
+        Binding(
+            get: { app.courseColors[course.id] ?? CourseColor.allCases[0] },
+            set: { app.setCourseColor($0, courseID: course.id) }
         )
     }
 

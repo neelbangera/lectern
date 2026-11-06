@@ -46,24 +46,27 @@ public struct PlayerLayout: Codable, Sendable, Hashable {
         }
     }
 
-    /// Where everything goes in a window area of the given size. `available` is the panels this recording has.
-    func frames(in size: CGSize, available: Set<PanelKind>) -> PlayerFrames {
+    /// Where everything goes in a window area of the given size. `available` is the panels this recording has. A hidden transcript gives its width to the panels, unless no panel shows.
+    func frames(in size: CGSize, available: Set<PanelKind>, showsTranscript: Bool = true) -> PlayerFrames {
         let shown = PanelKind.allCases.filter { available.contains($0) && visible.contains($0) }
         guard let first = shown.first else {
             return PlayerFrames(transcript: CGRect(origin: .zero, size: size))
         }
 
-        let transcriptWidth = (size.width * transcriptShare).rounded()
-        let stageWidth = size.width - transcriptWidth - Self.gap
-        var frames = PlayerFrames(
-            transcript: CGRect(x: size.width - transcriptWidth, y: 0, width: transcriptWidth, height: size.height),
-            transcriptDivider: CGRect(x: stageWidth, y: 0, width: Self.gap, height: size.height)
-        )
+        var frames = PlayerFrames()
+        var stageWidth = size.width
+        if showsTranscript {
+            let transcriptWidth = (size.width * transcriptShare).rounded()
+            stageWidth = size.width - transcriptWidth - Self.gap
+            frames.transcript = CGRect(x: size.width - transcriptWidth, y: 0, width: transcriptWidth, height: size.height)
+            frames.transcriptDivider = CGRect(x: stageWidth, y: 0, width: Self.gap, height: size.height)
+        }
 
         let lead = shown.contains(big) ? big : first
         let side = shown.filter { $0 != lead }
         guard let upper = side.first else {
             frames.panels[lead] = CGRect(x: 0, y: 0, width: stageWidth, height: size.height)
+            frames.lead = lead
             return frames
         }
 
@@ -71,6 +74,7 @@ public struct PlayerLayout: Codable, Sendable, Hashable {
         let sideX = leadWidth + Self.gap
         let sideWidth = stageWidth - sideX
         frames.panels[lead] = CGRect(x: 0, y: 0, width: leadWidth, height: size.height)
+        frames.lead = lead
         frames.bigDivider = CGRect(x: leadWidth, y: 0, width: Self.gap, height: size.height)
 
         guard let lower = side.dropFirst().first else {
@@ -109,7 +113,10 @@ public struct PlayerLayout: Codable, Sendable, Hashable {
 /// The result of laying out a window: a rectangle per shown panel, the transcript, and the dividers that apply.
 struct PlayerFrames: Equatable {
     var panels: [PanelKind: CGRect] = [:]
-    var transcript: CGRect
+    /// The panel shown big, which carries the captions. Nil when no panel shows.
+    var lead: PanelKind?
+    /// The transcript's rectangle, or nil when it's hidden.
+    var transcript: CGRect?
     var transcriptDivider: CGRect?
     var bigDivider: CGRect?
     var sideDivider: CGRect?

@@ -7,7 +7,8 @@ them into files Lectern and AI chats can use. Plan: IMPLEMENTATION_PLAN.md
 ## Owns
 
 - **Google sign-in:** OAuth 2.0 with PKCE through `ASWebAuthenticationSession`.
-  Read-only Drive scope. Tokens in the Keychain. Handles re-sign-in if Google
+  Read-only Drive scope. Tokens in a private file
+  (`credentials/google-drive.json`). Handles re-sign-in if Google
   expires access. Code is in [Google/](Google/).
 - **Folder sync:** per course, list the chosen Drive folder, compare
   `modifiedTime` with what's stored, download new or changed files. Google

@@ -1,10 +1,14 @@
 import Foundation
 import LecternCore
+import LecternPlayer
 
 /// One row of the library list: a recording under its standard name, with its transcript state.
 struct LibraryRow: Identifiable, Hashable {
     /// Leccap recording id.
     let id: Int
+    /// The course it belongs to, and that course's code, such as `FAKE 101`.
+    var courseID = 0
+    var courseCode = ""
     /// `FAKE 101 · Lecture 01 · Topic`, or the owner's rename.
     let displayName: String
     /// The owner's rename, or nil when the standard name shows.
@@ -13,6 +17,15 @@ struct LibraryRow: Identifiable, Hashable {
     let subtitle: String
     let transcriptState: TranscriptState
     let isHidden: Bool
+    /// Lecture or discussion.
+    var kind: RecordingKind = .lecture
+    /// How far the owner has watched it.
+    var watch: WatchStatus = .unwatched
+    /// When it was recorded.
+    var start: Date = .distantPast
+
+    /// Whether the owner hasn't finished it yet. A started recording counts.
+    var isUnwatched: Bool { watch != .watched }
 }
 
 /// Turns one course's saved recordings into the library list, using the naming and section rules.
@@ -22,13 +35,16 @@ enum LibraryListing {
 
     /// Rows for one course, newest first.
     ///
-    /// Names come from every recording of the course, so numbers don't shift when a filter hides some. `showAllSections` ignores the course's discussion choice, and hidden recordings appear only with `showHidden`. `deckTopics` fills lecture topics that titles lack.
+    /// Names come from every recording of the course, so numbers don't shift when a filter hides some. `showAllSections` ignores the course's discussion choice, and hidden recordings appear only with `showHidden`. `deckTopics` fills lecture topics that titles lack. `kind` keeps only lectures or only discussions, `unwatchedOnly` drops finished ones, and `watch` says how far each one has been watched.
     static func rows(
         course: Course,
         recordings: [Recording],
         showAllSections: Bool,
         showHidden: Bool,
-        deckTopics: [Int: String] = [:]
+        deckTopics: [Int: String] = [:],
+        kind: RecordingKind? = nil,
+        unwatchedOnly: Bool = false,
+        watch: (Recording) -> WatchStatus = { _ in .unwatched }
     ) -> [LibraryRow] {
         let raw = recordings.map { RawRecording(id: $0.id, title: $0.rawTitle, start: $0.start, fileUnder: $0.fileUnder) }
         let renames = recordings.reduce(into: [Int: String]()) { names, recording in
@@ -55,12 +71,20 @@ enum LibraryListing {
                 let name = namedByID[recording.id]
                 return LibraryRow(
                     id: recording.id,
+                    courseID: course.id,
+                    courseCode: course.code,
                     displayName: name?.displayName ?? recording.rawTitle,
                     rename: recording.renameOverride,
                     subtitle: name?.subtitle ?? "",
                     transcriptState: recording.transcriptState,
-                    isHidden: recording.isHidden
+                    isHidden: recording.isHidden,
+                    kind: name?.kind ?? recording.kind,
+                    watch: watch(recording),
+                    start: recording.start
                 )
+            }
+            .filter { row in
+                (kind == nil || row.kind == kind) && (!unwatchedOnly || row.isUnwatched)
             }
     }
 }

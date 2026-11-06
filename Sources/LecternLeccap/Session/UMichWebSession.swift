@@ -29,7 +29,7 @@ public enum UMichSignInError: LocalizedError, Sendable {
     }
 }
 
-/// The owner's UMich session, kept in a persistent WebKit data store that the sign-in window and the hidden worker share, with its session-only cookies copied to the Keychain. The password never passes through Lectern.
+/// The owner's UMich session, kept in a persistent WebKit data store that the sign-in window and the hidden worker share, with its session-only cookies copied to a private file. The password never passes through Lectern.
 @MainActor
 public final class UMichWebSession: NSObject {
     /// Whether a session is held, as of the last sign-in or sign-out. A session can end later without this changing; `fetcher` reports that as expiry.
@@ -102,7 +102,7 @@ public final class UMichWebSession: NSObject {
         await dataStore.httpCookieStore.allCookies()
     }
 
-    /// Copies the session-only cookies to the Keychain, while signed in.
+    /// Copies the session-only cookies to their file, while signed in.
     private func saveCookies() async {
         let cookies = await dataStore.httpCookieStore.allCookies().filter(\.isSessionOnly)
         if isSignedIn {

@@ -86,9 +86,19 @@ private func playback(video: Rect?, slides: Rect?) -> PlaybackInfo {
     #expect(camera.minX == whiteboard.minX)
     #expect(camera.maxY < whiteboard.minY)
     #expect(whiteboard.maxY == window.height)
-    #expect(camera.maxX < frames.transcript.minX)
-    #expect(frames.transcript.maxX == window.width)
+    let transcript = try #require(frames.transcript)
+    #expect(camera.maxX < transcript.minX)
+    #expect(transcript.maxX == window.width)
     #expect(frames.sideDivider != nil)
+}
+
+@Test func aHiddenTranscriptGivesItsWidthToThePanels() throws {
+    let frames = PlayerLayout().frames(in: window, available: everyPanel, showsTranscript: false)
+    #expect(frames.transcript == nil)
+    #expect(frames.transcriptDivider == nil)
+    let side = try #require(frames.panels[.camera])
+    #expect(side.maxX == window.width)
+    #expect(try #require(frames.panels[.slides]).minX == 0)
 }
 
 @Test func makingAnotherPanelBigSwapsTheirPlaces() throws {
@@ -97,6 +107,7 @@ private func playback(video: Rect?, slides: Rect?) -> PlaybackInfo {
     layout.big = .camera
     let after = layout.frames(in: window, available: everyPanel)
     #expect(after.panels[.camera] == before.panels[.slides])
+    #expect(after.lead == .camera)
     #expect(try #require(after.panels[.slides]).minX > 0)
 }
 
@@ -106,6 +117,7 @@ private func playback(video: Rect?, slides: Rect?) -> PlaybackInfo {
     let frames = layout.frames(in: window, available: everyPanel)
     #expect(frames.panels[.slides] == nil)
     #expect(try #require(frames.panels[.camera]).minX == 0)
+    #expect(frames.lead == .camera)
     #expect(frames.sideDivider == nil)
 }
 
@@ -174,6 +186,51 @@ private func playback(video: Rect?, slides: Rect?) -> PlaybackInfo {
     #expect(model.currentTime == 15)
     model.seek(to: -4)
     #expect(model.currentSegment == 0)
+}
+
+@MainActor
+@Test func captionShowsTheSpokenLineAndNothingInTheGaps() {
+    let segments = [
+        TranscriptSegment(start: 0, end: 4, text: "first", source: .leccap),
+        TranscriptSegment(start: 10, text: "second", source: .leccap),
+        TranscriptSegment(start: 20, text: "third", source: .leccap),
+    ]
+    let model = PlayerModel(title: "Fake", info: playback(video: nil, slides: nil), transcript: segments)
+    defer { model.stop() }
+    #expect(model.caption == "first")
+    model.seek(to: 6)
+    #expect(model.caption == nil)
+    model.seek(to: 15)
+    #expect(model.caption == "second")
+    model.seek(to: 25)
+    #expect(model.caption == "third")
+    model.captionStyle.isOn = false
+    #expect(model.caption == nil)
+}
+
+@MainActor
+@Test func transcriptSearchAndTextCoverEverySegment() {
+    let segments = [
+        TranscriptSegment(start: 0, text: "Welcome to the course", source: .leccap),
+        TranscriptSegment(start: 65, text: "A B-tree keeps keys sorted", source: .leccap),
+        TranscriptSegment(start: 130, text: "b-trees again, café", source: .leccap),
+    ]
+    let model = PlayerModel(title: "FAKE 101 · Lecture 01", info: playback(video: nil, slides: nil), transcript: segments)
+    defer { model.stop() }
+    #expect(!model.showsTranscript)
+    #expect(model.segments(matching: "B-TREE") == [1, 2])
+    #expect(model.segments(matching: "cafe") == [2])
+    #expect(model.segments(matching: "  ").isEmpty)
+    #expect(model.transcriptText == """
+    FAKE 101 · Lecture 01
+
+    [0:00] Welcome to the course
+    [1:05] A B-tree keeps keys sorted
+    [2:10] b-trees again, café
+
+    """)
+    model.requestSearch()
+    #expect(model.showsTranscript)
 }
 
 @MainActor

@@ -171,11 +171,14 @@ Total local space: a few GB per semester.
 - **Export for VLC/IINA:** one file with the video, the cleaned captions, and
   chapters per slide.
 - **Offline downloads** of a lecture or a whole course.
+- **Interface improvements:** course colours, vim keys, "play next
+  unwatched", and more. The list is in [UI_BACKLOG.md](UI_BACKLOG.md).
 
 ## Privacy and limits
 
 - Your UMich and Google sign-ins stay inside Lectern. Passwords are never
-  stored, and login tokens are kept in the Mac's Keychain.
+  stored, and login tokens are kept in a file only your
+  Mac account can read.
 - Lecture material stays private: on your Mac and in a private GitHub repo.
 - Lectern depends on how Leccap, Canvas, and Google Drive work today. If UMich
   changes Leccap (for example requiring login for the video files), parts of

@@ -21,3 +21,6 @@ node_modules/
 dist/
 build/
 .env
+
+# Design mockups (may show real course and lecture titles)
+.impeccable/mocks/

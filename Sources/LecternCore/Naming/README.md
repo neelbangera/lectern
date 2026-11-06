@@ -21,12 +21,19 @@ the `NamedRecording` results.
   `Lecture` or `Discussion` in the title decides, and otherwise it's a lecture.
 - **Junk** when the title contains `DISREGARD`, `Empty Lecture`, or
   `Empty Discussion`, in any case. Junk takes no number, topic, or names.
-- **Numbers:** a lecture's leading title number (`05 Hash-based Indexing`)
-  wins. Otherwise it takes the next number after the previous lecture, in
-  start order. Discussions count up in start order within their section.
-- **Topic:** the title text after the leading number, minus a trailing
-  `, Instructor`; else the deck topic for that lecture number; else
-  `Untitled`. Decks only cover lectures.
+- **Numbers:** lectures form one sequence and each discussion section its
+  own, in start order. A title number wins: a leading one
+  (`05 Hash-based Indexing`) or one after the kind word (`Lecture: 5`,
+  `Discussion 3`). Leccap's placeholder (`Lecture recorded on 9/17/2026`)
+  takes the number after the previous one. When some title in the sequence
+  has a number, a titled recording without one (`Midterm Review Session`) is
+  an **extra**: no number, no library id, named `EECS 484 · Midterm Review
+  Session`, and not published, so it can't take a real lecture's number.
+  When no title has a number, everything counts up in start order.
+- **Topic:** the title text after the number, minus a trailing
+  `, Instructor`; the whole title when it has no number; none for the
+  placeholder. Then the deck topic for that lecture number, else `Untitled`.
+  Decks only cover lectures.
 - **Names:** `EECS 484 · Lecture 05 · Topic`, and the subtitle
   `Tue Sep 15 · Almomani` or `Fri Sep 11 · Section 012` in the course's time
   zone. Library ids are `eecs484/fall-2026/lecture/005` and
@@ -37,9 +44,6 @@ the `NamedRecording` results.
 
 - Short-duration junk. `RawRecording` has no duration, and the plan gives no
   threshold.
-- Explicit title numbers in `Lecture: 5` or `Discussion 3` form. The extension
-  reads them; the plan reads only a leading number, and discussions use date
-  order.
 
 ## Tests
 

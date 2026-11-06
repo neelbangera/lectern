@@ -35,8 +35,8 @@ public struct ToolCheck: Sendable {
         Tool(name: "soffice", isRequired: false),
     ]
 
-    /// Homebrew locations that GUI apps miss, because they get a short PATH.
-    private static let homebrewDirectories = ["/opt/homebrew/bin", "/usr/local/bin"]
+    /// Homebrew and `~/.local/bin` (where uv installs itself), which GUI apps miss because they get a short PATH. Matches `ToolLocator.standard`, which the jobs use.
+    private static let extraDirectories = ["/opt/homebrew/bin", "/usr/local/bin", NSHomeDirectory() + "/.local/bin"]
 
     private let tools: [Tool]
     private let lookup: Lookup
@@ -56,11 +56,11 @@ public struct ToolCheck: Sendable {
         )
     }
 
-    /// The entries of `path` in order, then the Homebrew directories, with repeats removed.
+    /// The entries of `path` in order, then the Homebrew directories and `~/.local/bin`, with repeats removed.
     public static func searchDirectories(path: String?) -> [String] {
         let fromPath = (path ?? "").split(separator: ":").map(String.init)
         var seen = Set<String>()
-        return (fromPath + homebrewDirectories).filter { seen.insert($0).inserted }
+        return (fromPath + extraDirectories).filter { seen.insert($0).inserted }
     }
 
     /// A lookup that finds an executable in `searchDirectories(path:)` by checking the file system; `path` defaults to this process's PATH.

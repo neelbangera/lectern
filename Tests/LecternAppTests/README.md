@@ -11,6 +11,7 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `OfferedSectionsTests`: the saved record of discussion sections the owner was offered.
 - `PublishStateTests`: a publish's outcome sets the app's publish state, with no error text kept.
 - `PublishFailureBannerTests`: a failed publish shows the publish banner.
+- `CourseColorTests`: the first-unused default colour for new courses, wrapping once all twelve are used, and saving and loading the choices.
 - `LibrarySettingsTests`: the library folder and GitHub repository checks, and what `AppModel` saves.
 - `LibraryRenameTests`: trimming and clearing a rename, and the list and the store after a rename (a throwaway database in a temporary folder).
 - `ServiceBannerTests`: the tool, job, and session banners: when each shows, their order, and their fixed text, with no URL, token, cookie, or path.
@@ -19,6 +20,8 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `LibraryEmptyStateTests`: which courses the library lists, from a throwaway database.
 - `PlayerLogicTests`: `LecternPlayer`'s time lookup, crop regions and placement, panel layout, dragging, the whiteboard's default, and the transcript label, plus reading the test lecture config. They're here because that target has no test target of its own; the model's two tests make no network request.
 - `PlayerMemoryTests`: a course's saved layout opens its other recordings, stays with its course, and beats Leccap's hidden whiteboard; a recording's position opens where it was left, and a seek replaces it. Each test uses a throwaway defaults suite and opens new models to check the restore.
+- `WatchFilterTests`: watch status from saved positions and marks (watched only within 5 minutes of the end), and the Lectures, Discussions, and Unwatched only filters.
+- `LibraryCalendarTests`: the calendar's month grid in whole weeks, recordings grouped by their Detroit day, and short names.
 - `PlayerContentTests`: a real recording's `playerContent` carries its transcript state, and a player built from it shows the label. The database is a temporary file, and playback comes from a stub that makes no request.
 - `PipelineTests`: the job bodies on an in-memory database with fake Leccap, ffmpeg, Parakeet, Drive, and publisher: which recordings get work, the temporary → final swap, the caption window, expiry from Leccap and Drive, publishing and moving a file when its topic fills in, deck topics, job identities, the pre-lecture slide schedule, pausing on expiry, the store adapters, and `UserMessage`.
 - `RenameAndVocabularyPublishTests`: an owner rename becomes the topic and moves the published file, a rename queues a publish once, and the course's `context/` glossary and corrections are published.

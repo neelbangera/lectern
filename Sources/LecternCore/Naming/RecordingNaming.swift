@@ -21,17 +21,30 @@ public enum RecordingNaming {
 
         return parsed.map { recording in
             let raw = recording.raw
-            guard !recording.isJunk, let number = numbers[raw.id] else {
-                return NamedRecording(id: raw.id, kind: recording.kind, section: recording.section, isJunk: recording.isJunk)
+            guard !recording.isJunk else {
+                return NamedRecording(id: raw.id, kind: recording.kind, section: recording.section, isJunk: true)
             }
             let isLecture = recording.kind == .lecture
-            let label = isLecture ? "Lecture" : "Discussion"
-            let deckTopic = isLecture ? deckTopics[number] : nil
-            let topic = recording.topic ?? deckTopic ?? "Untitled"
             let day = dayLabel(raw.start, in: timeZone)
             let details: [String?] = isLecture
                 ? [day, recording.instructor]
                 : [day, recording.section.map { "Section \($0)" }]
+            guard let number = numbers[raw.id] else {
+                // An extra such as a review session: named by its title, with no number and no library file.
+                let topic = recording.topic ?? "Untitled"
+                return NamedRecording(
+                    id: raw.id,
+                    kind: recording.kind,
+                    section: recording.section,
+                    topic: topic,
+                    instructor: recording.instructor,
+                    displayName: renames[raw.id] ?? "\(courseCode) · \(topic)",
+                    subtitle: details.compactMap { $0 }.joined(separator: " · ")
+                )
+            }
+            let label = isLecture ? "Lecture" : "Discussion"
+            let deckTopic = isLecture ? deckTopics[number] : nil
+            let topic = recording.topic ?? deckTopic ?? "Untitled"
             let libraryID: String? = isLecture
                 ? "\(courseKey)/\(termKey)/lecture/\(padded(number, 3))"
                 : recording.section.map { "\(courseKey)/\(termKey)/discussion/\($0)/\(padded(number, 2))" }
@@ -65,8 +78,10 @@ public enum RecordingNaming {
         let kind: RecordingKind
         let section: String?
         let isJunk: Bool
-        /// Leading number in the title, if any.
+        /// Number the title gives (`05 Joins`, `Lecture 5`, `Discussion 3`), if any.
         let titleNumber: Int?
+        /// Whether the title is Leccap's placeholder (`Lecture recorded on 9/17/2026`), which is renamed later.
+        let isPlaceholder: Bool
         let topic: String?
         let instructor: String?
     }
@@ -86,6 +101,7 @@ public enum RecordingNaming {
             section: fileUnder.section,
             isJunk: junkMarkers.contains { lowered.contains($0) },
             titleNumber: parts.number,
+            isPlaceholder: title.prefixMatch(of: /(?i)(lecture|discussion)\s+recorded\s+on\s/) != nil,
             topic: parts.topic,
             instructor: parts.instructor
         )
@@ -121,41 +137,62 @@ public enum RecordingNaming {
         word.lowercased() == "discussion" ? .discussion : .lecture
     }
 
-    /// Splits a title into its leading number, topic, and trailing `, Instructor`.
+    /// Splits a title into its number, topic, and trailing `, Instructor`.
     ///
-    /// Only a title with a leading number has a topic. `Lecture recorded on 9/17/2026` has none.
+    /// The number is a leading one (`05 Joins`) or follows the kind word (`Lecture 5`, `Discussion: 3`). A title without a number is all topic, except Leccap's placeholder `Lecture recorded on 9/17/2026`, which has none.
     private static func parseTitle(_ title: String) -> (number: Int?, topic: String?, instructor: String?) {
-        guard let match = title.prefixMatch(of: /(\d{1,3})(?:\s+|$)/) else {
-            return (nil, nil, nil)
+        let match = title.prefixMatch(of: /(\d{1,3})(?:\s+|$)/).map { ($0.range, $0.1) }
+            ?? title.prefixMatch(of: /(?i)(?:lecture|discussion)\s*:?\s*(\d{1,3})\b/).map { ($0.range, $0.1) }
+        guard let (range, digits) = match else {
+            if title.prefixMatch(of: /(?i)(lecture|discussion)\s+recorded\s+on\s/) != nil {
+                return (nil, nil, nil)
+            }
+            let parts = topicAndInstructor(title)
+            return (nil, parts.topic, parts.instructor)
         }
+        let parts = topicAndInstructor(String(title[range.upperBound...]))
+        return (Int(digits), parts.topic, parts.instructor)
+    }
+
+    /// Splits title text after its number into a topic and a trailing `, Instructor`.
+    private static func topicAndInstructor(_ text: String) -> (topic: String?, instructor: String?) {
         let separators = CharacterSet.whitespaces.union(CharacterSet(charactersIn: ",:;-\u{2013}\u{2014}\u{2022}"))
-        let rest = String(title[match.range.upperBound...]).trimmingCharacters(in: separators)
+        let rest = text.trimmingCharacters(in: separators)
         guard let comma = rest.lastIndex(of: ",") else {
-            return (Int(match.1), rest.isEmpty ? nil : rest, nil)
+            return (rest.isEmpty ? nil : rest, nil)
         }
         let topic = String(rest[..<comma]).trimmingCharacters(in: separators)
         let name = String(rest[rest.index(after: comma)...]).trimmingCharacters(in: separators)
-        return (Int(match.1), topic.isEmpty ? nil : topic, name.isEmpty ? nil : name)
+        return (topic.isEmpty ? nil : topic, name.isEmpty ? nil : name)
     }
 
-    /// Lecture and discussion numbers by recording id, for the non-junk recordings.
+    /// Lecture and discussion numbers by recording id, for the non-junk recordings. Extras get none.
+    ///
+    /// Lectures form one sequence and each discussion section its own.
     private static func numbersByID(_ recordings: [ParsedRecording]) -> [Int: Int] {
         var numbers: [Int: Int] = [:]
-        // A lecture's leading title number wins; otherwise it takes the next number after the previous lecture.
-        var next = 1
-        for lecture in recordings.filter({ $0.kind == .lecture }).sorted(by: isEarlier) {
-            let number = lecture.titleNumber ?? next
-            numbers[lecture.raw.id] = number
-            next = number + 1
-        }
-        // Discussions count up in date order within their section.
-        let discussions = recordings.filter { $0.kind == .discussion }
-        for group in Dictionary(grouping: discussions, by: \.section).values {
-            for (index, discussion) in group.sorted(by: isEarlier).enumerated() {
-                numbers[discussion.raw.id] = index + 1
-            }
+        let discussions = Dictionary(grouping: recordings.filter { $0.kind == .discussion }, by: \.section)
+        for sequence in [recordings.filter { $0.kind == .lecture }] + Array(discussions.values) {
+            number(sequence, into: &numbers)
         }
         return numbers
+    }
+
+    /// Numbers one sequence in date order.
+    ///
+    /// A title number wins; a placeholder title takes the number after the previous one. When some title in the sequence has a number, a titled recording without one (such as `Midterm Review Session`) is an extra and gets no number, so it can't take a real lecture's number. When no title has a number, every recording counts up in date order.
+    private static func number(_ sequence: [ParsedRecording], into numbers: inout [Int: Int]) {
+        let titlesNumbered = sequence.contains { $0.titleNumber != nil }
+        var next = 1
+        for recording in sequence.sorted(by: isEarlier) {
+            if let number = recording.titleNumber {
+                numbers[recording.raw.id] = number
+                next = number + 1
+            } else if recording.isPlaceholder || !titlesNumbered {
+                numbers[recording.raw.id] = next
+                next += 1
+            }
+        }
     }
 
     /// Orders recordings by start time, then by id, so ties are stable.

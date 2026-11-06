@@ -4,9 +4,12 @@ import LecternLibrary
 import LecternPlayer
 import LecternWorker
 import Observation
+import SwiftUI
 
 /// What the player window shows for one recording.
 struct PlayerContent: Sendable {
+    /// The recording's course, whose colour tints the player.
+    let courseID: Int
     /// Standard name and transcript state, such as `EECS 484 · Lecture 05 · Joins · final transcript`.
     let title: String
     let info: PlaybackInfo
@@ -59,6 +62,8 @@ final class AppModel {
     let environment: AppEnvironment
     let library: LibraryModel
     private let store: LibraryStore
+    /// Each course's colour, by course id. A followed course without a saved colour gets one when the courses load.
+    private(set) var courseColors: [Int: CourseColor]
     /// Where the offered record is saved.
     private let defaults: UserDefaults
 
@@ -70,7 +75,8 @@ final class AppModel {
         offered = OfferedSections(defaults: defaults)
         librarySettings = LibrarySettings(defaults: defaults)
         importSettled = defaults.bool(forKey: Self.importSettledKey)
-        library = LibraryModel(store: store)
+        courseColors = CourseColor.load(from: defaults)
+        library = LibraryModel(store: store, defaults: defaults)
         umichSignedIn = environment.umich.isSignedIn
         googleSignedIn = environment.google.isSignedIn
         // The launch check runs once here, with the lookup this run was given.
@@ -191,6 +197,7 @@ final class AppModel {
         }
         let memory = PlayerMemory(defaults: defaults, courseID: recording.courseID, recordingID: recordingID)
         return PlayerContent(
+            courseID: recording.courseID,
             title: "\(name) · \(label)", info: info, transcript: transcript,
             transcriptState: recording.transcriptState, memory: memory
         )
@@ -368,6 +375,26 @@ final class AppModel {
     private func reloadCourses() async throws {
         courses = try await store.courses()
         seedOffered()
+        assignCourseColors()
+    }
+
+    /// Gives each followed course without a colour the first unused one, and saves only when something changed.
+    private func assignCourseColors() {
+        let colors = CourseColor.assigned(saved: courseColors, courseIDs: followedCourses.map(\.id))
+        guard colors != courseColors else { return }
+        courseColors = colors
+        CourseColor.save(colors, to: defaults)
+    }
+
+    /// A course's colour. A course that hasn't been given one yet shows the first colour.
+    func courseColor(_ courseID: Int) -> Color {
+        (courseColors[courseID] ?? CourseColor.allCases[0]).color
+    }
+
+    /// Saves the colour the owner chose for a course.
+    func setCourseColor(_ color: CourseColor, courseID: Int) {
+        courseColors[courseID] = color
+        CourseColor.save(courseColors, to: defaults)
     }
 
     /// Records the current discussion sections of followed courses that have no offered record yet, and saves only when something changed.

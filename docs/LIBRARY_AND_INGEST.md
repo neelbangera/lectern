@@ -141,7 +141,7 @@ with Drive file IDs in `.drive-sync.json`).
   lecture, so topics and vocabulary are ready when the recording lands.
 - **Decided (owner, 2026-10-31): Google Drive sign-in inside Lectern.**
   - Sign in with Google once (in-app browser window, PKCE OAuth), read-only
-    Drive access, token in the Keychain. The owner picks each course's slide
+    Drive access, token in a private file. The owner picks each course's slide
     folder once (a course setting).
   - Lectern checks those folders on launch and before each lecture, downloads
     new or updated files (converting PowerPoint to PDF as `drive_sync.py`

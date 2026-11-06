@@ -16,12 +16,11 @@ tools/run-dev.sh
 ```
 
 Then choose **Dev > Open Test Lecture**, or open any fake recording. This route
-uses stub sign-ins, so it never touches the Keychain.
+uses stub sign-ins, so it never touches the saved sign-ins.
 
 `tools/build-app.sh debug && open build/Lectern.app` also works, with the real
 environment. Each rebuild has a new ad hoc signature, so macOS may ask again
-for Keychain access (the UMich session) and for the Documents folder (the test
-lecture). The app waits at launch until the Keychain dialog is answered.
+for the Documents folder (the test lecture).
 
 Real recordings play from the library, in debug and release builds alike. Only
 **Dev > Open Test Lecture** plays the ignored test lecture.

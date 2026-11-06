@@ -26,7 +26,7 @@ where the API agrees.
 - **The login is in session-only cookies** (found 2026-11-02). After a sign-in,
   only Okta's device and username cookies and analytics cookies had reached disk;
   no Canvas session or Okta session cookie. A persistent `WKWebsiteDataStore`
-  therefore loses the login on quit. Lectern copies those cookies to the Keychain.
+  therefore loses the login on quit. Lectern copies those cookies to a private file.
 - **Canvas answers a signed-out API call with `401`,** with no Okta redirect, so
   `isSessionExpired` alone doesn't catch it. The Okta body and host checks did
   not match any real signed-in response.
