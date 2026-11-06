@@ -30,6 +30,10 @@ struct PlayerPlaceholderView: View {
     @State private var problem: String?
     /// The recording after the one playing, offered near its end.
     @State private var upNext: PlayerUpNext?
+    /// The transcript state the window's model opened with. A temporary one swaps for the final one once.
+    @State private var shownTranscriptState: TranscriptState?
+    /// Shows "Final transcript loaded" at the top for a few seconds after the swap.
+    @State private var showsFinalNote = false
 
     var body: some View {
         Group {
@@ -41,6 +45,21 @@ struct PlayerPlaceholderView: View {
                             UpNextCard(model: model, next: upNext, play: { playNext(upNext) })
                                 .id(upNext.id)
                                 .padding(24)
+                        }
+                    }
+                    .overlay(alignment: .top) {
+                        if showsFinalNote {
+                            Text("Final transcript loaded")
+                                .font(.callout)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 7)
+                                .background(.regularMaterial, in: Capsule())
+                                .padding(.top, 14)
+                                .transition(.opacity)
+                                .task {
+                                    try? await Task.sleep(for: .seconds(3))
+                                    withAnimation { showsFinalNote = false }
+                                }
                         }
                     }
             } else if let problem {
@@ -65,6 +84,7 @@ struct PlayerPlaceholderView: View {
             }
         }
         .task(id: playerWindow.recordingID) { await load() }
+        .task(id: playerWindow.recordingID) { await watchForFinalTranscript() }
         .onDisappear { model?.stop() }
     }
 
@@ -89,6 +109,8 @@ struct PlayerPlaceholderView: View {
         model = nil
         upNext = nil
         problem = nil
+        shownTranscriptState = nil
+        showsFinalNote = false
         guard let recordingID = playerWindow.recordingID else {
             problem = "No recording was chosen."
             return
@@ -114,6 +136,7 @@ struct PlayerPlaceholderView: View {
                 title: content.title, info: content.info, transcript: content.transcript,
                 transcriptState: content.transcriptState, memory: content.memory
             )
+            shownTranscriptState = content.transcriptState
             let next = try? await app.nextRecording(after: recordingID)
             guard !Task.isCancelled else { return }
             upNext = next
@@ -121,6 +144,25 @@ struct PlayerPlaceholderView: View {
             guard !Task.isCancelled else { return }
             problem = UserMessage.text(for: error)
         }
+    }
+
+    /// Watches the library's updates for the recording on screen, so its transcript swaps in when the final one arrives. Ends when the window's recording changes or the window closes.
+    private func watchForFinalTranscript() async {
+        for await _ in app.environment.background.updates() {
+            await swapInFinalTranscript()
+        }
+    }
+
+    /// Replaces a temporary transcript with the final one, keeping the position, when the library has the final one for the recording still on screen. Each await checks that the same recording and model are still shown, so a swap never lands on another recording.
+    private func swapInFinalTranscript() async {
+        guard let shown = model, shownTranscriptState == .temporary,
+              let recordingID = playerWindow.recordingID else { return }
+        guard let finalSegments = try? await app.finalTranscript(recordingID: recordingID) else { return }
+        guard !Task.isCancelled, model === shown, playerWindow.recordingID == recordingID,
+              shownTranscriptState == .temporary else { return }
+        shown.replaceTranscript(finalSegments, state: .final)
+        shownTranscriptState = .final
+        withAnimation { showsFinalNote = true }
     }
 }
 

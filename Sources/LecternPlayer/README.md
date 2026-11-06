@@ -83,7 +83,9 @@ The camera crop is only 640×480, so enlarging it looks soft. That's
 expected. The slides crop is 1280×800 with a letterboxed 4:3 slide inside.
 
 The "Temporary" or "Final" label comes from the `transcriptState` the app passes
-to `PlayerModel`. Without it, there's no label. Debug builds print AVPlayer's
+to `PlayerModel`. Without it, there's no label. `replaceTranscript(_:state:)` swaps
+in a new transcript and label while playing, keeps the position, and picks the line
+at that time again; the app uses it when a temporary transcript becomes final. Debug builds print AVPlayer's
 reason for each rate change, which is how the stops in PLAYER_NOTES.md are
 traced.
 

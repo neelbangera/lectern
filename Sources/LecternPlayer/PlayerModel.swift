@@ -26,10 +26,10 @@ public final class PlayerModel {
 
     /// Window title.
     public let title: String
-    /// The transcript, in time order.
-    public let transcript: [TranscriptSegment]
+    /// The transcript, in time order. `replaceTranscript` swaps it when the final one arrives.
+    public private(set) var transcript: [TranscriptSegment]
     /// "Temporary" or "Final" for the transcript, or nil when it has no label.
-    let transcriptLabel: String?
+    private(set) var transcriptLabel: String?
     /// The one player. Exposed for development timing checks.
     public let player: AVPlayer
     /// Arrangement of the panels. A change is saved for the course when the model has a memory.
@@ -118,7 +118,7 @@ public final class PlayerModel {
     let regions: PanelRegions
     let whiteboard: WhiteboardStore
 
-    @ObservationIgnored private let segmentStarts: [Double]
+    @ObservationIgnored private var segmentStarts: [Double]
     @ObservationIgnored private let whiteboardTimes: [Double]
     @ObservationIgnored private let memory: PlayerMemory?
     /// The saved position, until the video is ready and playback has moved there.
@@ -397,6 +397,18 @@ public final class PlayerModel {
             currentWhiteboard = image
             whiteboard.show(image)
         }
+    }
+
+    /// Swaps in a transcript that replaces the one the player opened with, such as the final one after a temporary one. The position stays put, and the current line is picked again for it.
+    public func replaceTranscript(_ newTranscript: [TranscriptSegment], state: TranscriptState) {
+        transcript = newTranscript
+        transcriptLabel = switch state {
+        case .temporary: "Temporary"
+        case .final: "Final"
+        case .none: nil
+        }
+        segmentStarts = newTranscript.map(\.start)
+        clockChanged(currentTime)
     }
 }
 

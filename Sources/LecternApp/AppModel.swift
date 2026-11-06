@@ -178,6 +178,14 @@ final class AppModel {
         }
     }
 
+    /// The saved transcript for a recording whose final transcript has arrived. Nil while the recording still has its temporary transcript or none.
+    func finalTranscript(recordingID: Int) async throws -> [TranscriptSegment]? {
+        guard let recording = try await store.recording(id: recordingID), recording.transcriptState == .final else {
+            return nil
+        }
+        return try await store.transcript(recordingID: recordingID)
+    }
+
     /// What the player window shows for a recording: its standard name with the transcript's state, its playback info, its transcript, and what the player remembers for it. Without a saved transcript, Leccap's captions show as they are.
     func playerContent(recordingID: Int) async throws -> PlayerContent {
         guard let recording = try await store.recording(id: recordingID) else {
