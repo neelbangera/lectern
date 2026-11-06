@@ -1,7 +1,8 @@
 import LecternCore
+import ServiceManagement
 import SwiftUI
 
-/// Settings: the two sign-ins, the library folder and GitHub repository, which courses are followed, and each course's colour, discussion section, and slide folder.
+/// Settings: the two sign-ins, login and notification switches, the library folder and GitHub repository, which courses are followed, and each course's colour, discussion section, and slide folder.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var folders: [SlideFolder] = []
@@ -9,9 +10,24 @@ struct SettingsView: View {
     @State private var repository = ""
     @State private var libraryError: String?
     @State private var importing: ImportModel?
+    @State private var launchStatus: SMAppService.Status = .notRegistered
+    @State private var launchError: String?
+    @AppStorage(AppNotifications.enabledKey) private var notifyNewRecordings = true
 
     var body: some View {
         Form {
+            Section("General") {
+                Toggle("Open at login", isOn: launchBinding)
+                if let launchNote {
+                    Text(launchNote).foregroundStyle(.secondary)
+                }
+                if let launchError {
+                    Text(launchError).foregroundStyle(.red)
+                }
+            }
+            Section("Notifications") {
+                Toggle("Notify about new recordings", isOn: $notifyNewRecordings)
+            }
             Section("Accounts") {
                 LabeledContent("UMich") {
                     HStack {
@@ -103,10 +119,48 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520, height: 540)
         .task(id: app.googleSignedIn) { folders = await app.slideFolders() }
-        .onAppear { loadLibraryFields() }
+        .onAppear {
+            loadLibraryFields()
+            launchStatus = SMAppService.mainApp.status
+        }
         .sheet(item: $importing) { model in
             ImportView(model: model)
         }
+    }
+
+    /// Whether Lectern opens at login, as the system reports it.
+    private var launchBinding: Binding<Bool> {
+        Binding(
+            get: { launchStatus == .enabled },
+            set: { on in setLaunchAtLogin(on) }
+        )
+    }
+
+    /// What to tell the owner when the system needs them to act, or nil when nothing needs saying.
+    private var launchNote: String? {
+        switch launchStatus {
+        case .requiresApproval:
+            return "Approve Lectern under System Settings, Login Items."
+        case .notFound:
+            return "Move Lectern to Applications to open it at login."
+        default:
+            return nil
+        }
+    }
+
+    /// Registers or unregisters Lectern as a login item, then shows the status the system now reports.
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            launchError = nil
+        } catch {
+            launchError = UserMessage.text(for: error)
+        }
+        launchStatus = SMAppService.mainApp.status
     }
 
     /// The saved repository's GitHub page.

@@ -13,7 +13,8 @@ with fake sample courses and no background work (below).
 | File | Contents |
 | --- | --- |
 | `LecternApp.swift` | `@main` `LecternApp`: the main window, the player window, Settings |
-| `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, the launch tool check, background events, Settings actions |
+| `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, the launch tool check, background events, the notices after each library update (`watchLibraryUpdates`), Settings actions |
+| `AppNotifications.swift` | `Arrival`, `AppNotifications`: which followed recordings are new or got a final transcript between two library snapshots (`arrivals`, pure), the notification titles, and posting them through `UNUserNotificationCenter` when the Settings switch is on |
 | `ServiceEvents.swift` | `ServiceEvent` (session expired, job failed repeatedly, slide review), `SignInService`, `ServiceEventSource`; `UnavailableServiceEvents` |
 | `CourseColor.swift` | `CourseColor`: the twelve course colours (light and dark shades), the first-unused default for new courses, saved in UserDefaults by course id |
 | `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
@@ -36,7 +37,7 @@ with fake sample courses and no background work (below).
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
 | `OfferedSections.swift` | `OfferedSections`: the discussion section numbers offered per course, saved in UserDefaults, so a new-section prompt doesn't repeat |
 | `PublishEvents.swift` | `PublishEvent` (succeeded or failed; the error's text is never kept) and `PublishEventSource`; the live source is `PipelinePublishEvents` |
-| `SettingsView.swift` | Accounts, library folder and GitHub repository, follow toggles, each course's colour, discussion section, and slide folder |
+| `SettingsView.swift` | General (Open at login, showing `SMAppService.mainApp`'s real status), Notifications (the new-recording switch), Accounts, library folder and GitHub repository, follow toggles, each course's colour, discussion section, and slide folder |
 | `DevelopmentMode.swift` | Debug only: `LECTERN_DEV_HOME`, the development environment |
 | `DevelopmentSessionCheck.swift` | Debug only: the Dev menu (including **Open Test Lecture**) and the real-session check |
 | `DevelopmentLecture.swift` | Debug only: reads the test lecture from the ignored `media/dev/lecture.json`; errors never carry the URL |
@@ -68,9 +69,14 @@ with fake sample courses and no background work (below).
 - **Import:** with a library folder set, Settings offers the import or Skip
   Import. Publishing waits for one of them, because the import refuses to
   write over existing files.
-- **Settings:** sign-ins, the library folder and GitHub repository (checked, then
-  saved in UserDefaults; no tokens), follow toggles, each course's discussion
-  section and slide folder.
+- **Settings:** open at login (`SMAppService.mainApp`, showing the system's
+  status), the new-recording notification switch, sign-ins, the library folder
+  and GitHub repository (checked, then saved in UserDefaults; no tokens), follow
+  toggles, each course's discussion section and slide folder.
+- **Notices:** after each library update, the followed recordings that are new
+  or got a final transcript since the last snapshot post one notification each.
+  The first snapshot after launch posts nothing. Permission is asked the first
+  time one is sent. Nothing posts outside the app bundle.
 - **Banners:** development run, failed action, a required tool missing (the
   launch check; LibreOffice never shows), failed publishing, a job that failed
   repeatedly (dismissed), a sign-in that expired while the app ran, UMich
