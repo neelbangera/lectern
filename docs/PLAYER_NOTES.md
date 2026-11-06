@@ -164,3 +164,12 @@ swaps were driven from code, not from clicks.
 
 The rate-change log (T-30) also needs a real stop to check against. It's manual
 check 8 in [ORCHESTRATION.md](ORCHESTRATION.md).
+
+Headphone and media-key commands now reach Lectern on purpose (T-39). While a
+player is open, Lectern handles Play, Pause, play/pause, the 10-second skips, and
+seek from the headphones, the keyboard media keys, and Control Center, and it
+removes those handlers when the window closes. So a headphone press can now pause
+or resume the lecture, which changes what check 8 has to rule out. Note whether a
+headphone button was pressed just before any stop. A stop right after a press may
+be that command rather than a fault, so read the rate-change reason in the debug
+log before deciding which it was.

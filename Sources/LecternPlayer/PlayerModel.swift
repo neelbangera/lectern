@@ -128,6 +128,8 @@ public final class PlayerModel {
     @ObservationIgnored private var speedNoteTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+    /// The media-key and Now Playing hooks, set up while the model is open. Hooks live in NowPlaying.swift.
+    @ObservationIgnored var nowPlaying: NowPlaying?
     #if DEBUG
     @ObservationIgnored private var rateObserver: (any NSObjectProtocol)?
     #endif
@@ -173,6 +175,9 @@ public final class PlayerModel {
         volume = memory?.savedVolume().map { min(max($0, 0), 1) } ?? 1
         player.volume = volume
         clockChanged(resumeAt ?? 0)
+        // Headphone and media-key commands reach Lectern on purpose, so the Now Playing entry exists from the start.
+        nowPlaying = NowPlaying { [weak self] command in self?.perform(command) }
+        publishNowPlaying()
     }
 
     /// The panels this recording has.
@@ -236,6 +241,7 @@ public final class PlayerModel {
             toleranceBefore: .zero,
             toleranceAfter: .zero
         )
+        publishNowPlaying()
     }
 
     /// Jumps forward or back from the current time.
@@ -251,6 +257,7 @@ public final class PlayerModel {
         if isPlaying {
             player.rate = newSpeed
         }
+        publishNowPlaying()
         memory?.save(speed: newSpeed)
         if changed {
             showSpeedNote()
@@ -303,6 +310,8 @@ public final class PlayerModel {
         #endif
         player.replaceCurrentItem(with: nil)
         whiteboard.stop()
+        nowPlaying?.stop()
+        nowPlaying = nil
     }
 
     /// Records that a panel has shown a frame.
@@ -338,6 +347,7 @@ public final class PlayerModel {
     private func statusChanged() {
         isPlaying = player.timeControlStatus != .paused
         isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+        publishNowPlaying()
     }
 
     private func itemChanged() {
@@ -347,6 +357,7 @@ public final class PlayerModel {
             if item.duration.isNumeric {
                 duration = item.duration.seconds
             }
+            publishNowPlaying()
             // The saved position waits for the video, so the seek happens once it can play.
             if let target = resumeAt {
                 resumeAt = nil

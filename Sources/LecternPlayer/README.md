@@ -36,6 +36,11 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
   shortcuts pause while the search field has the cursor. Return and
   Shift-Return step through matches only while it does; ⌘G and ⇧⌘G work
   whenever a search is active.
+- **Media keys and Now Playing:** play, pause, play/pause toggle, ±10 s skips,
+  and seek from the keyboard media keys, headphones, and Control Center. The
+  title, length, position, and rate show in Now Playing; the info updates on
+  play, pause, seek, and speed change, not on every tick. The handlers are set
+  up when the model is created and removed in `stop()`.
 - **Layout state:** sizes, visibility, which panel is big (saved by the app
   per course).
 
@@ -45,6 +50,7 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | --- | --- |
 | `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions |
 | `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls, volume and mute, and focus (`frames(in:)` derives a one-panel layout from a copy, so the saved layout never changes); `nextMatch`, the pure rule that picks the next or previous search match and wraps at both ends |
+| `NowPlaying.swift` | `NowPlaying`: the remote command handlers (media keys, headphones, Control Center) that send commands to the player, and the Now Playing info; `nowPlayingInfo`, the pure builder for that info |
 | `PlayerMemory.swift` | `PlayerMemory`: a course's saved layout, a recording's saved position, the shared caption style, and the shared volume, in UserDefaults |
 | `WatchHistory.swift` | `WatchHistory`, `WatchStatus`: saved positions and watched marks; unwatched under 30 s, watched within 5 minutes of the end (half way for clips under 10 minutes) or when marked. The library reads it |
 | `CaptionStyle.swift` | `CaptionStyle` (Codable): caption on/off, size, font, bold, color, background, position |
