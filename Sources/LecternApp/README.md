@@ -12,7 +12,7 @@ with fake sample courses and no background work (below).
 
 | File | Contents |
 | --- | --- |
-| `LecternApp.swift` | `@main` `LecternApp`: the main window, the player window, Settings |
+| `LecternApp.swift` | `@main` `LecternApp`: the main window, the one player window (a `Window`, so opening a recording replaces the one it shows; `PlayerWindowState` is shared through the environment), Settings |
 | `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, the launch tool check, background events, the notices after each library update (`watchLibraryUpdates`), Settings actions |
 | `AppNotifications.swift` | `Arrival`, `AppNotifications`: which followed recordings are new or got a final transcript between two library snapshots (`arrivals`, pure), the notification titles, and posting them through `UNUserNotificationCenter` when the Settings switch is on |
 | `ServiceEvents.swift` | `ServiceEvent` (session expired, job failed repeatedly, slide review), `SignInService`, `ServiceEventSource`; `UnavailableServiceEvents` |
@@ -26,12 +26,12 @@ with fake sample courses and no background work (below).
 | `SignInServices.swift` | `UMichSession`, `GoogleDriveSession`, `LectureCatalog` protocols; `SlideFolder`, `CatalogCourse`, `ServiceError`; `GoogleWebSession` and the debug `DevelopmentDriveCheck`; `UMichWebSession`'s conformance; unavailable stand-ins for real runs |
 | `RootView.swift` | Banners above whichever screen the phase shows |
 | `AppBanner.swift` | `AppBanner` (which banners apply) and `BannerView` |
-| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, watch status, length, section, hidden, kind, and unwatched filters, newest first; `durationText`, `timeLeftText` (at 1×), `lengthLabel`, and `unwatchedCount` for the row captions and sidebar badges |
+| `LibraryListing.swift` | `LibraryRow`, `LibraryListing.rows`: standard names or renames, watch status, length, section, hidden, kind, and unwatched filters, newest first; `durationText`, `timeLeftText` (at 1×), `lengthLabel`, and `unwatchedCount` for the row captions and sidebar badges; `nextToWatch` for Play Next and the player's Next card |
 | `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the filters, unwatched counts, the sidebar's per-course unwatched count (visible recordings only), mark watched, hide, and rename |
 | `LibraryCalendar.swift` | Month-grid logic for the calendar: the days of a month in whole weeks, recordings grouped by local day, short names such as `Lecture 16` |
 | `LibraryCalendarView.swift` | The library as a month calendar: each recording on its day, with its course's colour and number when several courses share it, marked unwatched, started, or watched; click to open, right-click for the list's menu, ⌘← and ⌘→ change month |
 | `LibraryView.swift` | Sidebar with All Courses (the default: every followed course on one list or calendar, each in its own colour) and each course (right-click for its Colour menu, a badge with its unwatched count), List or Calendar switch (remembered), recordings list with clickable watch marks (click to mark watched or unwatched), All/Lectures/Discussions, Unwatched only, Show hidden, Show all sections; multi-select with open, mark watched or unwatched, mark this and all older watched, hide, rename (sheet); empty state with no followed course |
-| `PlayerPlaceholderView.swift` | The player window: the recording's cached or freshly resolved playback info and its best transcript, titled and labelled with the transcript's state, and remembering the course's layout and the recording's position, tinted with the course's colour, with a "‹ Library" button at the top left that closes the video and brings the library forward. The Dev menu's test lecture still plays in a debug build |
+| `PlayerPlaceholderView.swift` | `PlayerWindowState` (the recording ID the player window shows, set by the library and the Next card), `PlayerUpNext`, and the player window: the recording's cached or freshly resolved playback info and its best transcript, titled and labelled with the transcript's state, and remembering the course's layout and the recording's position, tinted with the course's colour, with a "‹ Library" button at the top left that closes the video and brings the library forward. In the last 30 s (or at the end) an `UpNextCard` shows "Next: <name>" with Play and a 10 s cancellable countdown that loads the next to watch into the same window. The Dev menu's test lecture still plays in a debug build |
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
@@ -63,10 +63,15 @@ with fake sample courses and no background work (below).
   as a badge, and the sidebar loads every followed course so the counts are
   complete.
   Toolbar: All/Lectures/Discussions, Unwatched only, Show hidden, Show all
-  sections. Double-click or Open goes to the player window. Mark as Watched or
+  sections. Double-click or Open goes to the player window, replacing the recording
+  it shows (a multi-selection opens the topmost). Play Next (⌘↩) opens the next to
+  watch in the one course on show: the oldest in-progress recording, else the oldest
+  unwatched (`LibraryListing.nextToWatch`). Mark as Watched or
   Unwatched, Hide, Show, and Rename are in the context menu. Rename saves the owner's name, which becomes the topic and moves the
   library file at the next publish; a blank name clears it.
-- **Player window:** plays the recording, with the saved transcript, or Leccap's
+- **Player window:** one window that plays the recording `PlayerWindowState` names.
+  `AppModel.nextRecording(after:)` finds the next to watch in the same course for
+  the Next card. It plays the saved transcript, or Leccap's
   raw captions when none is saved. The title says final, temporary, raw, or none.
   The app passes the transcript state to the player, and `PlayerMemory` keeps each
   course's layout and each recording's position in UserDefaults.

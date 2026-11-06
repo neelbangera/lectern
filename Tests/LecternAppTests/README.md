@@ -24,6 +24,7 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `WatchFilterTests`: watch status from saved positions and marks (watched only within 5 minutes of the end), and the Lectures, Discussions, and Unwatched only filters.
 - `LibraryCalendarTests`: the calendar's month grid in whole weeks, recordings grouped by their Detroit day, and short names.
 - `LibraryLengthTests`: length text (zero, under a minute, minutes, hours), time left for started recordings at 1×, the length and time-left label, and the unwatched count.
+- `NextToWatchTests`: `LibraryListing.nextToWatch`: an in-progress recording beats an earlier unwatched one, the oldest in-progress or unwatched wins, watched recordings and none left give nil, hidden and junk are left out, and same-day ties go by id.
 - `ArrivalsTests`: which library rows count as arrivals between two snapshots (new, transcript became final, unchanged, hidden, and the first snapshot after launch), the notifications switch's default, and notification titles.
 - `PlayerContentTests`: a real recording's `playerContent` carries its transcript state, and a player built from it shows the label. The database is a temporary file, and playback comes from a stub that makes no request.
 - `TranscriptSearchNavigationTests`: `nextMatch`, the transcript search's Next and Previous rule: wrapping at both ends, no selection yet, a selection outside the matches, a single match, and no matches.

@@ -12,6 +12,7 @@ enum LibrarySelection: Hashable {
 struct LibraryView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
+    @Environment(PlayerWindowState.self) private var playerWindow
     @State private var selection: LibrarySelection? = .allCourses
     /// The recording being renamed, while its sheet is open.
     @State private var renaming: LibraryRow?
@@ -70,6 +71,12 @@ struct LibraryView: View {
                 .help("Show only lectures or only discussions")
             }
             ToolbarItemGroup {
+                Button("Play Next", systemImage: "forward.end", action: playNextInCourse)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(nextInCourseID == nil)
+                    .help(nextInCourseID == nil
+                        ? "Choose one course with something left to watch"
+                        : "Play the next unwatched recording of this course (⌘↩)")
                 Button("Check Now", systemImage: "arrow.clockwise") { app.refresh() }
                     .help("Check for new recordings, captions, and slides")
                 // Checkboxes, because the toolbar's default button style barely shows whether a toggle is on.
@@ -113,6 +120,36 @@ struct LibraryView: View {
         }
     }
 
+    /// The one course on show, when exactly one is: a sidebar course, or the only followed course under All Courses.
+    private var singleCourse: Course? {
+        let courses = shownCourses
+        return courses.count == 1 ? courses.first : nil
+    }
+
+    /// The recording Play Next opens: the next to watch among the recordings the list shows for the single course on show. Nil when no single course is shown or nothing is left.
+    private var nextInCourseID: Int? {
+        guard let course = singleCourse else { return nil }
+        let statuses = Dictionary(
+            app.library.rows(for: [course]).map { ($0.id, $0.watch) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let candidates = app.library.recordings.filter { statuses[$0.id] != nil }
+        return LibraryListing.nextToWatch(in: candidates, status: { statuses[$0.id] ?? .unwatched })?.id
+    }
+
+    /// Opens the next recording of the single course on show in the player window.
+    private func playNextInCourse() {
+        if let recordingID = nextInCourseID {
+            openRecording(recordingID)
+        }
+    }
+
+    /// Shows a recording in the player window, replacing the one it shows, and brings that window forward.
+    private func openRecording(_ recordingID: Int) {
+        playerWindow.recordingID = recordingID
+        openWindow(id: "player")
+    }
+
     /// Each course's colour, as the owner chose it or as it was first given.
     private func courseColor(_ courseID: Int) -> Color {
         app.courseColor(courseID)
@@ -148,7 +185,7 @@ struct LibraryView: View {
                         rows: rows,
                         courses: courses.count > 1 ? courses.map { ($0.code, courseColor($0.id)) } : [],
                         courseColor: courseColor,
-                        open: { openWindow(id: "player", value: $0) }
+                        open: { openRecording($0) }
                     ) { row in
                         recordingMenu(for: [row.id], in: rows)
                     }
@@ -167,7 +204,10 @@ struct LibraryView: View {
                     .contextMenu(forSelectionType: Int.self) { ids in
                         recordingMenu(for: ids, in: rows)
                     } primaryAction: { ids in
-                        ids.forEach { openWindow(id: "player", value: $0) }
+                        // One player window, so a double-click opens the topmost selected recording.
+                        if let row = rows.first(where: { ids.contains($0.id) }) {
+                            openRecording(row.id)
+                        }
                     }
                 }
             }
@@ -186,8 +226,9 @@ struct LibraryView: View {
     @ViewBuilder private func recordingMenu(for ids: Set<Int>, in rows: [LibraryRow]) -> some View {
         let chosen = rows.filter { ids.contains($0.id) }
         if !chosen.isEmpty {
-            Button(chosen.count == 1 ? "Open" : "Open \(chosen.count) Videos") {
-                chosen.forEach { openWindow(id: "player", value: $0.id) }
+            // The player window shows one recording, so several selected open only the topmost.
+            Button("Open") {
+                if let row = chosen.first { openRecording(row.id) }
             }
             Divider()
             if chosen.contains(where: \.isUnwatched) {

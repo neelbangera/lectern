@@ -213,6 +213,28 @@ final class AppModel {
         )
     }
 
+    /// The recording the player offers after one: the oldest in-progress or unwatched recording of its course that the library shows by default. Nil when none is left.
+    func nextRecording(after recordingID: Int) async throws -> PlayerUpNext? {
+        guard let current = try await store.recording(id: recordingID),
+              let course = courses.first(where: { $0.id == current.courseID }) else { return nil }
+        let recordings = try await store.recordings(courseID: course.id)
+        let history = WatchHistory(defaults: defaults)
+        let rows = LibraryListing.rows(
+            course: course,
+            recordings: recordings,
+            showAllSections: false,
+            showHidden: false,
+            deckTopics: try await store.deckTopics(course: course),
+            watch: { history.status(recordingID: $0.id, duration: $0.duration) }
+        )
+        let rowsByID = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let candidates = recordings.filter { rowsByID[$0.id] != nil && $0.id != recordingID }
+        guard let next = LibraryListing.nextToWatch(in: candidates, status: { rowsByID[$0.id]?.watch ?? .unwatched }) else {
+            return nil
+        }
+        return PlayerUpNext(id: next.id, displayName: rowsByID[next.id]?.displayName ?? next.rawTitle)
+    }
+
     /// Checks for new recordings, captions, and slides now.
     func refresh() {
         environment.background.refresh()

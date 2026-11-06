@@ -119,4 +119,17 @@ enum LibraryListing {
     static func unwatchedCount(of rows: [LibraryRow]) -> Int {
         rows.count { $0.isUnwatched }
     }
+
+    /// The recording to play next: the oldest in-progress one, else the oldest unwatched one. Hidden and junk recordings are left out, and `status` says how far each one has been watched. Nil when nothing is left. Callers leave out the recording that is playing now.
+    static func nextToWatch(in recordings: [Recording], status: (Recording) -> WatchStatus) -> Recording? {
+        let entries = recordings
+            .filter { !$0.isHidden && !$0.isJunk }
+            .sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+            .map { (recording: $0, status: status($0)) }
+        let started = entries.first { entry in
+            if case .inProgress = entry.status { return true }
+            return false
+        }
+        return (started ?? entries.first { $0.status == .unwatched })?.recording
+    }
 }
