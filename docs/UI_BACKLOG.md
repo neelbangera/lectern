@@ -3,12 +3,11 @@
 Usability and look improvements to build later. Found on 2026-11-05 by
 reading `LibraryView`, `PlayerView`, `PlayerControls`, and `TranscriptPanel`
 against the two main uses recorded in [../PRODUCT.md](../PRODUCT.md):
-watching the same day as class, and catching up on missed lectures. Nothing
-here is built yet. When an item becomes a task card in
+watching the same day as class, and catching up on missed lectures. When an item becomes a task card in
 [ORCHESTRATION.md](ORCHESTRATION.md), note the card number here, and remove
 the item once it ships.
 
-All items are scheduled as task cards T-33 to T-45 (2026-11-05). Card numbers are noted on each item.
+All items below were built on 2026-11-05 as cards T-33 to T-45 (numbers on each item) and haven't been checked by eye yet. Known gaps are in the Status table in [ORCHESTRATION.md](ORCHESTRATION.md). Remove an item once the owner has checked it.
 
 ## Theme
 

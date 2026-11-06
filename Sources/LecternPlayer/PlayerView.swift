@@ -227,7 +227,7 @@ private struct PlayerPanel: View {
     }
 }
 
-/// The `?` overlay: every key from `KeyHelp.entries`. A click on the dimmed area or Esc closes it.
+/// The `?` overlay: every key from `KeyHelp.entries`, then the transcript's and the library's keys under their own headings. A click on the dimmed area or Esc closes it.
 private struct KeyHelpOverlay: View {
     let close: () -> Void
 
@@ -241,13 +241,12 @@ private struct KeyHelpOverlay: View {
                     .font(.title2.weight(.semibold))
                 Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 8) {
                     ForEach(KeyHelp.entries) { entry in
-                        GridRow {
-                            Text(entry.keys)
-                                .font(.body.monospaced().weight(.semibold))
-                                .gridColumnAlignment(.trailing)
-                            Text(entry.title)
-                        }
+                        row(keys: entry.keys, title: entry.title)
                     }
+                    heading("In the Transcript")
+                    ForEach(KeyHelp.transcriptEntries) { row(keys: $0.keys, title: $0.title) }
+                    heading("In the Library")
+                    ForEach(KeyHelp.libraryEntries) { row(keys: $0.keys, title: $0.title) }
                 }
                 Text("Press Esc to close.")
                     .font(.caption)
@@ -263,6 +262,23 @@ private struct KeyHelpOverlay: View {
                 .frame(width: 0, height: 0)
                 .opacity(0)
                 .accessibilityHidden(true)
+        }
+    }
+    private func row(keys: String, title: String) -> some View {
+        GridRow {
+            Text(keys)
+                .font(.body.monospaced().weight(.semibold))
+                .gridColumnAlignment(.trailing)
+            Text(title)
+        }
+    }
+
+    private func heading(_ title: String) -> some View {
+        GridRow {
+            Text(title)
+                .font(.headline)
+                .padding(.top, 6)
+                .gridCellColumns(2)
         }
     }
 }

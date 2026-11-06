@@ -195,6 +195,7 @@ average over mixed ones.
 | ✅ | **T-30 player data gaps:** `PlaybackInfo.showWhiteboard` is read from Leccap's `info.showWhiteboard`, and the whiteboard starts hidden when it's false. A cache row written before the key reads as shown. The "Temporary" or "Final" label is in. Debug-only log of `AVPlayer`'s rate-change reason, not yet checked against a real stop (manual check 8) |
 | ✅ | **T-31 documentation:** folder READMEs, `OVERVIEW.md`, the IMPLEMENTATION_PLAN milestones, `HANDOFF.md`, and the player and Leccap notes now match the code. Not committed when written |
 | ✅ | **T-32 headers from the real fetcher:** `fetch` results carry response headers into `FetchedResponse`; a tool launch and the Okta page fallback return none and use the computed wait. A real 429 or 503 is manual check 5 |
+| ✅ | **T-33 to T-45 usability (2026-11-05):** all built by Haiku workers and merged; 528 tests pass. None checked by eye in the running app. Known gaps: T-44 `/` isn't bound because the library has no filter field, and j/k don't work in the calendar view; T-45's faster time is bare minutes (`75 at 2×`) over an hour; T-41 keeps the window title's "temporary transcript" after a swap; T-43's `pip` symbol, size, and position are unchecked; T-39 makes headphone commands reach Lectern on purpose (see manual check 8); T-38 multi-select Open now opens only the top recording |
 
 ## Dependency waves
 
