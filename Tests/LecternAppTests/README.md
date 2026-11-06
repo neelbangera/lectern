@@ -23,6 +23,7 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `WatchFilterTests`: watch status from saved positions and marks (watched only within 5 minutes of the end), and the Lectures, Discussions, and Unwatched only filters.
 - `LibraryCalendarTests`: the calendar's month grid in whole weeks, recordings grouped by their Detroit day, and short names.
 - `PlayerContentTests`: a real recording's `playerContent` carries its transcript state, and a player built from it shows the label. The database is a temporary file, and playback comes from a stub that makes no request.
+- `TranscriptSearchNavigationTests`: `nextMatch`, the transcript search's Next and Previous rule: wrapping at both ends, no selection yet, a selection outside the matches, a single match, and no matches.
 - `PipelineTests`: the job bodies on an in-memory database with fake Leccap, ffmpeg, Parakeet, Drive, and publisher: which recordings get work, the temporary → final swap, the caption window, expiry from Leccap and Drive, publishing and moving a file when its topic fills in, deck topics, job identities, the pre-lecture slide schedule, pausing on expiry, the store adapters, and `UserMessage`.
 - `RenameAndVocabularyPublishTests`: an owner rename becomes the topic and moves the published file, a rename queues a publish once, and the course's `context/` glossary and corrections are published.
 - `SlideReviewTests`: a slide sync reports decks whose names need a check and files that didn't sync, and the review's banner text.

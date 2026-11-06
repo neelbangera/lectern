@@ -285,3 +285,13 @@ public final class PlayerModel {
         }
     }
 }
+
+/// The match that Next or Previous selects, wrapping at both ends. `matches` are transcript segment indices in time order, and `current` is the selected one, or nil before any is picked. Forward picks the first match after `current`, and backward the last match before it; with nothing picked, forward gives the first match and backward the last. Nil when there are no matches.
+func nextMatch(from current: Int?, in matches: [Int], forward: Bool) -> Int? {
+    guard let first = matches.first, let last = matches.last else { return nil }
+    guard let current else { return forward ? first : last }
+    if forward {
+        return matches.first { $0 > current } ?? first
+    }
+    return matches.last { $0 < current } ?? last
+}

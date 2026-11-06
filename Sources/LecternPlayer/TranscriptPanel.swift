@@ -3,7 +3,7 @@ import LecternCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The transcript sidebar: search, copy or save the whole text, and a list that follows playback, seeks on click, and leaves the viewer alone while they scroll.
+/// The transcript sidebar: search with next and previous match, copy or save the whole text, and a list that follows playback, seeks on click, and leaves the viewer alone while they scroll.
 struct TranscriptPanel: View {
     /// How long after the viewer scrolls before following resumes, in seconds.
     private static let followDelay = 6.0
@@ -11,6 +11,10 @@ struct TranscriptPanel: View {
     let model: PlayerModel
     @State private var lastScroll = Date.distantPast
     @State private var query = ""
+    /// The segment that Next or Previous selected, or nil before any is picked.
+    @State private var selectedMatch: Int?
+    /// Whether the viewer has scrolled, or a match has been shown, away from the line that's playing.
+    @State private var awayFromCurrent = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -29,6 +33,7 @@ struct TranscriptPanel: View {
             if request > 0 { searchFocused = true }
         }
         .onChange(of: searchFocused) { _, focused in model.isTypingSearch = focused }
+        .onChange(of: query) { _, _ in selectedMatch = nil }
         .onDisappear { model.isTypingSearch = false }
     }
 
@@ -38,6 +43,14 @@ struct TranscriptPanel: View {
 
     private var matches: [Int] {
         model.segments(matching: query)
+    }
+
+    /// "3 of 12" once a match is picked, or the total before that.
+    private var countText: String {
+        if let selectedMatch, let position = matches.firstIndex(of: selectedMatch) {
+            return "\(position + 1) of \(matches.count)"
+        }
+        return matches.count == 1 ? "1 match" : "\(matches.count) matches"
     }
 
     private var header: some View {
@@ -71,20 +84,50 @@ struct TranscriptPanel: View {
                     .focused($searchFocused)
                     .onExitCommand { query = "" }
                 if isSearching {
-                    Text(matches.count == 1 ? "1 match" : "\(matches.count) matches")
+                    Text(countText)
                         .font(.caption)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
-                    Button("Clear", systemImage: "xmark.circle.fill") { query = "" }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    HStack(spacing: 2) {
+                        Button("Previous Match", systemImage: "chevron.up") { step(forward: false) }
+                            .help("Previous match (⇧Return or ⇧⌘G)")
+                        Button("Next Match", systemImage: "chevron.down") { step(forward: true) }
+                            .help("Next match (Return or ⌘G)")
+                        Button("Clear", systemImage: "xmark.circle.fill") { query = "" }
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+            .background { searchShortcuts }
         }
         .padding(8)
+    }
+
+    /// Hidden buttons that give the search its keys. Return and Shift-Return step only while the field has the cursor, so they don't step matches elsewhere in the window.
+    private var searchShortcuts: some View {
+        HStack {
+            Button("Next Match") { step(forward: true) }
+                .keyboardShortcut(.return, modifiers: [])
+                .disabled(!searchFocused || !isSearching)
+            Button("Previous Match") { step(forward: false) }
+                .keyboardShortcut(.return, modifiers: .shift)
+                .disabled(!searchFocused || !isSearching)
+            Button("Next Match") { step(forward: true) }
+                .keyboardShortcut("g", modifiers: .command)
+                .disabled(!isSearching)
+            Button("Previous Match") { step(forward: false) }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(!isSearching)
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     private var lines: some View {
@@ -99,6 +142,8 @@ struct TranscriptPanel: View {
                             highlight: isSearching ? query : nil
                         ) {
                             lastScroll = .distantPast
+                            awayFromCurrent = false
+                            selectedMatch = index
                             model.seek(to: model.transcript[index].start)
                         }
                         .id(index)
@@ -109,15 +154,50 @@ struct TranscriptPanel: View {
             .onScrollPhaseChange { _, phase in
                 if phase == .interacting || phase == .tracking || phase == .decelerating {
                     lastScroll = .now
+                    awayFromCurrent = true
                 }
             }
             .onChange(of: model.currentSegment) { _, segment in
                 // Search results stay put; following resumes once the search is cleared.
                 guard !isSearching, let segment, Date.now.timeIntervalSince(lastScroll) > Self.followDelay else { return }
+                awayFromCurrent = false
                 withAnimation(.easeInOut(duration: 0.2)) {
                     proxy.scrollTo(segment, anchor: .center)
                 }
             }
+            .onChange(of: selectedMatch) { _, match in
+                guard isSearching, let match else { return }
+                awayFromCurrent = match != model.currentSegment
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    proxy.scrollTo(match, anchor: .center)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if awayFromCurrent, let current = model.currentSegment, indices.contains(current) {
+                    Button {
+                        backToCurrent(current, proxy)
+                    } label: {
+                        Label("Back to current line", systemImage: "scope")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .padding(.bottom, 10)
+                }
+            }
+        }
+    }
+
+    /// Selects the next or previous match, wrapping at either end. The list scrolls to it; playback doesn't move.
+    private func step(forward: Bool) {
+        selectedMatch = nextMatch(from: selectedMatch, in: matches, forward: forward)
+    }
+
+    /// Scrolls back to the line that's playing, and lets following resume at once.
+    private func backToCurrent(_ segment: Int, _ proxy: ScrollViewProxy) {
+        lastScroll = .distantPast
+        awayFromCurrent = false
+        withAnimation(.easeInOut(duration: 0.2)) {
+            proxy.scrollTo(segment, anchor: .center)
         }
     }
 
