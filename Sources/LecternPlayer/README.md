@@ -41,6 +41,13 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
   title, length, position, and rate show in Now Playing; the info updates on
   play, pause, seek, and speed change, not on every tick. The handlers are set
   up when the model is created and removed in `stop()`.
+- **Key help and the Playback menu:** `?` shows an overlay listing every key,
+  and Esc closes it. The overlay and the app's Playback menu both read one
+  list, `KeyHelp.entries` (`KeyHelp.swift`), so a new key goes there and in its
+  hidden shortcut button. The menu's items act on the focused player window
+  through `PlaybackTarget`, published as a focused scene value, and are disabled
+  when that window isn't focused or an action isn't available (for example
+  captions with no transcript).
 - **Layout state:** sizes, visibility, which panel is big (saved by the app
   per course).
 
@@ -48,7 +55,8 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 
 | File | What it holds |
 | --- | --- |
-| `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions |
+| `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions; the `?` key help overlay; publishes the `PlaybackTarget` for the Playback menu |
+| `KeyHelp.swift` | `PlayerAction`, `KeyHelpEntry`, `KeyHelp.entries` (the one key list), `PlaybackTarget` (enables and performs each action, the same conditions as the controls), and the `FocusedValues.playbackTarget` key |
 | `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls, volume and mute, and focus (`frames(in:)` derives a one-panel layout from a copy, so the saved layout never changes); `nextMatch`, the pure rule that picks the next or previous search match and wraps at both ends |
 | `NowPlaying.swift` | `NowPlaying`: the remote command handlers (media keys, headphones, Control Center) that send commands to the player, and the Now Playing info; `nowPlayingInfo`, the pure builder for that info |
 | `PlayerMemory.swift` | `PlayerMemory`: a course's saved layout, a recording's saved position, the shared caption style, and the shared volume, in UserDefaults |

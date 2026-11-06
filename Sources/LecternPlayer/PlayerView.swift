@@ -5,6 +5,8 @@ public struct PlayerView: View {
     private static let space = "player"
 
     @Bindable private var model: PlayerModel
+    /// Whether the `?` key help overlay is up.
+    @State private var showsKeyHelp = false
 
     /// Creates the view for a lecture.
     public init(model: PlayerModel) {
@@ -40,8 +42,24 @@ public struct PlayerView: View {
                     .background(.background)
             }
         }
+        .overlay {
+            if showsKeyHelp {
+                KeyHelpOverlay { showsKeyHelp = false }
+            }
+        }
+        .background(keyHelpKey)
+        .focusedSceneValue(\.playbackTarget, PlaybackTarget(model: model, showsKeyHelp: $showsKeyHelp))
         .navigationTitle(model.title)
         .onDisappear(perform: model.stop)
+    }
+
+    /// Hidden: `?` (typed with Shift) shows or hides the key help, unless the viewer is typing a search.
+    private var keyHelpKey: some View {
+        Button("Keyboard Shortcuts") { showsKeyHelp.toggle() }
+            .keyboardShortcut(model.isTypingSearch ? nil : KeyboardShortcut("?", modifiers: []))
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .accessibilityHidden(true)
     }
 
     private func arrangement(in size: CGSize) -> some View {
@@ -203,6 +221,46 @@ private struct PlayerPanel: View {
         .padding(.vertical, 3)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
         .padding(6)
+    }
+}
+
+/// The `?` overlay: every key from `KeyHelp.entries`. A click on the dimmed area or Esc closes it.
+private struct KeyHelpOverlay: View {
+    let close: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.5)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Keyboard Shortcuts")
+                    .font(.title2.weight(.semibold))
+                Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 8) {
+                    ForEach(KeyHelp.entries) { entry in
+                        GridRow {
+                            Text(entry.keys)
+                                .font(.body.monospaced().weight(.semibold))
+                                .gridColumnAlignment(.trailing)
+                            Text(entry.title)
+                        }
+                    }
+                }
+                Text("Press Esc to close.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(24)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        }
+        .background {
+            // Hidden: Esc closes the overlay.
+            Button("Close Key Help", action: close)
+                .keyboardShortcut(.escape, modifiers: [])
+                .frame(width: 0, height: 0)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
     }
 }
 

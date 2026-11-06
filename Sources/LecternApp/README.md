@@ -13,6 +13,7 @@ with fake sample courses and no background work (below).
 | File | Contents |
 | --- | --- |
 | `LecternApp.swift` | `@main` `LecternApp`: the main window, the one player window (a `Window`, so opening a recording replaces the one it shows; `PlayerWindowState` is shared through the environment), Settings |
+| `PlaybackCommands.swift` | `PlaybackCommands`: the Playback menu, one item per `KeyHelp.entries` key, acting on the focused player window through `FocusedValues.playbackTarget` and disabled when no player window is focused |
 | `AppModel.swift` | `AppModel`: phase (loading, onboarding, library, failed), courses, sign-in state, library settings, the launch tool check, background events, the notices after each library update (`watchLibraryUpdates`), Settings actions |
 | `AppNotifications.swift` | `Arrival`, `AppNotifications`: which followed recordings are new or got a final transcript between two library snapshots (`arrivals`, pure), the notification titles, and posting them through `UNUserNotificationCenter` when the Settings switch is on |
 | `ServiceEvents.swift` | `ServiceEvent` (session expired, job failed repeatedly, slide review), `SignInService`, `ServiceEventSource`; `UnavailableServiceEvents` |

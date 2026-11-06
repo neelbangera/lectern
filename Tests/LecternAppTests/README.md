@@ -23,6 +23,7 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `PlayerSpeedTests`: the speed choices, `<`/`>` stepping that clamps at 1× and 3×, a course's saved speed opening its other recordings, a speed that isn't a choice being ignored, and the speed note. Each test uses a throwaway defaults suite.
 - `PlayerFocusVolumeTests`: focus shows only the big panel and leaving it restores the layout and frames (the saved layout is untouched), a recording with no panels can't focus, opening the search leaves focus, a volume saved for one course opens every recording, a volume outside 0 to 1 is clamped, and mute keeps the volume without saving it. Each test uses a throwaway defaults suite.
 - `NowPlayingTests`: the Now Playing info: title, length, position kept inside the length, rate (0 when paused), and the length key left out while the length is unknown.
+- `KeyHelpTests`: `KeyHelp.entries` has no two entries with the same key, and it has one entry for each `PlayerAction`.
 - `WatchFilterTests`: watch status from saved positions and marks (watched only within 5 minutes of the end), and the Lectures, Discussions, and Unwatched only filters.
 - `LibraryCalendarTests`: the calendar's month grid in whole weeks, recordings grouped by their Detroit day, and short names.
 - `LibraryLengthTests`: length text (zero, under a minute, minutes, hours), time left for started recordings at 1×, the length and time-left label, and the unwatched count.
