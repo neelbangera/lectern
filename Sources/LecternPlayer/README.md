@@ -30,7 +30,7 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
   bottom; the style and on/off are saved once for every recording.
 - **Controls and shortcuts:** play/pause, seek, ±10 s, speed 1×–3× (1, 1.25,
   1.5, 1.75, 2, 2.5, 3), captions (C), transcript (T), search (⌘F), keys 1/2/3
-  to toggle panels. `<` and `>` step the speed down and up, clamped at the
+  to toggle panels, and P for the mini player. `<` and `>` step the speed down and up, clamped at the
   ends, and the new speed shows over the video for a second. The speed is saved
   per course, and a recording opens at its course's speed. The single-key
   shortcuts pause while the search field has the cursor. Return and
@@ -44,7 +44,7 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 - **Key help and the Playback menu:** `?` shows an overlay listing every key,
   and Esc closes it. The overlay and the app's Playback menu both read one
   list, `KeyHelp.entries` (`KeyHelp.swift`), so a new key goes there and in its
-  hidden shortcut button. The menu's items act on the focused player window
+  hidden shortcut button (`P` opens the mini player, from the same list). The menu's items act on the focused player window
   through `PlaybackTarget`, published as a focused scene value, and are disabled
   when that window isn't focused or an action isn't available (for example
   captions with no transcript).
@@ -65,9 +65,10 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | `PlayerLayout.swift` | `PanelKind`, `PlayerLayout` (Codable, saved by `PlayerMemory`), and the frame math |
 | `PanelRegions.swift` | Normalized crop rectangles built from `PlaybackInfo` |
 | `CroppedVideoView.swift` | One crop: a full-frame `AVPlayerLayer` inside a clipping layer |
+| `MiniPlayer.swift` | `MiniPlayerWindow`: the floating mini player, one panel of the shared video in a small panel above other windows, closed with its player window; `MiniPlayerView`: its contents and bar; `MiniPlayerChoice`: the saved panel (slides or camera, `miniPlayerPanel`) |
 | `WhiteboardStore.swift` | Loads, prefetches, and caches the whiteboard images |
 | `TranscriptPanel.swift` | Transcript sidebar: search with next and previous match, copy or save, highlighted, clickable, auto-scrolling lines, and "Back to current line" |
-| `PlayerControls.swift` | Buttons, seek bar, speed, the volume popover (`M` mutes), focus (`F`), and panel toggles, with their shortcuts; ⌃⌘F toggles full screen |
+| `PlayerControls.swift` | Buttons, seek bar, speed, the volume popover (`M` mutes), focus (`F`), panel toggles, and the mini player (`P`), with their shortcuts; ⌃⌘F toggles full screen |
 | `PlaybackTimeline.swift` | Time lookup and clock text |
 
 See
