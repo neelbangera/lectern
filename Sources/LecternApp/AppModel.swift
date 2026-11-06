@@ -160,11 +160,21 @@ final class AppModel {
         return services
     }
 
-    /// Reads the courses and the shown course's recordings again whenever the background work changes them, until the source ends.
+    /// Reads the courses and the shown course's recordings again whenever the background work changes them, until the source ends. Each update posts a notice for recordings that arrived or got a final transcript since the snapshot before it. The snapshot taken at launch is the baseline, so the launch sync's new recordings are reported and nothing before launch is.
     func watchLibraryUpdates() async {
-        for await _ in environment.background.updates() {
+        let updates = environment.background.updates()
+        try? await reloadCourses()
+        var previous = try? await AppNotifications.rows(courses: courses, store: store, shown: false)
+        for await _ in updates {
             try? await reloadCourses()
             await library.refresh()
+            if let shown = try? await AppNotifications.rows(courses: followedCourses, store: store, shown: true) {
+                await AppNotifications.post(
+                    AppNotifications.arrivals(before: previous, after: shown),
+                    defaults: defaults
+                )
+            }
+            previous = (try? await AppNotifications.rows(courses: courses, store: store, shown: false)) ?? previous
         }
     }
 
