@@ -588,6 +588,177 @@ T-27's gap.
   429 with `Retry-After` in the fake path waits the header's time. The real 429
   or 503 is the owner's check (manual check 5).
 
+## Usability cards (added 2026-11-05)
+
+From [UI_BACKLOG.md](UI_BACKLOG.md); each card names its backlog items. The
+owner asked for Haiku workers on all of them. Tests go in
+`Tests/LecternAppTests/` as **new** files (don't edit existing tests). Every
+card also allows the README of each folder it touches. View-only changes
+can't be checked by a test, so keep the logic in small testable functions
+and the views thin. Workers run `swift build --build-tests` then
+`swift test --skip-build`.
+
+```text
+Wave A (parallel):  T-33 speed  ·  T-34 transcript search  ·  T-35 library rows  ·  T-36 notifications
+Wave B (parallel):  T-37 volume and focus  ·  T-38 play next, reuse window
+Wave C (parallel):  T-39 media keys  ·  T-40 Playback menu and key help
+Wave D (parallel):  T-41 transcript swap  ·  T-42 skip to start  ·  T-43 mini player
+Wave E:             T-44 vim keys  ·  T-45 time left at speed
+```
+
+### T-33 Speeds, speed keys, remembered speed · H · U-3, U-12
+- **Touch:** `Sources/LecternPlayer/PlayerModel.swift`, `PlayerControls.swift`,
+  `PlayerMemory.swift`, `PlayerView.swift`, new test file.
+- **Do:** `speeds` becomes `[1, 1.25, 1.5, 1.75, 2, 2.5, 3]`. `<` and `>`
+  (plain keys, off while typing a search) step down and up, clamped at the ends,
+  through a pure `PlayerModel.speed(after:steppingBy:)`. A speed change shows
+  "1.75×" over the video for about 1 s, then fades. `PlayerMemory` saves
+  the speed per course (`playerSpeed.course.<id>`) and the player starts at
+  that speed. Add a public static `PlayerMemory.savedSpeed(courseID:defaults:)`
+  for T-45.
+- **Done when:** tests for stepping (ends clamp) and the save and restore round trip pass.
+
+### T-34 Transcript search navigation · H · U-9
+- **Touch:** `Sources/LecternPlayer/TranscriptPanel.swift`, new test file;
+  `PlayerModel.swift` only to add one pure helper.
+- **Do:** In transcript search, next and previous match with Return and
+  Shift-Return in the field, ⌘G and ⇧⌘G, and up and down buttons with an
+  "3 of 12" count. Matches wrap around. When the viewer has scrolled away from
+  the current line, a "Back to current line" button appears and jumps back
+  (keep the existing 6 s resume). Wrapping logic in a pure function
+  `nextMatch(from:in:forward:) -> Int?`.
+- **Done when:** tests for the wrap-around function pass.
+
+### T-35 Library lengths, time left, sidebar counts · H · U-2 (part), U-6
+- **Touch:** `Sources/LecternApp/LibraryListing.swift`, `LibraryView.swift`,
+  `LibraryModel.swift`, `LibraryCalendarView.swift`, new test file.
+- **Do:** Each row shows its length ("1 h 18 min", from `Recording.duration`;
+  nothing when 0). An in-progress row shows the time left at 1× ("38 min
+  left"). Each course in the sidebar shows its unwatched count as a badge
+  (visible recordings only, junk and hidden sections excluded; no badge at 0).
+  Pure functions for the duration text, time left, and the count.
+- **Done when:** tests for the three functions pass, including 0 and
+  under-1-minute durations.
+
+### T-36 Notifications and launch at login · H · U-14, U-15
+- **Touch:** new `Sources/LecternApp/AppNotifications.swift`,
+  `SettingsView.swift`, `AppModel.swift` (only `watchLibraryUpdates` and
+  `start`), new test file.
+- **Do:** After each library update, compare followed visible recordings with
+  the previous snapshot through a pure `arrivals(before:after:) ->
+  [Arrival]` (new recording; transcript state became final). The first
+  snapshot after launch notifies nothing. Post one `UNUserNotificationCenter`
+  notification per arrival ("New: EECS 484 · Lecture 06", "Final transcript:
+  …"), asking permission the first time one is sent. Settings gets two
+  switches: "Notify about new recordings" (UserDefaults, on by default) and
+  "Open at login" (`SMAppService.mainApp`, showing its real status).
+- **Done when:** tests for `arrivals` pass (new, became final, unchanged, first
+  snapshot).
+
+### T-37 Volume, mute, focus mode · H · U-5 · depends: T-33
+- **Touch:** `Sources/LecternPlayer/PlayerModel.swift`, `PlayerControls.swift`,
+  `PlayerView.swift`, `PlayerMemory.swift`, new test file.
+- **Do:** A volume slider in a popover on a speaker button; `m` mutes and
+  unmutes; volume saved app-wide (`playerVolume`). Focus mode (`f` key and a
+  button) shows only the big panel and hides the transcript and the other
+  panels; leaving restores the layout as it was, and focus mode itself is not saved
+  into the course layout. ⌃⌘F toggles full screen of the window.
+- **Done when:** a test that entering and leaving focus restores the layout,
+  and a volume save and restore test, pass.
+
+### T-38 Play next unwatched, reuse the player window · H · U-1, U-10 · depends: T-35
+- **Touch:** `Sources/LecternApp/LecternApp.swift`, `PlayerPlaceholderView.swift`,
+  `LibraryView.swift`, `LibraryListing.swift`, `AppModel.swift` (one
+  function), new test file.
+- **Do:** A pure `nextToWatch(in: [Recording], status:) -> Recording?`: the
+  oldest in-progress, else the oldest unwatched, visible recordings only. A
+  "Play Next" toolbar button and ⌘↩ in the library opens it. In the
+  player, within the last 30 s (or at the end), show "Next: <name>" with a
+  Play button and a 10 s countdown that can be cancelled; it loads into the
+  **same** window. Opening a recording from the library while a player window
+  is open replaces that window's recording instead of opening another
+  window (one player window).
+- **Done when:** tests for `nextToWatch` pass (in-progress wins, oldest first,
+  none left).
+
+### T-39 Media keys and Now Playing · H · U-13 · depends: T-37
+- **Touch:** new `Sources/LecternPlayer/NowPlaying.swift`, `PlayerModel.swift`
+  (hooks only), new test file.
+- **Do:** `MPRemoteCommandCenter` play, pause, toggle, skip forward and back
+  (10 s), and change position, driving the `PlayerModel`; `MPNowPlayingInfoCenter`
+  gets title, duration, elapsed, and rate, updated on play, pause, seek, and
+  speed change (not every tick). Remove the handlers in `stop()`. Keep the
+  T-30 rate-change debug log. Put the info dictionary building in a pure
+  function.
+- **Done when:** a test on the info dictionary passes. Note in
+  `PLAYER_NOTES.md` that headphone commands now reach Lectern on purpose,
+  which matters for manual check 8.
+
+### T-40 Playback menu and key help · H · U-8 · depends: T-37
+- **Touch:** `Sources/LecternApp/LecternApp.swift`, new
+  `Sources/LecternApp/PlaybackCommands.swift`, new
+  `Sources/LecternPlayer/KeyHelp.swift`, `PlayerView.swift`, new test file.
+- **Do:** A Playback menu (through `FocusedValue` of the key player window's
+  `PlayerModel`) with every player action and its shortcut: play, back and
+  forward, speed up and down, captions, transcript, search, panels 1–3,
+  mute, focus. Items are disabled with no player window. `?` in the player
+  shows an overlay listing all keys from one shared list
+  (`KeyHelp.entries`), which the menu also uses for its titles. Esc closes it.
+- **Done when:** a test that `KeyHelp.entries` has no duplicate keys passes.
+
+### T-41 Swap in the final transcript · H · U-7 · depends: T-39
+- **Touch:** `Sources/LecternPlayer/PlayerModel.swift`,
+  `Sources/LecternApp/PlayerPlaceholderView.swift`, `AppModel.swift` (one
+  function), new test file.
+- **Do:** First check whether the player keeps the transcript it opened with.
+  If it does: `transcript` and `transcriptLabel` become settable through
+  `replaceTranscript(_:state:)`, which keeps the position and recomputes the
+  current line. The player window, on a library update, reloads the
+  recording's transcript when its state went from temporary to final, and
+  swaps it in place with a short "Final transcript loaded" note.
+- **Done when:** a test that replacing keeps the current time and picks the
+  right current segment passes.
+
+### T-42 Skip to the start of class · H · U-4 · depends: T-39
+- **Touch:** `Sources/LecternPlayer/PlayerModel.swift`, `PlayerControls.swift`,
+  new test file.
+- **Do:** Pure `classStart(in: [TranscriptSegment]) -> Double?`: the start of
+  the first segment after which speech is steady (for example the first of 3
+  segments within 60 s whose texts are not duplicates of each other), only if
+  it's after 60 s, else nil. In the first minutes of an unstarted recording,
+  show a "Skip to start (m:ss)" button that seeks there. It never plays on its
+  own.
+- **Done when:** tests pass for an empty transcript, a transcript starting at
+  once, and one with 5 minutes of repeated "Okay." first.
+
+### T-43 Floating mini player · H · U-16 · depends: T-40
+- **Touch:** new `Sources/LecternPlayer/MiniPlayer.swift`, `PlayerView.swift`,
+  `PlayerControls.swift`, new test file.
+- **Do:** A button and `p` key open a small floating window
+  (`NSPanel`, `.floating` level, all Spaces, resizable, about 480×270) showing
+  one panel cropped from the same `AVPlayer` (reuse `CroppedVideoView`), slides by
+  default, with a menu to choose the panel and a play and pause button. It closes
+  with the player window. Its panel choice is saved (`miniPlayerPanel`).
+- **Done when:** a test for the panel choice save and restore passes; manual look
+  noted as not checked.
+
+### T-44 Vim keys · H · U-11 · depends: T-38, T-40, T-43
+- **Touch:** `Sources/LecternApp/LibraryView.swift`, `LibraryCalendarView.swift`,
+  `Sources/LecternPlayer/TranscriptPanel.swift`, `KeyHelp.swift`, new test file.
+- **Do:** In the library: j/k move the row selection, Enter plays, `x`
+  toggles watched, `/` focuses the filter, g/G top and bottom. In the transcript:
+  j/k move a highlighted line, Enter seeks there. Plain keys are off in text
+  fields. Add them to `KeyHelp.entries`. No `:` command bar yet.
+- **Done when:** a test for the clamped selection-move function passes and
+  `KeyHelp` still has no duplicates per context.
+
+### T-45 Time left at your speed · H · U-2 (rest) · depends: T-33, T-35
+- **Touch:** `Sources/LecternApp/LibraryListing.swift`, `LibraryView.swift`,
+  new test file.
+- **Do:** When the course has a saved speed other than 1×, the time left reads
+  "38 min left · 19 at 2×", from `PlayerMemory.savedSpeed`.
+- **Done when:** tests for the text at 1× and 2× pass.
+
 ## Manual checks
 
 Done by the owner, with a session at hand to fix what turns up. Not task
