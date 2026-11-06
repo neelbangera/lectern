@@ -21,6 +21,8 @@ struct LibraryRow: Identifiable, Hashable {
     var kind: RecordingKind = .lecture
     /// How far the owner has watched it.
     var watch: WatchStatus = .unwatched
+    /// Length in seconds; zero when unknown.
+    var duration: TimeInterval = 0
     /// When it was recorded.
     var start: Date = .distantPast
 
@@ -80,11 +82,41 @@ enum LibraryListing {
                     isHidden: recording.isHidden,
                     kind: name?.kind ?? recording.kind,
                     watch: watch(recording),
+                    duration: recording.duration,
                     start: recording.start
                 )
             }
             .filter { row in
                 (kind == nil || row.kind == kind) && (!unwatchedOnly || row.isUnwatched)
             }
+    }
+
+    /// A length such as `1 h 18 min`, `2 h`, `38 min`, or `under 1 min`. Nil when the length is zero or unknown.
+    static func durationText(_ seconds: TimeInterval) -> String? {
+        guard seconds.isFinite, seconds > 0 else { return nil }
+        guard seconds >= 60 else { return "under 1 min" }
+        let minutes = Int(seconds / 60)
+        let hours = minutes / 60
+        if hours == 0 { return "\(minutes) min" }
+        let rest = minutes % 60
+        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+    }
+
+    /// The time left at 1× for a started recording, such as `38 min left`. Nil unless it's in progress with time left.
+    static func timeLeftText(duration: TimeInterval, status: WatchStatus) -> String? {
+        guard case .inProgress(let fraction) = status, fraction.isFinite, duration > 0 else { return nil }
+        let remaining = duration * (1 - min(max(fraction, 0), 1))
+        return durationText(remaining).map { "\($0) left" }
+    }
+
+    /// The length, then the time left for a started recording, joined with a dot. Nil when the length is unknown.
+    static func lengthLabel(duration: TimeInterval, status: WatchStatus) -> String? {
+        guard let length = durationText(duration) else { return nil }
+        return [length, timeLeftText(duration: duration, status: status)].compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// How many of the rows are unwatched, which the sidebar badge shows. Zero means no badge.
+    static func unwatchedCount(of rows: [LibraryRow]) -> Int {
+        rows.count { $0.isUnwatched }
     }
 }
