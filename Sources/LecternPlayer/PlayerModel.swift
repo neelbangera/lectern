@@ -249,6 +249,11 @@ public final class PlayerModel {
         seek(to: currentTime + seconds)
     }
 
+    /// Where "Skip to start" jumps, or nil when it isn't offered. Offered only for an unstarted recording, before the class starts. See `skipToStartTarget`.
+    public var skipToStartTime: Double? {
+        skipToStartTarget(in: transcript, at: currentTime, savedPosition: memory?.savedPosition())
+    }
+
     /// Changes the speed, now if playing and at the next play otherwise. A change is saved for the course and shown over the video for a second.
     public func setSpeed(_ newSpeed: Float) {
         let changed = newSpeed != speed

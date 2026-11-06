@@ -57,7 +57,7 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | --- | --- |
 | `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions; the `?` key help overlay; publishes the `PlaybackTarget` for the Playback menu |
 | `KeyHelp.swift` | `PlayerAction`, `KeyHelpEntry`, `KeyHelp.entries` (the one key list), `PlaybackTarget` (enables and performs each action, the same conditions as the controls), and the `FocusedValues.playbackTarget` key |
-| `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls, volume and mute, and focus (`frames(in:)` derives a one-panel layout from a copy, so the saved layout never changes); `nextMatch`, the pure rule that picks the next or previous search match and wraps at both ends |
+| `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls, volume and mute, and focus (`frames(in:)` derives a one-panel layout from a copy, so the saved layout never changes); `nextMatch`, the pure rule that picks the next or previous search match and wraps at both ends; `skipToStartTime`, where "Skip to start" jumps (nil when it isn't offered) |
 | `NowPlaying.swift` | `NowPlaying`: the remote command handlers (media keys, headphones, Control Center) that send commands to the player, and the Now Playing info; `nowPlayingInfo`, the pure builder for that info |
 | `PlayerMemory.swift` | `PlayerMemory`: a course's saved layout, a recording's saved position, the shared caption style, and the shared volume, in UserDefaults |
 | `WatchHistory.swift` | `WatchHistory`, `WatchStatus`: saved positions and watched marks; unwatched under 30 s, watched within 5 minutes of the end (half way for clips under 10 minutes) or when marked. The library reads it |
@@ -67,8 +67,9 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | `CroppedVideoView.swift` | One crop: a full-frame `AVPlayerLayer` inside a clipping layer |
 | `WhiteboardStore.swift` | Loads, prefetches, and caches the whiteboard images |
 | `TranscriptPanel.swift` | Transcript sidebar: search with next and previous match, copy or save, highlighted, clickable, auto-scrolling lines, and "Back to current line" |
-| `PlayerControls.swift` | Buttons, seek bar, speed, the volume popover (`M` mutes), focus (`F`), and panel toggles, with their shortcuts; ⌃⌘F toggles full screen |
+| `PlayerControls.swift` | Buttons, seek bar, speed, the volume popover (`M` mutes), focus (`F`), and panel toggles, with their shortcuts; ⌃⌘F toggles full screen; "Skip to start (m:ss)" while it's offered |
 | `PlaybackTimeline.swift` | Time lookup and clock text |
+| `ClassStart.swift` | `classStart(in:)`, where the class proper starts (the first three steady lines after 60 s, repeated filler ignored); `skipToStartTarget`, when "Skip to start" is offered (an unstarted recording, before the class) |
 
 See
 [PLAYER_NOTES.md](../../docs/PLAYER_NOTES.md) for measurements and open problems.
