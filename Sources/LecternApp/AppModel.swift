@@ -290,11 +290,21 @@ final class AppModel {
         }
     }
 
-    /// Passes each event from the service source to `serviceReported`, until the source ends.
+    /// Passes each event from the service source to `serviceReported`, until the source ends. A UMich expiry is first renewed without a window when possible, and then never reaches the owner.
     func watchServices() async {
         for await event in environment.services.events() {
+            if case .sessionExpired(.umich) = event, await renewUMichWithoutWindow() {
+                continue
+            }
             serviceReported(event)
         }
+    }
+
+    /// Gets UMich working again without asking the owner, when that's possible, and resumes the paused work. Canvas's own session ends long before the UMich sign-in behind it, so most expiries end here.
+    private func renewUMichWithoutWindow() async -> Bool {
+        guard environment.umich.isSignedIn, await environment.umich.renewWithoutWindow() else { return false }
+        environment.background.setSignedIn(true, service: .umich)
+        return true
     }
 
     /// Clears the job-failure banner.

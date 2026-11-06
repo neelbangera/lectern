@@ -13,6 +13,12 @@ protocol UMichSession: AnyObject {
     func signIn() async throws
     /// Forgets the session.
     func signOut()
+    /// Tries to get a working session again without showing a window. Returns whether it worked.
+    func renewWithoutWindow() async -> Bool
+}
+
+extension UMichSession {
+    func renewWithoutWindow() async -> Bool { false }
 }
 
 /// The owner's Google sign-in for reading slide folders.

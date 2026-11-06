@@ -79,22 +79,31 @@ public final class LeccapWebFetcher: NSObject, LeccapSessionFetcher {
         let previous = lastRequest
         let request = Task { () -> Bool in
             await previous?.value
-            _ = try? await self.navigate { self.webView.load(URLRequest(url: canvasHomeURL)) } arrived: {
-                $0.host == canvasDomain && !$0.path.hasPrefix("/login")
-            }
-            return (try? await self.perform(canvasSelfURL).statusCode) == 200
+            return await self.renewCanvasSession()
         }
         lastRequest = Task { _ = await request.value }
         return await request.value
     }
 
-    /// Runs one request. A Canvas API 401 is the expiry signal there, because Canvas never redirects its API to Okta.
+    /// Runs one request. A Canvas API 401 is the expiry signal there, because Canvas never redirects its API to Okta. Canvas's own session ends long before Okta's, so a 401 first renews Canvas through Okta and tries once more.
     private func perform(_ url: URL) async throws -> FetchedResponse {
         let response = try await isToolLaunch(url) ? launchTool(url) : scriptedFetch(url)
-        if isCanvasSignedOut(url: url, statusCode: response.statusCode) {
+        guard isCanvasSignedOut(url: url, statusCode: response.statusCode) else { return response }
+        guard await renewCanvasSession() else { throw LeccapDiscoveryError.sessionExpired }
+        let retried = try await scriptedFetch(url)
+        if isCanvasSignedOut(url: url, statusCode: retried.statusCode) {
             throw LeccapDiscoveryError.sessionExpired
         }
-        return response
+        return retried
+    }
+
+    /// Opens Canvas's home page so Canvas signs in again through Okta, and checks Canvas's API. Call only inside a queued request.
+    private func renewCanvasSession() async -> Bool {
+        _ = try? await navigate { self.webView.load(URLRequest(url: canvasHomeURL)) } arrived: {
+            $0.host == canvasDomain && !$0.path.hasPrefix("/login")
+        }
+        let check = try? await scriptedFetch(canvasSelfURL)
+        return check?.statusCode == 200
     }
 
     /// Fetches a URL from a page on its origin. If that fails, opens the URL as a page, which lets Okta redirect back when its own session is alive, and tries again. A page that stops at sign-in is returned, so expiry detection sees it.

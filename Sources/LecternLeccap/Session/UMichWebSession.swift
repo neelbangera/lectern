@@ -47,6 +47,8 @@ public final class UMichWebSession: NSObject {
     private var pendingSave: Task<Void, Never>?
     /// The open sign-in window.
     private var window: SignInWindow?
+    /// The browser sign-in being borrowed, which a second caller joins.
+    private var borrowing: Task<Bool, Never>?
     /// The sign-in in progress, which a second caller joins.
     private var signingIn: Task<Void, Error>?
 
@@ -78,7 +80,9 @@ public final class UMichWebSession: NSObject {
                 self.signingIn = nil
                 self.window = nil
             }
-            if await !self.fetcher.hasCanvasSession(), await !self.signInFromBrowser() {
+            let accepted = await self.fetcher.hasCanvasSession()
+            Self.log("Canvas \(accepted ? "accepts" : "doesn't accept") the saved session")
+            if !accepted, await !self.signInFromBrowser() {
                 let window = SignInWindow(configuration: Self.configuration(dataStore: self.dataStore)) { [fetcher] in
                     await fetcher.hasCanvasSession()
                 }
@@ -92,9 +96,36 @@ public final class UMichWebSession: NSObject {
         try await task.value
     }
 
+    /// Gets a working session without showing a window: Canvas renewed through Lectern's own Okta session, then a sign-in borrowed from a browser. Returns whether Canvas accepts the session afterwards. The background work calls this when a session seems to have ended, before telling the owner.
+    public func renewWithoutWindow() async -> Bool {
+        guard isSignedIn else { return false }
+        var renewed = await fetcher.hasCanvasSession()
+        if !renewed {
+            renewed = await signInFromBrowser()
+        }
+        Self.log(renewed ? "renewed the session without a window" : "couldn't renew the session without a window")
+        if renewed {
+            await saveCookies()
+        }
+        return renewed
+    }
+
     /// Borrows a UMich sign-in from the owner's browsers, Brave first, so they sign in where their passwords, passkeys, and Touch ID work. Each candidate's cookies are tried in the hidden web view and removed again if Canvas doesn't accept them.
     private func signInFromBrowser() async -> Bool {
+        // One attempt at a time, so the keychain asks once even when sign-in and the background work both ask.
+        if let borrowing {
+            return await borrowing.value
+        }
+        let task = Task { await self.borrowFromBrowsers() }
+        borrowing = task
+        defer { borrowing = nil }
+        return await task.value
+    }
+
+    /// Tries each browser's sign-in in turn. Only `signInFromBrowser` calls this.
+    private func borrowFromBrowsers() async -> Bool {
         let candidates = await Task.detached { findBrowserSignIns() }.value
+        Self.log("browser sign-ins found: \(candidates.map(\.source.name))")
         for candidate in candidates {
             // Off the main thread: reading a Chromium key can wait on the keychain's "allow" prompt.
             guard let cookies = try? await Task.detached(operation: { try candidate.cookies() }).value, !cookies.isEmpty else {
@@ -118,7 +149,7 @@ public final class UMichWebSession: NSObject {
 
     /// Logs a sign-in step. Never pass cookies, URLs, or account names.
     private static func log(_ message: String) {
-        logger.info("\(message, privacy: .public)")
+        logger.notice("\(message, privacy: .public)")
     }
 
     /// Forgets the session by deleting all of Lectern's website data.
