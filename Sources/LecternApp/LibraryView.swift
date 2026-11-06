@@ -38,7 +38,6 @@ struct LibraryView: View {
                             Text(course.term).font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    .tag(LibrarySelection.course(course.id))
                     // Zero shows no badge.
                     .badge(app.library.sidebarUnwatchedCount(for: course))
                     .contextMenu {
@@ -46,6 +45,8 @@ struct LibraryView: View {
                             ForEach(CourseColor.allCases) { Text($0.title).tag($0) }
                         }
                     }
+                    // Last, so the list sees the tag and the row can be selected.
+                    .tag(LibrarySelection.course(course.id))
                 }
             }
             .navigationSplitViewColumnWidth(min: 170, ideal: 200)
