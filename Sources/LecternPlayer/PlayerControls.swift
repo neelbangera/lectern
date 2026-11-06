@@ -32,6 +32,10 @@ struct PlayerControls: View {
             Text(clockText(model.duration))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+            if let start = model.skipToStartTime {
+                Button("Skip to start (\(clockText(start)))", systemImage: "forward.end") { model.seek(to: start) }
+                    .labelStyle(.titleAndIcon)
+            }
 
             Menu(speedText(model.speed)) {
                 ForEach(PlayerModel.speeds, id: \.self) { speed in
