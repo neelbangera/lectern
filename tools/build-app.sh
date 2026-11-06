@@ -4,7 +4,7 @@
 # and signed ad hoc.
 #
 # Usage: tools/build-app.sh [debug|release]   (default: release)
-# Output: build/Lectern.app
+# Output: build/Lectern.app, copied to /Applications from the main checkout
 set -euo pipefail
 cd "${0:A:h}/.."
 
@@ -57,3 +57,12 @@ fi
 
 codesign --force --sign - "$APP"
 echo "Built $APP"
+
+# The owner opens Lectern from /Applications, so keep that copy current. Only the
+# main checkout installs; worktree builds stay in their own build/ folder.
+if [[ "$PWD" == "$HOME/Documents/lectern" ]]; then
+  pkill -x Lectern 2>/dev/null || true
+  rm -rf /Applications/Lectern.app
+  ditto "$APP" /Applications/Lectern.app
+  echo "Installed /Applications/Lectern.app"
+fi
