@@ -50,7 +50,10 @@ public struct PlayerView: View {
         .background(keyHelpKey)
         .focusedSceneValue(\.playbackTarget, PlaybackTarget(model: model, showsKeyHelp: $showsKeyHelp))
         .navigationTitle(model.title)
-        .onDisappear(perform: model.stop)
+        .onDisappear {
+            model.stop()
+            MiniPlayerWindow.shared.close(for: model)
+        }
     }
 
     /// Hidden: `?` (typed with Shift) shows or hides the key help, unless the viewer is typing a search.

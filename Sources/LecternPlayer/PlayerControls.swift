@@ -67,6 +67,9 @@ struct PlayerControls: View {
                 .keyboardShortcut(plainKey("t"))
                 .disabled(model.isFocused)
                 .help("Show the transcript (T)")
+            Button("Mini Player", systemImage: "pip") { MiniPlayerWindow.shared.toggle(for: model) }
+                .keyboardShortcut(plainKey("p"))
+                .help("Open a small floating player (P)")
             // Hidden: only its shortcut is needed, to open the transcript with the cursor in its search field.
             Button("Search Transcript", action: model.requestSearch)
                 .keyboardShortcut("f", modifiers: .command)

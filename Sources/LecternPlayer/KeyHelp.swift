@@ -3,7 +3,7 @@ import SwiftUI
 /// Every action the player answers to from the keyboard or the Playback menu.
 public enum PlayerAction: CaseIterable, Hashable, Sendable {
     case playPause, skipBack, skipForward, slower, faster, captions, transcript, search
-    case camera, slides, whiteboard, mute, focus, keyHelp
+    case camera, slides, whiteboard, mute, focus, miniPlayer, keyHelp
 }
 
 /// One line of key help: the action, its title in the Playback menu, and its key as shown to the viewer.
@@ -33,6 +33,7 @@ public enum KeyHelp {
         KeyHelpEntry(action: .whiteboard, title: "Whiteboard Panel", keys: "3"),
         KeyHelpEntry(action: .mute, title: "Mute", keys: "M"),
         KeyHelpEntry(action: .focus, title: "Focus", keys: "F"),
+        KeyHelpEntry(action: .miniPlayer, title: "Mini Player", keys: "P"),
         KeyHelpEntry(action: .keyHelp, title: "Keyboard Shortcuts", keys: "?"),
     ]
 }
@@ -76,6 +77,7 @@ public struct PlaybackTarget {
         case .whiteboard: model.layout.toggle(.whiteboard)
         case .mute: model.toggleMute()
         case .focus: model.toggleFocus()
+        case .miniPlayer: MiniPlayerWindow.shared.toggle(for: model)
         case .keyHelp: showsKeyHelp.wrappedValue.toggle()
         }
     }
