@@ -36,6 +36,13 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
   shortcuts pause while the search field has the cursor. Return and
   Shift-Return step through matches only while it does; ⌘G and ⇧⌘G work
   whenever a search is active.
+- **Key help and the Playback menu:** `?` shows an overlay listing every key,
+  and Esc closes it. The overlay and the app's Playback menu both read one
+  list, `KeyHelp.entries` (`KeyHelp.swift`), so a new key goes there and in its
+  hidden shortcut button. The menu's items act on the focused player window
+  through `PlaybackTarget`, published as a focused scene value, and are disabled
+  when that window isn't focused or an action isn't available (for example
+  captions with no transcript).
 - **Layout state:** sizes, visibility, which panel is big (saved by the app
   per course).
 
@@ -43,7 +50,8 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 
 | File | What it holds |
 | --- | --- |
-| `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions |
+| `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions; the `?` key help overlay; publishes the `PlaybackTarget` for the Playback menu |
+| `KeyHelp.swift` | `PlayerAction`, `KeyHelpEntry`, `KeyHelp.entries` (the one key list), `PlaybackTarget` (enables and performs each action, the same conditions as the controls), and the `FocusedValues.playbackTarget` key |
 | `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls, volume and mute, and focus (`frames(in:)` derives a one-panel layout from a copy, so the saved layout never changes); `nextMatch`, the pure rule that picks the next or previous search match and wraps at both ends |
 | `PlayerMemory.swift` | `PlayerMemory`: a course's saved layout, a recording's saved position, the shared caption style, and the shared volume, in UserDefaults |
 | `WatchHistory.swift` | `WatchHistory`, `WatchStatus`: saved positions and watched marks; unwatched under 30 s, watched within 5 minutes of the end (half way for clips under 10 minutes) or when marked. The library reads it |

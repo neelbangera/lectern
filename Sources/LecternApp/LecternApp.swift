@@ -26,6 +26,7 @@ struct LecternApp: App {
                 .environment(playerWindow)
         }
         .defaultSize(width: 1280, height: 760)
+        .commands { PlaybackCommands() }
         Settings {
             SettingsView()
                 .environment(app)
