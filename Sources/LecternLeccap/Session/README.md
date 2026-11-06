@@ -10,11 +10,26 @@ and Cloudflare").
 | `SignInWindow.swift` | The visible window: opens Canvas, finishes when `/api/v1/users/self` answers 200 |
 | `LeccapWebFetcher.swift` | `LeccapWebFetcher`, the real `LeccapSessionFetcher`, and its pure rules |
 | `SessionCookieVault.swift` | `SessionCookieVault`: session-only cookies in a private file |
+| `BrowserCookies.swift` | Reads a UMich sign-in from the owner's browsers (Chromium family and Firefox) |
 
 This is the one place outside `LecternApp` that draws a window, because the
 sign-in view shares the fetcher's data store.
 
 ## Rules
+
+- **Browser first.** When Canvas doesn't accept the saved session, sign-in
+  first borrows a UMich sign-in from a browser on this Mac, Brave first, then
+  the default browser, then Chrome, Arc, Edge, Vivaldi, Opera, Chromium, and
+  Firefox. A profile is a candidate only if it holds a UMich session cookie
+  (Okta `idx`/`sid`, Shibboleth's session, or Canvas's), judged from names
+  alone. Its cookies for Okta, Shibboleth, Weblogin, Canvas, and Leccap are
+  copied into the data store, then the hidden web view opens Canvas and lets
+  Okta sign it in. If Canvas's API then answers 200, the window never opens;
+  otherwise the cookies are removed and the next candidate is tried. Chromium
+  browsers encrypt cookies with a "Safe Storage" key from the login keychain,
+  so macOS asks once per browser, and again after each rebuild because the
+  app is signed ad hoc. Safari isn't supported: it never writes session
+  cookies to disk. Only the browser's name is logged.
 
 - **Cookies in a private file.** Canvas and Okta hold the login in session-only
   cookies, which WebKit drops on quit, so the persistent data store alone

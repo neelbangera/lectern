@@ -1,5 +1,8 @@
 import Foundation
+import OSLog
 import WebKit
+
+private let logger = Logger(subsystem: "com.neelbangera.lectern", category: "umich-session")
 
 /// Canvas's host.
 let canvasDomain = "umich.instructure.com"
@@ -64,7 +67,7 @@ public final class UMichWebSession: NSObject {
         dataStore.httpCookieStore.add(self)
     }
 
-    /// Signs in, showing the sign-in window only when Canvas doesn't accept the saved session. Throws when the owner closes the window.
+    /// Signs in, showing the sign-in window only when Canvas doesn't accept the saved session and no browser on this Mac has a UMich sign-in to borrow. Throws when the owner closes the window.
     public func signIn() async throws {
         if let signingIn {
             window?.bringForward()
@@ -75,7 +78,7 @@ public final class UMichWebSession: NSObject {
                 self.signingIn = nil
                 self.window = nil
             }
-            if await !self.fetcher.hasCanvasSession() {
+            if await !self.fetcher.hasCanvasSession(), await !self.signInFromBrowser() {
                 let window = SignInWindow(configuration: Self.configuration(dataStore: self.dataStore)) { [fetcher] in
                     await fetcher.hasCanvasSession()
                 }
@@ -87,6 +90,35 @@ public final class UMichWebSession: NSObject {
         }
         signingIn = task
         try await task.value
+    }
+
+    /// Borrows a UMich sign-in from the owner's browsers, Brave first, so they sign in where their passwords, passkeys, and Touch ID work. Each candidate's cookies are tried in the hidden web view and removed again if Canvas doesn't accept them.
+    private func signInFromBrowser() async -> Bool {
+        let candidates = await Task.detached { findBrowserSignIns() }.value
+        for candidate in candidates {
+            // Off the main thread: reading a Chromium key can wait on the keychain's "allow" prompt.
+            guard let cookies = try? await Task.detached(operation: { try candidate.cookies() }).value, !cookies.isEmpty else {
+                Self.log("couldn't read the sign-in from \(candidate.source.name)")
+                continue
+            }
+            for cookie in cookies {
+                await dataStore.httpCookieStore.setCookie(cookie)
+            }
+            if await fetcher.signInThroughCanvas() {
+                Self.log("signed in with the session from \(candidate.source.name)")
+                return true
+            }
+            Self.log("\(candidate.source.name)'s session wasn't accepted")
+            for cookie in cookies {
+                await dataStore.httpCookieStore.deleteCookie(cookie)
+            }
+        }
+        return false
+    }
+
+    /// Logs a sign-in step. Never pass cookies, URLs, or account names.
+    private static func log(_ message: String) {
+        logger.info("\(message, privacy: .public)")
     }
 
     /// Forgets the session by deleting all of Lectern's website data.

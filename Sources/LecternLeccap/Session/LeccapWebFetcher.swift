@@ -74,6 +74,20 @@ public final class LeccapWebFetcher: NSObject, LeccapSessionFetcher {
         }
     }
 
+    /// Opens Canvas in the hidden web view and lets it sign in through Okta, which needs no page when Okta's own session is alive. Returns whether Canvas accepts the session afterwards.
+    func signInThroughCanvas() async -> Bool {
+        let previous = lastRequest
+        let request = Task { () -> Bool in
+            await previous?.value
+            _ = try? await self.navigate { self.webView.load(URLRequest(url: canvasHomeURL)) } arrived: {
+                $0.host == canvasDomain && !$0.path.hasPrefix("/login")
+            }
+            return (try? await self.perform(canvasSelfURL).statusCode) == 200
+        }
+        lastRequest = Task { _ = await request.value }
+        return await request.value
+    }
+
     /// Runs one request. A Canvas API 401 is the expiry signal there, because Canvas never redirects its API to Okta.
     private func perform(_ url: URL) async throws -> FetchedResponse {
         let response = try await isToolLaunch(url) ? launchTool(url) : scriptedFetch(url)

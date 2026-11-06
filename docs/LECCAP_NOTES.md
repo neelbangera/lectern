@@ -27,6 +27,12 @@ where the API agrees.
   only Okta's device and username cookies and analytics cookies had reached disk;
   no Canvas session or Okta session cookie. A persistent `WKWebsiteDataStore`
   therefore loses the login on quit. Lectern copies those cookies to a private file.
+- **Brave keeps Okta's session on disk** (checked 2026-11-06). Its cookie
+  database held `okta.umich.edu` `idx` and `JSESSIONID` and Shibboleth's
+  `__Host-shib_idp_session`, all session cookies, with no "continue where you
+  left off" setting found. No Canvas cookie was there; Canvas signs in through
+  Okta. Lectern borrows these to skip its sign-in window
+  (`BrowserCookies.swift`). Not yet run end to end.
 - **Canvas answers a signed-out API call with `401`,** with no Okta redirect, so
   `isSessionExpired` alone doesn't catch it. The Okta body and host checks did
   not match any real signed-in response.
