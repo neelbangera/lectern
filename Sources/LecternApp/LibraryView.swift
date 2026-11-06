@@ -293,7 +293,7 @@ struct LibraryView: View {
             if row.isHidden {
                 Text("Hidden").font(.caption).foregroundStyle(.secondary)
             }
-            if let length = LibraryListing.lengthLabel(duration: row.duration, status: row.watch) {
+            if let length = LibraryListing.lengthLabel(duration: row.duration, status: row.watch, speed: row.savedSpeed) {
                 Text(length).font(.caption).foregroundStyle(.secondary)
             }
             Text(transcriptLabel(row.transcriptState)).font(.caption).foregroundStyle(.secondary)

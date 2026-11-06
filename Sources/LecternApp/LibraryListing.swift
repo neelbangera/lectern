@@ -25,6 +25,8 @@ struct LibraryRow: Identifiable, Hashable {
     var duration: TimeInterval = 0
     /// When it was recorded.
     var start: Date = .distantPast
+    /// The course's saved playback speed, or nil. The time left shows it when it isn't 1×.
+    var savedSpeed: Float? = nil
 
     /// Whether the owner hasn't finished it yet. A started recording counts.
     var isUnwatched: Bool { watch != .watched }
@@ -37,7 +39,7 @@ enum LibraryListing {
 
     /// Rows for one course, newest first.
     ///
-    /// Names come from every recording of the course, so numbers don't shift when a filter hides some. `showAllSections` ignores the course's discussion choice, and hidden recordings appear only with `showHidden`. `deckTopics` fills lecture topics that titles lack. `kind` keeps only lectures or only discussions, `unwatchedOnly` drops finished ones, and `watch` says how far each one has been watched.
+    /// Names come from every recording of the course, so numbers don't shift when a filter hides some. `showAllSections` ignores the course's discussion choice, and hidden recordings appear only with `showHidden`. `deckTopics` fills lecture topics that titles lack. `kind` keeps only lectures or only discussions, `unwatchedOnly` drops finished ones, and `watch` says how far each one has been watched. `defaults` holds the course's saved playback speed, which each row carries.
     static func rows(
         course: Course,
         recordings: [Recording],
@@ -46,8 +48,10 @@ enum LibraryListing {
         deckTopics: [Int: String] = [:],
         kind: RecordingKind? = nil,
         unwatchedOnly: Bool = false,
-        watch: (Recording) -> WatchStatus = { _ in .unwatched }
+        watch: (Recording) -> WatchStatus = { _ in .unwatched },
+        defaults: UserDefaults = .standard
     ) -> [LibraryRow] {
+        let speed = PlayerMemory.savedSpeed(courseID: course.id, defaults: defaults)
         let raw = recordings.map { RawRecording(id: $0.id, title: $0.rawTitle, start: $0.start, fileUnder: $0.fileUnder) }
         let renames = recordings.reduce(into: [Int: String]()) { names, recording in
             if let name = recording.renameOverride {
@@ -83,7 +87,8 @@ enum LibraryListing {
                     kind: name?.kind ?? recording.kind,
                     watch: watch(recording),
                     duration: recording.duration,
-                    start: recording.start
+                    start: recording.start,
+                    savedSpeed: speed
                 )
             }
             .filter { row in
@@ -102,17 +107,26 @@ enum LibraryListing {
         return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
     }
 
-    /// The time left at 1× for a started recording, such as `38 min left`. Nil unless it's in progress with time left.
-    static func timeLeftText(duration: TimeInterval, status: WatchStatus) -> String? {
+    /// The time left for a started recording, such as `38 min left`. At a saved speed other than 1×, it adds the time left at that speed, such as `38 min left · 19 at 2×`. Nil unless it's in progress with time left.
+    static func timeLeftText(duration: TimeInterval, status: WatchStatus, speed: Float? = nil) -> String? {
         guard case .inProgress(let fraction) = status, fraction.isFinite, duration > 0 else { return nil }
         let remaining = duration * (1 - min(max(fraction, 0), 1))
-        return durationText(remaining).map { "\($0) left" }
+        guard let left = durationText(remaining).map({ "\($0) left" }) else { return nil }
+        guard let speed, speed.isFinite, speed > 0, speed != 1 else { return left }
+        let minutes = (remaining / TimeInterval(speed) / 60).rounded()
+        let faster = minutes < 1 ? "under 1 min" : "\(Int(minutes))"
+        return "\(left) · \(faster) at \(speedLabel(speed))"
     }
 
     /// The length, then the time left for a started recording, joined with a dot. Nil when the length is unknown.
-    static func lengthLabel(duration: TimeInterval, status: WatchStatus) -> String? {
+    static func lengthLabel(duration: TimeInterval, status: WatchStatus, speed: Float? = nil) -> String? {
         guard let length = durationText(duration) else { return nil }
-        return [length, timeLeftText(duration: duration, status: status)].compactMap(\.self).joined(separator: " · ")
+        return [length, timeLeftText(duration: duration, status: status, speed: speed)].compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// A playback speed the way the player shows it, such as `2×` or `1.75×`. Same format as `PlayerModel.speedText`, which is internal to LecternPlayer.
+    private static func speedLabel(_ speed: Float) -> String {
+        speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
     }
 
     /// How many of the rows are unwatched, which the sidebar badge shows. Zero means no badge.
