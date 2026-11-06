@@ -17,7 +17,7 @@ struct LecternApp: App {
                 #endif
         }
         #if DEBUG
-        .commands { DevelopmentCommands(app: app) }
+        .commands { DevelopmentCommands(app: app, playerWindow: playerWindow) }
         #endif
         // One player window: opening a recording replaces what it shows, so a value-based WindowGroup (one window per value) doesn't fit.
         Window("Player", id: "player") {

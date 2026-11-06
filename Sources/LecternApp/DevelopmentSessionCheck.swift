@@ -8,13 +8,14 @@ import SwiftUI
 /// The debug-only Dev menu.
 struct DevelopmentCommands: Commands {
     let app: AppModel
+    let playerWindow: PlayerWindowState
 
     var body: some Commands {
         CommandMenu("Dev") {
             Button("Check UMich Session") {
                 Task { await DevelopmentSessionCheck.run(session: app.environment.umich) }
             }
-            OpenTestLectureButton()
+            OpenTestLectureButton(playerWindow: playerWindow)
         }
     }
 }
@@ -22,20 +23,26 @@ struct DevelopmentCommands: Commands {
 /// Opens the test lecture, which works with no courses in the library.
 private struct OpenTestLectureButton: View {
     @Environment(\.openWindow) private var openWindow
+    let playerWindow: PlayerWindowState
 
     var body: some View {
-        Button("Open Test Lecture") { openWindow(id: "player", value: DevelopmentLecture.windowValue) }
+        Button("Open Test Lecture") {
+            playerWindow.recordingID = DevelopmentLecture.windowValue
+            openWindow(id: "player")
+        }
     }
 }
 
 /// Opens the test lecture at launch for `DevelopmentPlayerCheck`.
 struct DevelopmentPlayerLaunch: ViewModifier {
     @Environment(\.openWindow) private var openWindow
+    @Environment(PlayerWindowState.self) private var playerWindow
 
     func body(content: Content) -> some View {
         content.task {
             if DevelopmentPlayerCheck.isRequested {
-                openWindow(id: "player", value: DevelopmentLecture.windowValue)
+                playerWindow.recordingID = DevelopmentLecture.windowValue
+                openWindow(id: "player")
             }
         }
     }
