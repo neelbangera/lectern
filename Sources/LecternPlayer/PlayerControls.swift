@@ -36,6 +36,7 @@ struct PlayerControls: View {
                 }
             }
             .fixedSize()
+            .background(speedKeys)
 
             Toggle("Captions", systemImage: "captions.bubble", isOn: Bindable(model).captionStyle.isOn)
                 .toggleStyle(.button)
@@ -105,6 +106,19 @@ struct PlayerControls: View {
         model.isTypingSearch ? nil : KeyboardShortcut(key, modifiers: [])
     }
 
+    /// Hidden: `<` slows the speed down a step and `>` speeds it up, clamped at the ends. Both keys are typed with Shift.
+    private var speedKeys: some View {
+        Group {
+            Button("Slower") { model.setSpeed(PlayerModel.speed(after: model.speed, steppingBy: -1)) }
+                .keyboardShortcut(plainKey("<"))
+            Button("Faster") { model.setSpeed(PlayerModel.speed(after: model.speed, steppingBy: 1)) }
+                .keyboardShortcut(plainKey(">"))
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
     private var seekBar: some View {
         Slider(
             value: Binding(
@@ -127,9 +141,5 @@ struct PlayerControls: View {
             get: { model.availablePanels.contains(panel) && model.layout.visible.contains(panel) },
             set: { _ in model.layout.toggle(panel) }
         )
-    }
-
-    private func speedText(_ speed: Float) -> String {
-        speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
     }
 }

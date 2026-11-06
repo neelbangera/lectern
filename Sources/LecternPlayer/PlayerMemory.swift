@@ -1,10 +1,12 @@
 import Foundation
 
-/// What the player remembers for one recording, in UserDefaults: its course's layout, which every recording of the course shares, the recording's playback position, and the caption style, which every recording shares.
+/// What the player remembers for one recording, in UserDefaults: its course's layout and playback speed, which every recording of the course shares, the recording's playback position, and the caption style, which every recording shares.
 // UserDefaults is thread-safe, so the struct can be passed between actors.
 public struct PlayerMemory: @unchecked Sendable {
     /// The layout's key prefix; the course id follows it. Positions are kept by `WatchHistory`.
     private static let layoutKey = "playerLayout.course."
+    /// The playback speed's key prefix; the course id follows it.
+    private static let speedKey = "playerSpeed.course."
     /// The caption style's key. One style covers every course.
     private static let captionStyleKey = "playerCaptionStyle"
     /// Whether the transcript sidebar is open. One choice covers every course.
@@ -31,6 +33,24 @@ public struct PlayerMemory: @unchecked Sendable {
     func save(layout: PlayerLayout) {
         guard let data = try? JSONEncoder().encode(layout) else { return }
         defaults.set(data, forKey: Self.layoutKey + "\(courseID)")
+    }
+
+    /// The playback speed the viewer last chose for a course, or nil when none is saved or the saved value isn't one of `PlayerModel.speeds`.
+    public static func savedSpeed(courseID: Int, defaults: UserDefaults) -> Float? {
+        let key = speedKey + "\(courseID)"
+        guard defaults.object(forKey: key) != nil else { return nil }
+        let speed = Float(defaults.double(forKey: key))
+        return PlayerModel.speeds.contains(speed) ? speed : nil
+    }
+
+    /// The playback speed saved for the course, or nil; see `savedSpeed(courseID:defaults:)`.
+    func savedSpeed() -> Float? {
+        Self.savedSpeed(courseID: courseID, defaults: defaults)
+    }
+
+    /// Saves the playback speed for the course.
+    func save(speed: Float) {
+        defaults.set(Double(speed), forKey: Self.speedKey + "\(courseID)")
     }
 
     /// The saved caption style, or nil when none is saved or it can't be read.

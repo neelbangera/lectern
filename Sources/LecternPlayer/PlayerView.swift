@@ -16,6 +16,21 @@ public struct PlayerView: View {
             GeometryReader { geometry in
                 arrangement(in: geometry.size)
             }
+            .overlay(alignment: .topTrailing) {
+                // The speed, for a second after a change, then it fades.
+                if let note = model.speedNote {
+                    Text(note)
+                        .font(.title2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                        .padding(16)
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: model.speedNote)
             Divider()
             PlayerControls(model: model)
         }

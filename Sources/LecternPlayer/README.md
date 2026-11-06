@@ -25,9 +25,12 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
   hidden in the gaps between segments. The CC button or the C key turns them
   off. The menu beside it sets size, font, bold, color, background, and top or
   bottom; the style and on/off are saved once for every recording.
-- **Controls and shortcuts:** play/pause, seek, ±10 s, speed 1×–2×, captions
-  (C), transcript (T), search (⌘F), keys 1/2/3 to toggle panels. The
-  single-key shortcuts pause while the search field has the cursor.
+- **Controls and shortcuts:** play/pause, seek, ±10 s, speed 1×–3× (1, 1.25,
+  1.5, 1.75, 2, 2.5, 3), captions (C), transcript (T), search (⌘F), keys 1/2/3
+  to toggle panels. `<` and `>` step the speed down and up, clamped at the
+  ends, and the new speed shows over the video for a second. The speed is saved
+  per course, and a recording opens at its course's speed. The single-key
+  shortcuts pause while the search field has the cursor.
 - **Layout state:** sizes, visibility, which panel is big (saved by the app
   per course).
 

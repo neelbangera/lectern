@@ -2,14 +2,27 @@ import AVFoundation
 import LecternCore
 import Observation
 
+/// The speed as the viewer reads it, such as "1×" or "1.75×".
+func speedText(_ speed: Float) -> String {
+    speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
+}
+
 /// One lecture's playback: a single `AVPlayer` that every video panel shows, the clock that drives the transcript and whiteboard, and the layout.
 @MainActor
 @Observable
 public final class PlayerModel {
     /// The speeds the viewer can pick.
-    public static let speeds: [Float] = [1, 1.25, 1.5, 1.75, 2]
+    public nonisolated static let speeds: [Float] = [1, 1.25, 1.5, 1.75, 2, 2.5, 3]
     /// How often the clock updates, in seconds.
     private static let tick = 0.25
+    /// How long the speed note stays over the video after a change.
+    private static let speedNoteDuration = Duration.seconds(1)
+
+    /// The speed one step down (negative) or up (positive) from `current`, clamped to the ends of `speeds`. A `current` that isn't in `speeds` steps from the nearest one.
+    public nonisolated static func speed(after current: Float, steppingBy step: Int) -> Float {
+        let nearest = speeds.indices.min { abs(speeds[$0] - current) < abs(speeds[$1] - current) } ?? 0
+        return speeds[min(max(nearest + step, 0), speeds.count - 1)]
+    }
 
     /// Window title.
     public let title: String
@@ -41,8 +54,10 @@ public final class PlayerModel {
     public private(set) var failure: String?
     /// Index of the transcript segment at the current time.
     public private(set) var currentSegment: Int?
-    /// The chosen playback speed.
+    /// The chosen playback speed. A change is saved for the course when the model has a memory.
     public private(set) var speed: Float = 1
+    /// The speed shown over the video just after a change, such as "1.75×", or nil once it has faded.
+    private(set) var speedNote: String?
     /// Whether the transcript sidebar is open. Closed by default; the choice is saved for every recording when the model has a memory.
     public var showsTranscript = false {
         didSet { memory?.save(showsTranscript: showsTranscript) }
@@ -97,6 +112,8 @@ public final class PlayerModel {
     /// The saved position, until the video is ready and playback has moved there.
     @ObservationIgnored private var resumeAt: Double?
     @ObservationIgnored private var currentWhiteboard: Int?
+    /// Clears the speed note. A newer change cancels it, so the note stays for a second after the last one.
+    @ObservationIgnored private var speedNoteTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     #if DEBUG
@@ -138,6 +155,8 @@ public final class PlayerModel {
         captionStyle = memory?.savedCaptionStyle() ?? CaptionStyle()
         showsTranscript = memory?.savedShowsTranscript() ?? false
         resumeAt = memory?.savedPosition()
+        speed = memory?.savedSpeed() ?? 1
+        player.defaultRate = speed
         clockChanged(resumeAt ?? 0)
     }
 
@@ -180,12 +199,28 @@ public final class PlayerModel {
         seek(to: currentTime + seconds)
     }
 
-    /// Changes the speed, now if playing and at the next play otherwise.
+    /// Changes the speed, now if playing and at the next play otherwise. A change is saved for the course and shown over the video for a second.
     public func setSpeed(_ newSpeed: Float) {
+        let changed = newSpeed != speed
         speed = newSpeed
         player.defaultRate = newSpeed
         if isPlaying {
             player.rate = newSpeed
+        }
+        memory?.save(speed: newSpeed)
+        if changed {
+            showSpeedNote()
+        }
+    }
+
+    /// Shows the speed over the video, and hides it again after a moment.
+    private func showSpeedNote() {
+        speedNote = speedText(speed)
+        speedNoteTask?.cancel()
+        speedNoteTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.speedNoteDuration)
+            guard !Task.isCancelled else { return }
+            self?.speedNote = nil
         }
     }
 
@@ -193,6 +228,7 @@ public final class PlayerModel {
     public func stop() {
         player.pause()
         rememberPosition()
+        speedNoteTask?.cancel()
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
         }

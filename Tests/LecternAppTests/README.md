@@ -20,6 +20,7 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `LibraryEmptyStateTests`: which courses the library lists, from a throwaway database.
 - `PlayerLogicTests`: `LecternPlayer`'s time lookup, crop regions and placement, panel layout, dragging, the whiteboard's default, and the transcript label, plus reading the test lecture config. They're here because that target has no test target of its own; the model's two tests make no network request.
 - `PlayerMemoryTests`: a course's saved layout opens its other recordings, stays with its course, and beats Leccap's hidden whiteboard; a recording's position opens where it was left, and a seek replaces it. Each test uses a throwaway defaults suite and opens new models to check the restore.
+- `PlayerSpeedTests`: the speed choices, `<`/`>` stepping that clamps at 1× and 3×, a course's saved speed opening its other recordings, a speed that isn't a choice being ignored, and the speed note. Each test uses a throwaway defaults suite.
 - `WatchFilterTests`: watch status from saved positions and marks (watched only within 5 minutes of the end), and the Lectures, Discussions, and Unwatched only filters.
 - `LibraryCalendarTests`: the calendar's month grid in whole weeks, recordings grouped by their Detroit day, and short names.
 - `PlayerContentTests`: a real recording's `playerContent` carries its transcript state, and a player built from it shows the label. The database is a temporary file, and playback comes from a stub that makes no request.
