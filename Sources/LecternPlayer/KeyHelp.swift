@@ -16,8 +16,31 @@ public struct KeyHelpEntry: Identifiable, Hashable, Sendable {
     public var id: PlayerAction { action }
 }
 
+/// One line of key help for keys that aren't a `PlayerAction`, such as the library's or the transcript's.
+public struct KeyHelpLine: Identifiable, Hashable, Sendable {
+    public let title: String
+    /// The key as shown, such as "J / K" or "Return".
+    public let keys: String
+
+    public var id: String { keys }
+}
+
 /// The one list of player keys. The key help overlay and the Playback menu both read it.
 public enum KeyHelp {
+    /// The library window's keys, under their own heading in the overlay. They aren't player actions, so the Playback menu skips them.
+    public static let libraryEntries: [KeyHelpLine] = [
+        KeyHelpLine(title: "Move Down or Up a Recording", keys: "J / K"),
+        KeyHelpLine(title: "Play the Selected Recording", keys: "Return"),
+        KeyHelpLine(title: "Mark Watched or Unwatched", keys: "X"),
+        KeyHelpLine(title: "First or Last Recording", keys: "G / ⇧G"),
+    ]
+
+    /// The transcript's keys, under their own heading in the overlay.
+    public static let transcriptEntries: [KeyHelpLine] = [
+        KeyHelpLine(title: "Move Down or Up a Line", keys: "J / K"),
+        KeyHelpLine(title: "Seek to the Highlighted Line", keys: "Return"),
+    ]
+
     /// The keys in menu order. The hidden shortcut buttons in the player use these same keys, so change both together.
     public static let entries: [KeyHelpEntry] = [
         KeyHelpEntry(action: .playPause, title: "Play or Pause", keys: "Space"),
@@ -36,6 +59,16 @@ public enum KeyHelp {
         KeyHelpEntry(action: .miniPlayer, title: "Mini Player", keys: "P"),
         KeyHelpEntry(action: .keyHelp, title: "Keyboard Shortcuts", keys: "?"),
     ]
+}
+
+/// Where a keyboard step lands in a list, such as the library's rows or the transcript's lines.
+public enum ListHighlight {
+    /// The index one `step` from `index` (+1 or -1), stopping at the ends. With no highlight yet, a down step lands on the first item and an up step on the last. Nil when `count` is zero.
+    public static func moved(from index: Int?, by step: Int, count: Int) -> Int? {
+        guard count > 0 else { return nil }
+        guard let index else { return step > 0 ? 0 : count - 1 }
+        return min(max(index + step, 0), count - 1)
+    }
 }
 
 /// What the Playback menu and the key help act on: the key player window's model.

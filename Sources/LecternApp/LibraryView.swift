@@ -145,6 +145,43 @@ struct LibraryView: View {
     }
 
     /// Shows a recording in the player window, replacing the one it shows, and brings that window forward.
+    /// Vim-style keys for the recording list: j and k move the selection, Return plays, x toggles watched, g and G go to the ends.
+    private func listKey(_ press: KeyPress, _ rows: [LibraryRow], _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        guard press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
+        if press.key == .return {
+            // One player window, so Return opens the topmost selected recording, as a double-click does.
+            guard let row = rows.first(where: { selectedRows.contains($0.id) }) else { return .ignored }
+            openRecording(row.id)
+            return .handled
+        }
+        switch press.characters {
+        case "j", "k":
+            let selected = rows.indices.filter { selectedRows.contains(rows[$0].id) }
+            let down = press.characters == "j"
+            if let next = ListHighlight.moved(from: down ? selected.last : selected.first, by: down ? 1 : -1, count: rows.count) {
+                select(rows[next], proxy)
+            }
+        case "g":
+            if let row = rows.first { select(row, proxy) }
+        case "G":
+            if let row = rows.last { select(row, proxy) }
+        case "x", "X":
+            let chosen = rows.filter { selectedRows.contains($0.id) }
+            guard !chosen.isEmpty else { return .ignored }
+            // As the context menu does: mark them all watched unless every one already is.
+            app.library.setWatched(!chosen.allSatisfy { $0.watch == .watched }, recordingIDs: chosen.map(\.id))
+        default:
+            return .ignored
+        }
+        return .handled
+    }
+
+    /// Makes one row the whole selection and scrolls it into view.
+    private func select(_ row: LibraryRow, _ proxy: ScrollViewProxy) {
+        selectedRows = [row.id]
+        proxy.scrollTo(row.id, anchor: .center)
+    }
+
     private func openRecording(_ recordingID: Int) {
         playerWindow.recordingID = recordingID
         openWindow(id: "player")
@@ -198,16 +235,20 @@ struct LibraryView: View {
                             : "Hidden recordings are left out unless you choose Show hidden.")
                     )
                 } else {
-                    List(rows, selection: $selectedRows) { row in
-                        recordingRow(row)
-                    }
-                    .contextMenu(forSelectionType: Int.self) { ids in
-                        recordingMenu(for: ids, in: rows)
-                    } primaryAction: { ids in
-                        // One player window, so a double-click opens the topmost selected recording.
-                        if let row = rows.first(where: { ids.contains($0.id) }) {
-                            openRecording(row.id)
+                    ScrollViewReader { proxy in
+                        List(rows, selection: $selectedRows) { row in
+                            recordingRow(row)
+                                .id(row.id)
                         }
+                        .contextMenu(forSelectionType: Int.self) { ids in
+                            recordingMenu(for: ids, in: rows)
+                        } primaryAction: { ids in
+                            // One player window, so a double-click opens the topmost selected recording.
+                            if let row = rows.first(where: { ids.contains($0.id) }) {
+                                openRecording(row.id)
+                            }
+                        }
+                        .onKeyPress { press in listKey(press, rows, proxy) }
                     }
                 }
             }

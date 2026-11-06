@@ -24,6 +24,7 @@ fake lookup is passed in). The SwiftUI views are checked by hand.
 - `PlayerFocusVolumeTests`: focus shows only the big panel and leaving it restores the layout and frames (the saved layout is untouched), a recording with no panels can't focus, opening the search leaves focus, a volume saved for one course opens every recording, a volume outside 0 to 1 is clamped, and mute keeps the volume without saving it. Each test uses a throwaway defaults suite.
 - `NowPlayingTests`: the Now Playing info: title, length, position kept inside the length, rate (0 when paused), and the length key left out while the length is unknown.
 - `KeyHelpTests`: `KeyHelp.entries` has no two entries with the same key, and it has one entry for each `PlayerAction`.
+- `VimKeysTests`: `ListHighlight.moved`, the j and k step, clamps at both ends, starts at an end with no highlight, and stays put in a one-item or empty list; `KeyHelp.libraryEntries` and `KeyHelp.transcriptEntries` have no duplicate keys.
 - `MiniPlayerTests`: the saved mini player panel restores, slides when nothing is saved or the saved panel is whiteboard, saves under `miniPlayerPanel`, and falls back to a panel the recording has. Each test uses a throwaway defaults suite.
 - `WatchFilterTests`: watch status from saved positions and marks (watched only within 5 minutes of the end), and the Lectures, Discussions, and Unwatched only filters.
 - `LibraryCalendarTests`: the calendar's month grid in whole weeks, recordings grouped by their Detroit day, and short names.

@@ -16,6 +16,9 @@ struct TranscriptPanel: View {
     /// Whether the viewer has scrolled, or a match has been shown, away from the line that's playing.
     @State private var awayFromCurrent = false
     @FocusState private var searchFocused: Bool
+    /// The line that j and k moved to, or nil before any move.
+    @State private var highlighted: Int?
+    @FocusState private var linesFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -33,7 +36,10 @@ struct TranscriptPanel: View {
             if request > 0 { searchFocused = true }
         }
         .onChange(of: searchFocused) { _, focused in model.isTypingSearch = focused }
-        .onChange(of: query) { _, _ in selectedMatch = nil }
+        .onChange(of: query) { _, _ in
+            selectedMatch = nil
+            highlighted = nil
+        }
         .onDisappear { model.isTypingSearch = false }
     }
 
@@ -139,18 +145,21 @@ struct TranscriptPanel: View {
                         TranscriptRow(
                             segment: model.transcript[index],
                             isCurrent: index == model.currentSegment,
+                            isHighlighted: index == highlighted,
                             highlight: isSearching ? query : nil
                         ) {
-                            lastScroll = .distantPast
-                            awayFromCurrent = false
-                            selectedMatch = index
-                            model.seek(to: model.transcript[index].start)
+                            seek(to: index)
                         }
                         .id(index)
                     }
                 }
                 .padding(8)
             }
+            .focusable()
+            .focused($linesFocused)
+            .focusEffectDisabled()
+            .simultaneousGesture(TapGesture().onEnded { linesFocused = true })
+            .onKeyPress { press in lineKey(press, indices, proxy) }
             .onScrollPhaseChange { _, phase in
                 if phase == .interacting || phase == .tracking || phase == .decelerating {
                     lastScroll = .now
@@ -185,6 +194,34 @@ struct TranscriptPanel: View {
                 }
             }
         }
+    }
+
+    /// j and k move the highlighted line, and Return seeks to it. The keys reach the list only while it has focus, and never while the search field does.
+    private func lineKey(_ press: KeyPress, _ indices: [Int], _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        guard !searchFocused, press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
+        if press.key == .return {
+            guard let highlighted else { return .ignored }
+            seek(to: highlighted)
+            return .handled
+        }
+        guard ["j", "k"].contains(press.characters) else { return .ignored }
+        let position = (highlighted ?? model.currentSegment).flatMap { indices.firstIndex(of: $0) }
+        guard let next = ListHighlight.moved(from: position, by: press.characters == "j" ? 1 : -1, count: indices.count) else {
+            return .handled
+        }
+        highlighted = indices[next]
+        withAnimation(.easeInOut(duration: 0.2)) {
+            proxy.scrollTo(indices[next], anchor: .center)
+        }
+        return .handled
+    }
+
+    /// Seeks to a line the viewer picked, by click or Return, and lets following resume at once.
+    private func seek(to index: Int) {
+        lastScroll = .distantPast
+        awayFromCurrent = false
+        selectedMatch = index
+        model.seek(to: model.transcript[index].start)
     }
 
     /// Selects the next or previous match, wrapping at either end. The list scrolls to it; playback doesn't move.
@@ -226,6 +263,8 @@ struct TranscriptPanel: View {
 private struct TranscriptRow: View {
     let segment: TranscriptSegment
     let isCurrent: Bool
+    /// Whether the keyboard has moved to this line.
+    let isHighlighted: Bool
     let highlight: String?
     let seek: () -> Void
 
@@ -245,6 +284,11 @@ private struct TranscriptRow: View {
                 isCurrent ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(.clear),
                 in: RoundedRectangle(cornerRadius: 5)
             )
+            .overlay {
+                if isHighlighted {
+                    RoundedRectangle(cornerRadius: 5).strokeBorder(.tint, lineWidth: 1.5)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
