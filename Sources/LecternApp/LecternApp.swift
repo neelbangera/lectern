@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// Lectern's windows: the main window (onboarding, then the library), one player window per recording, and Settings.
+/// Lectern's windows: the main window (onboarding, then the library), one player window that plays whichever recording was opened last, and Settings.
 @main
 struct LecternApp: App {
     @State private var app = AppModel(environment: AppEnvironment.current())
+    @State private var playerWindow = PlayerWindowState()
 
     var body: some Scene {
         WindowGroup("Lectern", id: "main") {
             RootView()
                 .environment(app)
+                .environment(playerWindow)
                 #if DEBUG
                 .task { await DevelopmentSessionCheck.runIfRequested(session: app.environment.umich) }
                 .modifier(DevelopmentPlayerLaunch())
@@ -17,9 +19,11 @@ struct LecternApp: App {
         #if DEBUG
         .commands { DevelopmentCommands(app: app) }
         #endif
-        WindowGroup("Player", id: "player", for: Int.self) { $recordingID in
-            PlayerPlaceholderView(recordingID: recordingID)
+        // One player window: opening a recording replaces what it shows, so a value-based WindowGroup (one window per value) doesn't fit.
+        Window("Player", id: "player") {
+            PlayerPlaceholderView()
                 .environment(app)
+                .environment(playerWindow)
         }
         .defaultSize(width: 1280, height: 760)
         Settings {
