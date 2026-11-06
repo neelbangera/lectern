@@ -38,6 +38,8 @@ struct LibraryView: View {
                         }
                     }
                     .tag(LibrarySelection.course(course.id))
+                    // Zero shows no badge.
+                    .badge(app.library.sidebarUnwatchedCount(for: course))
                     .contextMenu {
                         Picker("Colour", selection: colorBinding(course.id)) {
                             ForEach(CourseColor.allCases) { Text($0.title).tag($0) }
@@ -82,10 +84,10 @@ struct LibraryView: View {
             }
         }
         .task(id: LoadKey(selection: selection, followed: app.followedCourses.map(\.id))) {
-            let ids = shownCourses.map(\.id)
-            guard !ids.isEmpty else { return }
+            guard !shownCourses.isEmpty else { return }
             selectedRows = []
-            await library.load(courseIDs: ids)
+            // Every followed course loads, not only the shown ones, so the sidebar badges count them all.
+            await library.load(courseIDs: app.followedCourses.map(\.id))
         }
         // The player saves positions in the same defaults; this catches them when it pauses or closes.
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
@@ -249,6 +251,9 @@ struct LibraryView: View {
             Spacer()
             if row.isHidden {
                 Text("Hidden").font(.caption).foregroundStyle(.secondary)
+            }
+            if let length = LibraryListing.lengthLabel(duration: row.duration, status: row.watch) {
+                Text(length).font(.caption).foregroundStyle(.secondary)
             }
             Text(transcriptLabel(row.transcriptState)).font(.caption).foregroundStyle(.secondary)
         }

@@ -60,6 +60,20 @@ final class LibraryModel {
         return (lectures, unwatched.count - lectures)
     }
 
+    /// How many recordings of one course the owner hasn't finished, for its sidebar badge. Hidden recordings and discussion sections the course doesn't attend are left out, whatever the list toggles say.
+    func sidebarUnwatchedCount(for course: Course) -> Int {
+        _ = watchRevision
+        let rows = LibraryListing.rows(
+            course: course,
+            recordings: recordings.filter { $0.courseID == course.id },
+            showAllSections: false,
+            showHidden: false,
+            deckTopics: deckTopics[course.id] ?? [:],
+            watch: watchStatus
+        )
+        return LibraryListing.unwatchedCount(of: rows)
+    }
+
     /// Marks recordings watched, or unwatched from the start.
     func setWatched(_ watched: Bool, recordingIDs: some Sequence<Int>) {
         for id in recordingIDs {
@@ -89,8 +103,12 @@ final class LibraryModel {
             deckTopics: deckTopics[course.id] ?? [:],
             kind: kind,
             unwatchedOnly: unwatchedOnly,
-            watch: { [watchHistory] in watchHistory.status(recordingID: $0.id, duration: $0.duration) }
+            watch: watchStatus
         )
+    }
+
+    private func watchStatus(_ recording: Recording) -> WatchStatus {
+        watchHistory.status(recordingID: recording.id, duration: recording.duration)
     }
 
     /// Hides or shows one recording of the loaded course.
