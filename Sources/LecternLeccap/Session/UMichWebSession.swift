@@ -8,8 +8,8 @@ private let logger = Logger(subsystem: "com.neelbangera.lectern", category: "umi
 let canvasDomain = "umich.instructure.com"
 /// Leccap's host.
 let leccapDomain = "leccap.engin.umich.edu"
-/// The Canvas page the sign-in window opens.
-let canvasHomeURL = URL(string: "https://\(canvasDomain)/")!
+/// Where the sign-in window and renewal start: Canvas's UMich sign-in. Canvas's own `/login` now stops at a landing page on canvas.it.umich.edu with a button, so sign-in starts here instead (checked 2026-11-08).
+let canvasSignInURL = URL(string: "https://\(canvasDomain)/login/saml")!
 /// The Canvas call that answers 200 only with a live session.
 let canvasSelfURL = URL(string: "https://\(canvasDomain)/api/v1/users/self")!
 

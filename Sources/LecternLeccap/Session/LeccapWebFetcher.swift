@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import WebKit
 
 /// Longest one page load may take, redirects included.
@@ -28,6 +29,7 @@ private let documentScript = "return document.documentElement.outerHTML;"
 /// Requests run one at a time. A normal URL runs `fetch` inside a page on that URL's origin. The Canvas tool page is opened instead, because Canvas signs the LTI launch in the page.
 @MainActor
 public final class LeccapWebFetcher: NSObject, LeccapSessionFetcher {
+    private static let logger = Logger(subsystem: "com.neelbangera.lectern", category: "umich-session")
     private let webView: WKWebView
     /// Ends when the latest request has ended.
     private var lastRequest: Task<Void, Never>?
@@ -99,11 +101,27 @@ public final class LeccapWebFetcher: NSObject, LeccapSessionFetcher {
 
     /// Opens Canvas's home page so Canvas signs in again through Okta, and checks Canvas's API. Call only inside a queued request.
     private func renewCanvasSession() async -> Bool {
-        _ = try? await navigate { self.webView.load(URLRequest(url: canvasHomeURL)) } arrived: {
+        _ = try? await navigate { self.webView.load(URLRequest(url: canvasSignInURL)) } arrived: {
             $0.host == canvasDomain && !$0.path.hasPrefix("/login")
         }
+        let stoppedAt = Self.place(webView.url)
         let check = try? await scriptedFetch(canvasSelfURL)
+        if check?.statusCode != 200 {
+            Self.logger.notice("Canvas renewal stopped at \(stoppedAt, privacy: .public)")
+        }
         return check?.statusCode == 200
+    }
+
+    /// Names the page a renewal stopped at, for the log: a known sign-in step, or just the host. Never logs a path or query.
+    private static func place(_ url: URL?) -> String {
+        switch url?.host {
+        case canvasDomain?: "Canvas /\(url?.pathComponents.dropFirst().first ?? "")"
+        case "okta.umich.edu"?: "Okta sign-in"
+        case "weblogin.umich.edu"?, "shibboleth.umich.edu"?: "UMich weblogin"
+        case let host? where host.hasSuffix("duosecurity.com"): "Duo"
+        case nil: "no page"
+        case let host?: host
+        }
     }
 
     /// Fetches a URL from a page on its origin. If that fails, opens the URL as a page, which lets Okta redirect back when its own session is alive, and tries again. A page that stops at sign-in is returned, so expiry detection sees it.

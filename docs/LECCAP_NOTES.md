@@ -32,7 +32,13 @@ where the API agrees.
   `__Host-shib_idp_session`, all session cookies, with no "continue where you
   left off" setting found. No Canvas cookie was there; Canvas signs in through
   Okta. Lectern borrows these to skip its sign-in window
-  (`BrowserCookies.swift`). Not yet run end to end.
+  (`BrowserCookies.swift`). On 2026-11-08 the borrowed cookies reached Okta's
+  password page, so Brave's Okta session had ended on the server even though
+  the cookies were still on disk.
+- **Canvas's `/login` stops at a landing page** (checked 2026-11-08): signed
+  out, `/` goes to `/login`, which goes to `canvas.it.umich.edu` and waits for a
+  click. `/login/saml` goes straight to Shibboleth and Okta, so the sign-in
+  window and renewal start there.
 - **Canvas answers a signed-out API call with `401`,** with no Okta redirect, so
   `isSessionExpired` alone doesn't catch it. The Okta body and host checks did
   not match any real signed-in response.

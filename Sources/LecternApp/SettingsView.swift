@@ -30,24 +30,16 @@ struct SettingsView: View {
             }
             Section("Accounts") {
                 LabeledContent("UMich") {
-                    HStack {
-                        Text(app.umichSignedIn ? "Signed in" : "Signed out").foregroundStyle(.secondary)
-                        if app.umichSignedIn {
-                            Button("Sign Out") { app.signOutUMich() }
-                        } else {
-                            Button("Sign In") { Task { await app.signInUMich() } }
-                        }
-                    }
+                    accountRow(
+                        signedIn: app.umichSignedIn, expired: app.expiredSignIns.contains(.umich),
+                        signIn: { await app.signInUMich() }, signOut: app.signOutUMich
+                    )
                 }
                 LabeledContent("Google Drive") {
-                    HStack {
-                        Text(app.googleSignedIn ? "Signed in" : "Signed out").foregroundStyle(.secondary)
-                        if app.googleSignedIn {
-                            Button("Sign Out") { app.signOutGoogle() }
-                        } else {
-                            Button("Sign In") { Task { await app.signInGoogle() } }
-                        }
-                    }
+                    accountRow(
+                        signedIn: app.googleSignedIn, expired: app.expiredSignIns.contains(.google),
+                        signIn: { await app.signInGoogle() }, signOut: app.signOutGoogle
+                    )
                 }
             }
             Section("Library") {
@@ -129,6 +121,23 @@ struct SettingsView: View {
     }
 
     /// Whether Lectern opens at login, as the system reports it.
+    /// One account's state and buttons. An expired sign-in still has its saved session, so it offers Sign In beside Sign Out.
+    private func accountRow(signedIn: Bool, expired: Bool, signIn: @escaping () async -> Void, signOut: @escaping () -> Void) -> some View {
+        HStack {
+            if expired {
+                Text("Expired").foregroundStyle(.orange)
+            } else {
+                Text(signedIn ? "Signed in" : "Signed out").foregroundStyle(.secondary)
+            }
+            if expired || !signedIn {
+                Button("Sign In") { Task { await signIn() } }
+            }
+            if signedIn {
+                Button("Sign Out", action: signOut)
+            }
+        }
+    }
+
     private var launchBinding: Binding<Bool> {
         Binding(
             get: { launchStatus == .enabled },

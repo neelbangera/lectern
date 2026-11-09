@@ -30,7 +30,7 @@ final class SignInWindow: NSObject {
 
     /// Shows the window and waits for sign-in. Throws when the owner closes it.
     func run() async throws {
-        webView.load(URLRequest(url: canvasHomeURL))
+        webView.load(URLRequest(url: canvasSignInURL))
         window.center()
         bringForward()
         try await withCheckedThrowingContinuation { continuation = $0 }
