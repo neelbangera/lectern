@@ -15,6 +15,7 @@ folder; see [../docs/IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) and
 | [LecternTranscripts](LecternTranscripts/) | Transcript cleanup, vocabulary, Parakeet helper runner | Core |
 | [LecternSlides](LecternSlides/) | Google Drive sign-in, slide sync, PDF text | Core |
 | [LecternLibrary](LecternLibrary/) | Local database and the `lectern-library` git mirror | Core |
+| [LecternQuiz](LecternQuiz/) | Lecture quiz: writes and grades questions through the Claude Code CLI, stores quizzes and outcomes | Core |
 
 Rules for every target:
 
@@ -23,4 +24,5 @@ Rules for every target:
 - `LecternCore` has no networking, files, or databases.
 - No media, recording URLs, site keys, cookies, tokens, or transcript text
   in logs or in git.
-- No Claude or cloud calls.
+- No Claude or cloud calls, except `LecternQuiz`, which runs the owner's
+  installed Claude Code CLI.

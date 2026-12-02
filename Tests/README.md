@@ -12,6 +12,7 @@ Line Tools. See IMPLEMENTATION_PLAN.md §12.
 | [LecternSlidesTests](LecternSlidesTests/) | Drive listing diff, slide text extraction, naming |
 | [LecternLibraryTests](LecternLibraryTests/) | Front matter, indexes, file layout, publish decisions, migration mapping |
 | [LecternWorkerTests](LecternWorkerTests/) | Job queue and scheduler |
+| [LecternQuizTests](LecternQuizTests/) | Claude Code runner, question normalization, writer and grader prompts, quiz store; a live CLI test behind `LECTERN_LIVE_CLAUDE=1` |
 | [LecternAppTests](LecternAppTests/) | App models and pipeline job bodies, banners, renames, the player's content and layout memory (`LecternPlayer` has no test target of its own) |
 | [Fixtures](Fixtures/) | Shared synthetic test data |
 
