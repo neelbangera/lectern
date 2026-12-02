@@ -35,7 +35,9 @@ enum DevelopmentMode {
             publishing: StubPublishEvents(),
             services: UnavailableServiceEvents(),
             background: NoBackgroundWork(),
-            toolLookup: ToolCheck.systemLookup()
+            toolLookup: ToolCheck.systemLookup(),
+            // Quizzes stay in the development folder. Sample courses can't play, so nothing is written there.
+            quizzes: QuizService.live(folder: home.appending(path: "quizzes"), defaults: .standard)
         )
     }
 }

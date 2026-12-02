@@ -113,7 +113,9 @@ week.
   example "table" instead of "tuple") stay unless you add them to your fixes
   list. Real stutters ("and, and, and") get shortened.
 
-No AI service or cloud transcription is used. Everything runs on your Mac.
+No AI service or cloud transcription is used for transcripts. Everything
+about them runs on your Mac. The one exception to "nothing leaves your Mac" is
+the lecture questions below, which you can turn off.
 
 ## Slides
 
@@ -122,6 +124,42 @@ before each lecture. New or updated slides are downloaded, PowerPoint files
 are turned into PDFs, and the slide text is pulled out so AI chats can read
 it. This replaces the current once-a-day slide sync. If a deck's name needs
 a look, or a file didn't sync, Lectern shows a banner for that course.
+
+## Lecture questions
+
+While a lecture plays, Lectern pauses about every 5 minutes at a natural
+break (the end of a slide, an example, or a topic) and asks a free-response
+question about what was just covered.
+
+- **Answering:** you type an answer and press Check (⌘Return). Claude grades
+  it. When it isn't enough yet, the feedback hints at what's missing without
+  giving it away, and you revise. After 2 tries you can show the answer. You
+  can skip any question, or replay the part it covers.
+- **Writing the questions:** Opus writes a lecture's questions once, the
+  first time you open it, and they're saved. Until they're ready (a few
+  minutes for a long lecture), the lecture plays without stops and the
+  question button says "Writing questions…". Closing the window or switching
+  lectures stops the writing; it starts again next time. When the transcript
+  changes (temporary → final), the next open writes new questions; the
+  lecture on screen keeps the ones it has.
+- **No questions** for recordings under about 4 minutes or without a
+  transcript.
+- **Answered questions stay answered.** One you passed or revealed doesn't
+  stop you again; a skipped one does. Every outcome is logged for later
+  review.
+- **Settings > Lecture questions:** Pause for questions (on by default), the
+  grading model (Sonnet by default; a change applies to the next answer, even
+  mid-lecture), the question model (Opus by default; applies to questions
+  written from then on), and a "Check Claude Code" button. Q turns questions
+  on or off for the lecture on screen.
+- **How Claude is reached:** through your installed Claude Code (`claude`),
+  using your Claude login. No API key. If Claude Code is missing, signed out,
+  or fails, the lecture plays without questions and the button says why.
+- **What leaves your Mac:** the lecture's transcript, title, slide-change
+  times, and its slide text when Lectern knows the deck (to write questions),
+  and each answer with the question and the transcript part it covers (to
+  grade it). They go to Anthropic. Nothing else does: no video, audio, names,
+  or sign-ins.
 
 ## Your class library on GitHub
 
@@ -162,7 +200,8 @@ Total local space: a few GB per semester.
 - No Windows, iPhone, iPad, or web version. Mac only.
 - No notes, summaries, flashcards, or in-app search. AI chats over
   `lectern-library` cover those.
-- No cloud transcription and no Claude calls from the app.
+- No cloud transcription. The only Claude calls are the lecture questions,
+  and Pause for questions turns them off.
 - No storing videos by default, and no Google Drive storage for lectures.
 - No sharing. The library and everything in it are for your personal study.
 
@@ -180,6 +219,8 @@ Total local space: a few GB per semester.
   stored, and login tokens are kept in a file only your
   Mac account can read.
 - Lecture material stays private: on your Mac and in a private GitHub repo.
+  The exception is lecture questions: transcript excerpts and your answers go
+  to Anthropic through your Claude Code login while they're on.
 - Lectern depends on how Leccap, Canvas, and Google Drive work today. If UMich
   changes Leccap (for example requiring login for the video files), parts of
   Lectern may need updating.
@@ -197,7 +238,8 @@ Total local space: a few GB per semester.
 | Naming | Standard names from course, section, date; topics from slides when missing; junk hidden; renames stick |
 | Discussion section | Asked at first launch (and when a course or section is new); changeable in Settings; only that section is shown and published |
 | Transcripts | Leccap's transcript plus free cleanup; temporary local transcript (Parakeet) until Leccap's arrives, then replaced |
-| AI and cloud | None used by the app |
+| AI and cloud | None for transcripts; lecture questions are the one exception, and can be turned off |
+| Lecture questions | A free-response stop about every 5 minutes at a natural break; Opus writes them once per lecture (saved); Sonnet grades by default, changeable in Settings; reveal after 2 tries or skip; through the owner's Claude Code login |
 | Slides | Google Drive sign-in inside Lectern, read only |
 | Library | Organized locally and mirrored to private GitHub repo `lectern-library`; final transcripts, slides and slide text, readings, notes; your section only |
 | Old repository | `lecture-transcripts` migrated, then archived |

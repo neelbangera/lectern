@@ -89,7 +89,8 @@ func makeTestModel(
     googleSignedIn: Bool = false,
     installedTools: @escaping @Sendable (String) -> Bool = { _ in true },
     databasePath: String? = nil,
-    background: any BackgroundWork = NoBackgroundWork()
+    background: any BackgroundWork = NoBackgroundWork(),
+    quizzes: any QuizProviding = FakeQuizzes()
 ) -> (model: AppModel, defaults: ThrowawayDefaults) {
     let defaults = ThrowawayDefaults()
     let environment = AppEnvironment(
@@ -101,7 +102,8 @@ func makeTestModel(
         publishing: FakePublishEvents(scripted: publishing),
         services: FakeServiceEvents(scripted: services),
         background: background,
-        toolLookup: installedTools
+        toolLookup: installedTools,
+        quizzes: quizzes
     )
     let model = AppModel(environment: environment, defaults: defaults.defaults)
     return (model, defaults)

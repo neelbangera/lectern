@@ -1,8 +1,9 @@
 import LecternCore
+import LecternQuiz
 import ServiceManagement
 import SwiftUI
 
-/// Settings: the two sign-ins, login and notification switches, the library folder and GitHub repository, which courses are followed, and each course's colour, discussion section, and slide folder.
+/// Settings: the two sign-ins, login and notification switches, lecture questions, the library folder and GitHub repository, which courses are followed, and each course's colour, discussion section, and slide folder.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var folders: [SlideFolder] = []
@@ -13,6 +14,12 @@ struct SettingsView: View {
     @State private var launchStatus: SMAppService.Status = .notRegistered
     @State private var launchError: String?
     @AppStorage(AppNotifications.enabledKey) private var notifyNewRecordings = true
+    @AppStorage(QuizSettings.enabledKey) private var quizEnabled = true
+    @AppStorage(QuizSettings.gradingModelKey) private var gradingModel: ClaudeModel = .defaultGrading
+    @AppStorage(QuizSettings.writingModelKey) private var writingModel: ClaudeModel = .defaultWriting
+    /// The last Claude Code check's result, or nil before one.
+    @State private var claudeCheck: (ok: Bool, message: String)?
+    @State private var checkingClaude = false
 
     var body: some View {
         Form {
@@ -27,6 +34,38 @@ struct SettingsView: View {
             }
             Section("Notifications") {
                 Toggle("Notify about new recordings", isOn: $notifyNewRecordings)
+            }
+            Section("Lecture questions") {
+                Toggle("Pause for questions", isOn: $quizEnabled)
+                Picker("Grading model", selection: $gradingModel) {
+                    ForEach(ClaudeModel.allCases) { model in
+                        Text(model.displayName).tag(model)
+                    }
+                }
+                Picker("Question model", selection: $writingModel) {
+                    ForEach(ClaudeModel.allCases) { model in
+                        Text(model.displayName).tag(model)
+                    }
+                }
+                Text("Uses your Claude Code login. Transcript excerpts and your answers are sent to Anthropic. Questions are written once per lecture; a new grading model applies to the next answer.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    if checkingClaude {
+                        ProgressView().controlSize(.small)
+                    } else if let claudeCheck {
+                        Text(claudeCheck.message).foregroundStyle(claudeCheck.ok ? Color.secondary : Color.red)
+                    }
+                    Spacer()
+                    Button("Check Claude Code") {
+                        checkingClaude = true
+                        Task {
+                            claudeCheck = await ClaudeCodeCheck.run()
+                            checkingClaude = false
+                        }
+                    }
+                    .disabled(checkingClaude)
+                }
             }
             Section("Accounts") {
                 LabeledContent("UMich") {

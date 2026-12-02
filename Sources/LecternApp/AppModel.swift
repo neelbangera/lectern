@@ -2,6 +2,7 @@ import Foundation
 import LecternCore
 import LecternLibrary
 import LecternPlayer
+import LecternQuiz
 import LecternWorker
 import Observation
 import SwiftUI
@@ -10,6 +11,8 @@ import SwiftUI
 struct PlayerContent: Sendable {
     /// The recording's course, whose colour tints the player.
     let courseID: Int
+    /// The standard name or the owner's rename, such as `EECS 484 · Lecture 05 · Joins`.
+    let name: String
     /// Standard name and transcript state, such as `EECS 484 · Lecture 05 · Joins · final transcript`.
     let title: String
     let info: PlaybackInfo
@@ -215,10 +218,62 @@ final class AppModel {
         }
         let memory = PlayerMemory(defaults: defaults, courseID: recording.courseID, recordingID: recordingID)
         return PlayerContent(
-            courseID: recording.courseID,
+            courseID: recording.courseID, name: name,
             title: "\(name) · \(label)", info: info, transcript: transcript,
             transcriptState: recording.transcriptState, memory: memory
         )
+    }
+
+    /// Attaches the lecture quiz to a player opened on a real recording, when Pause for questions is on. A saved quiz for this transcript attaches at once; otherwise the question model writes one while the controls say "Writing questions…". A failure leaves "Questions unavailable: <reason>". Cancelling the calling task (the window's recording changed or it closed) stops the write and attaches nothing.
+    func attachQuiz(to player: PlayerModel, recordingID: Int, content: PlayerContent) async {
+        guard QuizSettings.isEnabled(defaults) else { return }
+        let quizzes = environment.quizzes
+        do {
+            var quiz = await quizzes.cachedQuiz(recordingID: recordingID, transcript: content.transcript)
+            if quiz == nil {
+                guard QuizService.isLongEnough(content.transcript) else {
+                    player.quizStatus = content.transcript.isEmpty
+                        ? "No questions: this recording has no transcript yet."
+                        : "No questions: this recording is too short."
+                    return
+                }
+                player.quizStatus = "Writing questions…"
+                let slideText = await lectureSlideText(recordingID: recordingID, courseID: content.courseID)
+                guard !Task.isCancelled else { return }
+                quiz = try await quizzes.quiz(for: QuizRequest(
+                    recordingID: recordingID,
+                    title: content.name,
+                    transcript: content.transcript,
+                    slideTimes: content.info.slideTimes,
+                    slideText: slideText
+                ))
+            }
+            guard !Task.isCancelled else { return }
+            guard let quiz else {
+                player.quizStatus = nil
+                return
+            }
+            let finished = await quizzes.finishedCheckpoints(in: quiz)
+            guard !Task.isCancelled else { return }
+            player.attachQuiz(QuizSession(quiz: quiz, grader: quizzes.grader, finished: finished, isOn: true) { outcome in
+                Task { await quizzes.record(outcome) }
+            })
+            player.quizStatus = nil
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            player.quizStatus = Self.quizUnavailable(error)
+        }
+    }
+
+    /// The controls' note when questions couldn't be written, with the fixed `ClaudeError` text.
+    static func quizUnavailable(_ error: any Error) -> String {
+        "Questions unavailable: \(UserMessage.text(for: error))"
+    }
+
+    /// The text of the slide deck that goes with a lecture, by the rule publishing uses. Nil for a discussion, without a deck, or when it can't be read.
+    private func lectureSlideText(recordingID: Int, courseID: Int) async -> String? {
+        guard let course = courses.first(where: { $0.id == courseID }) else { return nil }
+        return try? await store.lectureSlideText(recordingID: recordingID, course: course)
     }
 
     /// The recording the player offers after one: the oldest in-progress or unwatched recording of its course that the library shows by default. Nil when none is left.

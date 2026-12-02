@@ -1,5 +1,6 @@
 import Foundation
 import LecternLeccap
+import LecternQuiz
 import LecternWorker
 
 /// The database file and sign-in services for this run. A normal run uses the real library folder; a development run swaps in stubs.
@@ -23,11 +24,18 @@ struct AppEnvironment {
     let background: any BackgroundWork
     /// Whether a command-line tool is installed, for the launch check. Tests pass a fake, so they never touch the Mac's tools.
     let toolLookup: ToolCheck.Lookup
+    /// The lecture quiz: saved questions, writing, grading, and the outcome log.
+    let quizzes: any QuizProviding
 
     /// Lectern's folder in Application Support, where the real library lives.
     static var supportFolder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appending(path: "Lectern", directoryHint: .isDirectory)
+    }
+
+    /// Where lecture quizzes and their outcome log are kept.
+    static var quizFolder: URL {
+        supportFolder.appending(path: "quizzes", directoryHint: .isDirectory)
     }
 
     /// The real environment: the library in Application Support, the real UMich and Google sessions, and the background jobs on them.
@@ -44,7 +52,8 @@ struct AppEnvironment {
             publishing: PipelinePublishEvents(pipeline: background.events),
             services: PipelineServiceEvents(pipeline: background.events),
             background: background,
-            toolLookup: ToolCheck.systemLookup()
+            toolLookup: ToolCheck.systemLookup(),
+            quizzes: QuizService.live(folder: quizFolder, defaults: .standard)
         )
     }
 

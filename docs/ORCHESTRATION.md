@@ -196,6 +196,7 @@ average over mixed ones.
 | ✅ | **T-31 documentation:** folder READMEs, `OVERVIEW.md`, the IMPLEMENTATION_PLAN milestones, `HANDOFF.md`, and the player and Leccap notes now match the code. Not committed when written |
 | ✅ | **T-32 headers from the real fetcher:** `fetch` results carry response headers into `FetchedResponse`; a tool launch and the Okta page fallback return none and use the computed wait. A real 429 or 503 is manual check 5 |
 | ✅ | **T-33 to T-45 usability (2026-11-05):** all built by Haiku workers and merged; 528 tests pass. None checked by eye in the running app. Known gaps: T-44 `/` isn't bound because the library has no filter field, and j/k don't work in the calendar view; T-45's faster time is bare minutes (`75 at 2×`) over an hour; T-41 keeps the window title's "temporary transcript" after a swap; T-43's `pip` symbol, size, and position are unchecked; T-39 makes headphone commands reach Lectern on purpose (see manual check 8); T-38 multi-select Open now opens only the top recording |
+| ✅ | **T-46 lecture quiz (2026-12-01):** built on three branches (`quiz/core`, `quiz/player`, `quiz/app`) and tested with fakes only; 603 tests pass. Nobody has seen the card on screen, and no real lecture has had questions written yet; the owner's checks are in HANDOFF.md, "Lecture quiz" |
 
 ## Dependency waves
 
@@ -760,6 +761,24 @@ Wave E:             T-44 vim keys  ·  T-45 time left at speed
   "38 min left · 19 at 2×", from `PlayerMemory.savedSpeed`.
 - **Done when:** tests for the text at 1× and 2× pass.
 
+### T-46 Lecture quiz · O · done
+- **Branches:** `quiz/core` (`Sources/LecternQuiz/`, `LecternCore/Models/Quiz.swift`,
+  `Tests/LecternQuizTests/`), `quiz/player` (`QuizSession`, `QuizCard`, the
+  `PlayerModel` hooks, Q), and `quiz/app` (Settings, `QuizService`, the player
+  window wiring, docs). Merged as `feature/lecture-quiz`, then `quiz/app`.
+- **Exception to rule 5:** the app may run the local `claude` CLI through
+  `LecternQuiz`, and nowhere else. See IMPLEMENTATION_PLAN.md §1.
+- **Did:** a free-response stop about every 5 minutes at a natural break; Opus
+  writes the questions once per lecture, cached by transcript fingerprint;
+  the grading model from Settings (Sonnet by default) grades each answer, read
+  at grading time; reveal after 2 tries, skip, replay; outcomes logged in
+  `Application Support/Lectern/quizzes/outcomes.jsonl`. The write runs in the
+  player window's load task and stops when the window closes or changes
+  recording. Debug builds give the Dev menu's test lecture sample questions and
+  a word-count grader, with no Claude.
+- **Done when:** `swift build --build-tests`, `swift test --skip-build`, and
+  `tools/build-app.sh debug` pass. The by-eye checks are owed (HANDOFF.md).
+
 ## Manual checks
 
 Done by the owner, with a session at hand to fix what turns up. Not task
@@ -787,3 +806,4 @@ cards.
 8. **Playback stops:** run a debug build until playback stops, and compare the
    reason logged for the rate change (T-30) with what happened. Record the result
    in `PLAYER_NOTES.md`.
+9. **Lecture quiz:** the checks listed in HANDOFF.md, "Lecture quiz" (T-46).

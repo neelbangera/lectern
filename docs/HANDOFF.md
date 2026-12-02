@@ -140,6 +140,8 @@ Card status and each card's known gaps are in
   real pipeline, tested with fakes. The finishing cards T-27 to T-32 are on
   `main`; T-32 makes the real Leccap fetcher pass response headers, so
   `Retry-After` works in the app. A real 429 or 503 is still unchecked.
+- **Lecture quiz:** built and tested with fakes; its by-eye and real-lecture
+  checks are under "Lecture quiz" below.
 - **Manual checks:** the owner's list under "Manual checks" in the same file,
   starting with the window check by eye and the first real run of the §12
   checklist. Item 8 is the playback-stop log check (T-30). The Google re-sign-in
@@ -155,6 +157,47 @@ Card status and each card's known gaps are in
   doesn't help: without an Apple Team ID macOS still keys access by cdhash).
   Set `LECTERN_DEV_HOME` for checks that don't need the real sessions. Real responses can differ from
   the fixtures, so run new parsing on `media/` captures.
+
+## Lecture quiz (2026-12-01)
+
+Built as T-46 on `quiz/core`, `quiz/player`, and `quiz/app`, and tested with
+fakes only. While a lecture plays, Lectern stops about every 5 minutes for a
+free-response question; Claude grades the answer through the owner's Claude
+Code login. It's the one place the app calls Claude, and the docs say what is
+sent (OVERVIEW.md, "Lecture questions"; IMPLEMENTATION_PLAN.md §1).
+
+Decisions:
+
+- **Claude Code CLI, not the API:** it uses the owner's Claude login, needs no
+  key, and runs with no tools, settings, MCP servers, or saved session.
+- **Opus writes once per lecture** and the result is saved, keyed by the
+  transcript's fingerprint. A final transcript replacing a temporary one keeps
+  the questions on screen; the next open rewrites them.
+- **The grading model is the owner's choice** (Sonnet by default), read when
+  each answer is sent, so a change in Settings applies to the next answer.
+- **Writing stops with the window:** it runs in the player window's load
+  task. Nothing runs in the background, so a lecture closed before its
+  questions are ready writes them again next time.
+- **No sandbox concern:** `tools/build-app.sh` signs ad hoc with no
+  entitlements file, so the app isn't sandboxed and can run
+  `/opt/homebrew/bin/claude`.
+
+Not checked yet. Nobody has seen the card on screen. With
+`tools/run-dev.sh` and **Dev > Open Test Lecture** (sample questions every 5
+minutes, a grader that passes eight or more words, no Claude), check:
+
+1. The answer field gets the cursor when the card appears.
+2. ⌘Return checks the answer.
+3. Continue resumes playback after a passed or revealed answer.
+4. Replay This Part goes back to where the question's part starts, and the
+   question comes back when playback reaches it.
+5. Q turns questions off (closing an open one as skipped) and on.
+
+Then in the installed app, on a real lecture over 4 minutes: press **Check
+Claude Code** in Settings, open the lecture, and note how long Opus takes to
+write the questions (the question button says "Writing questions…" until
+then) and whether the stops land at sensible breaks. Answer one question to
+see the grading time with Sonnet.
 
 ## Owner preferences
 

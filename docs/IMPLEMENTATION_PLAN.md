@@ -16,7 +16,20 @@ plan.
 - Never commit media, recording URLs, site keys, cookies, tokens, or
   transcripts to the `lectern` repo (see AGENTS.md). Test fixtures are
   synthetic or scrubbed.
-- No Claude or cloud calls from the app or its scripts.
+- No Claude or cloud calls from the app or its scripts, with one exception:
+  the lecture quiz (decided 2026-12-01), which the owner can turn off in
+  Settings. Only `LecternQuiz` calls Claude, and only through the owner's
+  installed Claude Code CLI with their Claude login (no API key):
+  `claude -p --model <alias> --effort <level> --tools "" --setting-sources ""
+  --strict-mcp-config --no-session-persistence --output-format json
+  --system-prompt <rules> --json-schema <schema>`, with the prompt on stdin,
+  run in an empty folder in Caches so no `CLAUDE.md` is read. So: no tools, no
+  settings, no MCP servers, no saved session, and a reply held to a JSON
+  schema. What's sent: to write questions, the lecture's title, timed
+  transcript, slide-change times, and its slide text when the deck is known;
+  to grade, the question, its key points and model answer, the transcript
+  part it covers, the viewer's earlier tries, and the new answer. Never video,
+  audio, sign-ins, or the library.
 - Third-party Swift dependencies only where they clearly pay off (see §11).
 
 ## 2. Architecture
@@ -43,6 +56,18 @@ plan.
 Modules are Swift package targets under `Sources/`, each with one job and a
 README. `LecternCore` has no I/O and is used by everything. Only `LecternApp`
 knows about SwiftUI.
+
+**`LecternQuiz`** (the lecture quiz, outside the diagram) depends only on
+`LecternCore`, where the shared quiz types live (`Models/Quiz.swift`). It
+runs Claude Code (`ClaudeCodeRunner`), writes a lecture's checkpoints
+(`ClaudeQuizWriter`, Opus by default, high effort, 10 min limit), grades
+answers (`ClaudeQuizGrader`, Sonnet by default, low effort, 90 s limit), and
+keeps quizzes and the outcome log in `Application Support/Lectern/quizzes`
+(`QuizStore`). `LecternPlayer` owns the card and when playback stops
+(`QuizSession`); it sees only the `QuizGrading` protocol. `LecternApp` joins
+them: `QuizService` returns the saved quiz while its transcript fingerprint
+matches, otherwise writes one (once per recording, even with two callers),
+and reads the models from Settings at the moment of each call.
 
 ## 3. Data model (`LecternCore`)
 
@@ -268,7 +293,9 @@ logs/                          no transcript text, no tokens
 - Banners: new course or section needs a choice, sign-in expired, Drive
   re-sign-in needed, push failing.
 - Settings: courses followed, discussion section, slide folder, show hidden,
-  library path, sign-out buttons, "Open lectern-library on GitHub".
+  library path, sign-out buttons, "Open lectern-library on GitHub", and
+  Lecture questions (on or off, grading and question models, Check Claude
+  Code).
 
 ## 11. Dependencies
 

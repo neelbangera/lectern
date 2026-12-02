@@ -65,6 +65,24 @@ actor LibraryStore {
         return DeckTopics.byLecture(try DatabaseSlideDeckStore(database: connect()).decks(inFolder: folder))
     }
 
+    /// The extracted text of a lecture's slide deck: the first deck in the course's folder whose lectures include the recording's standard number, the same rule publishing uses. Nil for a discussion, without a folder or deck, or when the file can't be read.
+    func lectureSlideText(recordingID: Int, course: Course) throws -> String? {
+        guard let folder = course.slideFolderID else { return nil }
+        let database = try connect()
+        let recordings = try database.recordings(courseID: course.id)
+        let named = RecordingNaming.name(
+            courseCode: course.code,
+            term: course.term,
+            recordings: recordings.map { RawRecording(id: $0.id, title: $0.rawTitle, start: $0.start, fileUnder: $0.fileUnder) },
+            timeZone: LibraryListing.timeZone
+        )
+        guard let name = named.first(where: { $0.id == recordingID }), name.kind == .lecture,
+              let number = name.number else { return nil }
+        let decks = try DatabaseSlideDeckStore(database: database).decks(inFolder: folder)
+        guard let deck = decks.first(where: { $0.lectures?.contains(number) == true }) else { return nil }
+        return try? String(contentsOfFile: deck.textPath, encoding: .utf8)
+    }
+
     /// The opened database, for the background work, which shares this connection.
     func openDatabase() throws -> LocalDatabase {
         try connect()

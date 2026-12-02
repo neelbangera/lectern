@@ -18,7 +18,7 @@ struct PlayerUpNext: Sendable {
     let displayName: String
 }
 
-/// The player window for the recording it's given: its playback info from the cache or the product API, and its best transcript. Near the end, it offers the course's next unwatched recording. In a debug build, the Dev menu's window value plays the test lecture in `media/dev/lecture.json`.
+/// The player window for the recording it's given: its playback info from the cache or the product API, its best transcript, and its lecture quiz. Near the end, it offers the course's next unwatched recording. In a debug build, the Dev menu's window value plays the test lecture in `media/dev/lecture.json`.
 struct PlayerPlaceholderView: View {
     @Environment(AppModel.self) private var app
     @Environment(PlayerWindowState.self) private var playerWindow
@@ -103,7 +103,7 @@ struct PlayerPlaceholderView: View {
         playerWindow.recordingID = next.id
     }
 
-    /// Stops the recording showing and loads the one the window names, or the test lecture in a debug build. Each await checks for cancellation, so a recording replaced mid-load never shows.
+    /// Stops the recording showing and loads the one the window names, or the test lecture in a debug build. Each await checks for cancellation, so a recording replaced mid-load never shows. Then it attaches the lecture quiz, writing the questions first when needed; the write ends with this task.
     private func load() async {
         model?.stop()
         model = nil
@@ -120,6 +120,14 @@ struct PlayerPlaceholderView: View {
             do {
                 let lecture = try DevelopmentLecture.load()
                 let model = PlayerModel(title: lecture.title, info: lecture.info, transcript: lecture.transcript)
+                // The development grader and sample questions, so the card shows without Claude.
+                model.attachQuiz(QuizSession(
+                    quiz: DevelopmentQuizGrader.sampleQuiz(recordingID: recordingID, transcript: lecture.transcript),
+                    grader: DevelopmentQuizGrader(),
+                    finished: [],
+                    isOn: true,
+                    record: { _ in }
+                ))
                 self.model = model
                 await DevelopmentPlayerCheck.runIfRequested(model: model)
             } catch {
@@ -132,14 +140,17 @@ struct PlayerPlaceholderView: View {
             let content = try await app.playerContent(recordingID: recordingID)
             guard !Task.isCancelled else { return }
             courseID = content.courseID
-            model = PlayerModel(
+            let model = PlayerModel(
                 title: content.title, info: content.info, transcript: content.transcript,
                 transcriptState: content.transcriptState, memory: content.memory
             )
+            self.model = model
             shownTranscriptState = content.transcriptState
             let next = try? await app.nextRecording(after: recordingID)
             guard !Task.isCancelled else { return }
             upNext = next
+            // Last, because writing questions can take minutes. This task ends with the window's recording, which stops the write.
+            await app.attachQuiz(to: model, recordingID: recordingID, content: content)
         } catch {
             guard !Task.isCancelled else { return }
             problem = UserMessage.text(for: error)

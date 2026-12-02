@@ -1,6 +1,7 @@
 import Foundation
 import LecternLeccap
 import LecternLibrary
+import LecternQuiz
 import LecternSlides
 
 /// The text a banner or form shows for an error. Errors Lectern wrote with fixed text keep it; anything else, such as a system or git error that could carry a path, URL, or token, gets a fixed message instead.
@@ -15,6 +16,8 @@ enum UserMessage {
         case let error as UMichSignInError:
             return error.errorDescription ?? generic
         case let error as GoogleError:
+            return error.errorDescription ?? generic
+        case let error as ClaudeError:
             return error.errorDescription ?? generic
         case let error as LeccapDiscoveryError:
             return text(for: error)
