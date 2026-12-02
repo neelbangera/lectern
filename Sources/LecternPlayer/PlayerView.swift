@@ -33,6 +33,13 @@ public struct PlayerView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.3), value: model.speedNote)
+            .overlay {
+                // The open question, over the video with the video dimmed behind it.
+                if let quiz = model.quiz, let checkpoint = quiz.active {
+                    QuizCard(model: model, session: quiz, checkpoint: checkpoint)
+                        .id(checkpoint.id)
+                }
+            }
             Divider()
             PlayerControls(model: model)
         }
@@ -59,7 +66,7 @@ public struct PlayerView: View {
     /// Hidden: `?` (typed with Shift) shows or hides the key help, unless the viewer is typing a search.
     private var keyHelpKey: some View {
         Button("Keyboard Shortcuts") { showsKeyHelp.toggle() }
-            .keyboardShortcut(model.isTypingSearch ? nil : KeyboardShortcut("?", modifiers: []))
+            .keyboardShortcut(model.isTyping ? nil : KeyboardShortcut("?", modifiers: []))
             .frame(width: 0, height: 0)
             .opacity(0)
             .accessibilityHidden(true)

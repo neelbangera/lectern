@@ -3,7 +3,7 @@ import SwiftUI
 /// Every action the player answers to from the keyboard or the Playback menu.
 public enum PlayerAction: CaseIterable, Hashable, Sendable {
     case playPause, skipBack, skipForward, slower, faster, captions, transcript, search
-    case camera, slides, whiteboard, mute, focus, miniPlayer, keyHelp
+    case camera, slides, whiteboard, mute, focus, miniPlayer, quiz, keyHelp
 }
 
 /// One line of key help: the action, its title in the Playback menu, and its key as shown to the viewer.
@@ -57,6 +57,7 @@ public enum KeyHelp {
         KeyHelpEntry(action: .mute, title: "Mute", keys: "M"),
         KeyHelpEntry(action: .focus, title: "Focus", keys: "F"),
         KeyHelpEntry(action: .miniPlayer, title: "Mini Player", keys: "P"),
+        KeyHelpEntry(action: .quiz, title: "Questions", keys: "Q"),
         KeyHelpEntry(action: .keyHelp, title: "Keyboard Shortcuts", keys: "?"),
     ]
 }
@@ -111,6 +112,7 @@ public struct PlaybackTarget {
         case .mute: model.toggleMute()
         case .focus: model.toggleFocus()
         case .miniPlayer: MiniPlayerWindow.shared.toggle(for: model)
+        case .quiz: model.toggleQuiz()
         case .keyHelp: showsKeyHelp.wrappedValue.toggle()
         }
     }
@@ -118,6 +120,8 @@ public struct PlaybackTarget {
     /// The same conditions the player's controls use to disable themselves.
     private static func isAvailable(_ action: PlayerAction, in model: PlayerModel) -> Bool {
         switch action {
+        case .playPause: !model.isQuestionOpen
+        case .quiz: model.quiz != nil
         case .captions: !model.transcript.isEmpty
         case .transcript: !model.isFocused
         case .camera: panelIsAvailable(.camera, in: model)

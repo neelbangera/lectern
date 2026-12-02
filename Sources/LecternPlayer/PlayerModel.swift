@@ -68,6 +68,17 @@ public final class PlayerModel {
     }
     /// Whether the transcript's search field has the cursor, so single-key shortcuts stay out of the way of typing.
     var isTypingSearch = false
+    /// Whether a question's answer field has the cursor, so single-key shortcuts stay out of the way of typing.
+    var isTypingAnswer = false
+    /// Whether the viewer is typing in a search or an answer. Single-key shortcuts are off while they are.
+    var isTyping: Bool { isTypingSearch || isTypingAnswer }
+    /// The lecture's quiz, once the app attaches one. See `attachQuiz`.
+    public private(set) var quiz: QuizSession?
+    /// A short note about the quiz from the app, such as "Writing questions…", shown in the controls. Nil for none.
+    public var quizStatus: String?
+
+    /// Whether a question is open. Playback can't resume until the question card closes.
+    public var isQuestionOpen: Bool { quiz?.active != nil }
     /// Bumped to open the transcript and put the cursor in its search field.
     private(set) var searchRequest = 0
     /// The panel that focus mode shows alone, or nil when focus mode is off. Focus is never saved, so leaving it restores the layout as it was.
@@ -124,6 +135,11 @@ public final class PlayerModel {
     /// The saved position, until the video is ready and playback has moved there.
     @ObservationIgnored private var resumeAt: Double?
     @ObservationIgnored private var currentWhiteboard: Int?
+    /// The clock at the last playback tick, or nil just after a seek, so only ordinary playback crosses a checkpoint.
+    @ObservationIgnored private var lastTick: Double?
+    /// The latest seek's number and target while it's landing. Ticks during it don't count as playback.
+    @ObservationIgnored private var pendingSeek: (number: Int, target: Double)?
+    @ObservationIgnored private var seekCount = 0
     /// Clears the speed note. A newer change cancels it, so the note stays for a second after the last one.
     @ObservationIgnored private var speedNoteTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
@@ -218,8 +234,9 @@ public final class PlayerModel {
         return focused.frames(in: size, available: [focusedPanel], showsTranscript: false)
     }
 
-    /// Plays or pauses. Playing from the very end starts over.
+    /// Plays or pauses. Playing from the very end starts over. Nothing resumes playback while a question is open.
     public func togglePlaying() {
+        if !isPlaying, isQuestionOpen { return }
         if isPlaying {
             player.pause()
             rememberPosition()
@@ -236,11 +253,18 @@ public final class PlayerModel {
         resumeAt = nil
         let target = max(0, duration > 0 ? min(seconds, duration) : seconds)
         clockChanged(target)
+        // A seek never crosses a checkpoint: ticks count as playback again only once it has landed.
+        lastTick = nil
+        seekCount += 1
+        let number = seekCount
+        pendingSeek = (number, target)
         player.seek(
             to: CMTime(seconds: target, preferredTimescale: 600),
             toleranceBefore: .zero,
             toleranceAfter: .zero
-        )
+        ) { [weak self] _ in
+            Task { @MainActor in self?.seekLanded(number) }
+        }
         publishNowPlaying()
     }
 
@@ -302,6 +326,7 @@ public final class PlayerModel {
         player.pause()
         rememberPosition()
         speedNoteTask?.cancel()
+        quiz?.cancelGrading()
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
         }
@@ -327,7 +352,7 @@ public final class PlayerModel {
     private func observe(_ item: AVPlayerItem) {
         let interval = CMTime(seconds: Self.tick, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            MainActor.assumeIsolated { self?.clockChanged(time.seconds) }
+            MainActor.assumeIsolated { self?.playbackTicked(time.seconds) }
         }
         observations = [
             player.observe(\.timeControlStatus, options: [.initial]) { [weak self] _, _ in
@@ -413,7 +438,67 @@ public final class PlayerModel {
         case .none: nil
         }
         segmentStarts = newTranscript.map(\.start)
+        quiz?.transcript = newTranscript
         clockChanged(currentTime)
+    }
+
+    /// Attaches the lecture's quiz, or removes it with nil. It may come mid-playback, and it replaces any quiz already attached; an open question from that one closes without ending.
+    public func attachQuiz(_ session: QuizSession?) {
+        if let old = quiz, old !== session {
+            old.closeForReplay()
+            old.onEnd = nil
+        }
+        quiz = session
+        session?.transcript = transcript
+        // A question that ends resumes playback where it paused.
+        session?.onEnd = { [weak self] in self?.player.play() }
+    }
+
+    /// Q: turns questions on or off for this lecture. Turning them off closes an open question as skipped.
+    public func toggleQuiz() {
+        quiz?.isOn.toggle()
+    }
+
+    /// Replay This Part: closes the open question without ending it and plays from where its part starts, so it opens again when reached.
+    func replayQuizPart() {
+        guard let quiz, let checkpoint = quiz.active else { return }
+        quiz.closeForReplay()
+        seek(to: checkpoint.coversFrom)
+        player.play()
+    }
+
+    /// One tick of the playback clock. Moves the clock, and pauses for a question when ordinary playback crosses an unfinished checkpoint.
+    func playbackTicked(_ seconds: Double) {
+        guard seconds.isFinite else { return }
+        clockChanged(seconds)
+        if let pendingSeek {
+            // Reaching the target also counts as landed, in case the seek's completion never comes.
+            guard abs(seconds - pendingSeek.target) < 0.5 else {
+                lastTick = nil
+                return
+            }
+            self.pendingSeek = nil
+        }
+        let previous = lastTick
+        lastTick = seconds
+        guard let quiz, quiz.active == nil, let checkpoint = crossedCheckpoint(
+            in: quiz.quiz.checkpoints,
+            from: previous,
+            to: seconds,
+            finished: quiz.finished,
+            isOn: quiz.isOn
+        ) else { return }
+        player.pause()
+        rememberPosition()
+        quiz.open(checkpoint)
+    }
+
+    /// Ends the wait for a seek once AVPlayer reports it done, unless a newer seek replaced it.
+    private func seekLanded(_ number: Int) {
+        if pendingSeek?.number == number {
+            pendingSeek = nil
+            lastTick = nil
+        }
     }
 }
 

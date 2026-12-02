@@ -23,6 +23,7 @@ struct PlayerControls: View {
             )
             .keyboardShortcut(plainKey(.space))
             .frame(width: 24)
+            .disabled(model.isQuestionOpen)
             Button("Forward 10 seconds", systemImage: "goforward.10") { model.skip(by: Self.skip) }
                 .keyboardShortcut(plainKey(.rightArrow))
 
@@ -70,6 +71,7 @@ struct PlayerControls: View {
             Button("Mini Player", systemImage: "pip") { MiniPlayerWindow.shared.toggle(for: model) }
                 .keyboardShortcut(plainKey("p"))
                 .help("Open a small floating player (P)")
+            quizToggle
             // Hidden: only its shortcut is needed, to open the transcript with the cursor in its search field.
             Button("Search Transcript", action: model.requestSearch)
                 .keyboardShortcut("f", modifiers: .command)
@@ -122,9 +124,33 @@ struct PlayerControls: View {
         .help("Caption size, font, color, and position")
     }
 
-    /// A shortcut with no modifier keys, or none while the viewer is typing a search.
+    /// A shortcut with no modifier keys, or none while the viewer is typing a search or an answer.
     private func plainKey(_ key: KeyEquivalent) -> KeyboardShortcut? {
-        model.isTypingSearch ? nil : KeyboardShortcut(key, modifiers: [])
+        model.isTyping ? nil : KeyboardShortcut(key, modifiers: [])
+    }
+
+    /// Questions on or off (Q) once the quiz is attached; before that, a dimmed icon whose tooltip is the app's status, such as "Writing questions…".
+    @ViewBuilder
+    private var quizToggle: some View {
+        if let quiz = model.quiz {
+            Toggle("Questions", systemImage: "questionmark.bubble", isOn: Binding(
+                get: { quiz.isOn },
+                set: { _ in model.toggleQuiz() }
+            ))
+            .toggleStyle(.button)
+            .keyboardShortcut(plainKey("q"))
+            .help(quizHelp(isOn: quiz.isOn))
+        } else if let status = model.quizStatus {
+            Label(status, systemImage: "questionmark.bubble")
+                .foregroundStyle(.tertiary)
+                .help(status)
+        }
+    }
+
+    private func quizHelp(isOn: Bool) -> String {
+        let base = isOn ? "Questions are on: playback pauses for a question every few minutes (Q)" : "Questions are off (Q)"
+        guard let status = model.quizStatus else { return base }
+        return "\(base). \(status)"
     }
 
     /// The speaker's popover: mute and a volume slider.
