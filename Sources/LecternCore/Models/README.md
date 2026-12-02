@@ -15,6 +15,7 @@ Plan: [IMPLEMENTATION_PLAN.md §3](../../../docs/IMPLEMENTATION_PLAN.md).
 | `PlaybackInfo.swift` | `PlaybackInfo` (with `showWhiteboard`, which reads as true when an old cache row lacks it), `SlideTime`, `WhiteboardImage`, `Caption` |
 | `TranscriptSegment.swift` | `TranscriptSegment`, `TranscriptSource` |
 | `SlideDeck.swift` | `SlideDeck` |
+| `Quiz.swift` | `QuizCheckpoint`, `LectureQuiz`, `QuizVerdict`, `QuizFeedback`, `QuizAttempt`, `QuizResult`, `QuizOutcome`, `QuizRequest`, the `QuizWriting` and `QuizGrading` protocols, and `quizExcerpt` |
 
 Tests for these types are in [Tests/LecternCoreTests](../../../Tests/LecternCoreTests/):
 JSON round trips for each type, and `Rect` normalization.

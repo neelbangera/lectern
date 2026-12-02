@@ -25,11 +25,12 @@ let package = Package(
             dependencies: ["LecternCore", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .target(name: "LecternWorker", dependencies: ["LecternCore", "LecternLibrary"]),
+        .target(name: "LecternQuiz", dependencies: ["LecternCore"]),
         .executableTarget(
             name: "LecternApp",
             dependencies: [
                 "LecternCore", "LecternLeccap", "LecternPlayer", "LecternTranscripts",
-                "LecternSlides", "LecternLibrary", "LecternWorker",
+                "LecternSlides", "LecternLibrary", "LecternWorker", "LecternQuiz",
             ]
         ),
         .testTarget(name: "LecternCoreTests", dependencies: ["LecternCore"]),
@@ -38,6 +39,7 @@ let package = Package(
         .testTarget(name: "LecternSlidesTests", dependencies: ["LecternSlides"]),
         .testTarget(name: "LecternLibraryTests", dependencies: ["LecternLibrary"]),
         .testTarget(name: "LecternWorkerTests", dependencies: ["LecternWorker"]),
+        .testTarget(name: "LecternQuizTests", dependencies: ["LecternQuiz", "LecternCore"]),
         .testTarget(
             name: "LecternAppTests",
             dependencies: ["LecternApp", "LecternCore", "LecternLeccap", "LecternLibrary", "LecternSlides", "LecternWorker"]
