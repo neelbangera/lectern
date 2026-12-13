@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Slide sync")
 struct SlideSyncTests {
-    private let folder = "eecs484-slides"
+    private let folder = "demo301-slides"
     private let pdfType = "application/pdf"
     private let slidesType = "application/vnd.google-apps.presentation"
     private let pptxType = "application/vnd.openxmlformats-officedocument.presentationml.presentation"

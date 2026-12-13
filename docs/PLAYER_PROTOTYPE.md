@@ -37,15 +37,15 @@ Prove the core experience works before building the library or ingest:
 
 ## Test lecture
 
-EECS 484 Fall 2026, lecture 01. **Don't commit its URL** (see `AGENTS.md`).
+DEMO 301 Fall 2026, lecture 01. **Don't commit its URL** (see `AGENTS.md`).
 Read it at runtime from an ignored local config, for example
 `~/Documents/lectern/media/dev/lecture.json`:
 
 ```json
 {
-  "title": "EECS 484 · 01 Intro, Almomani",
+  "title": "DEMO 301 · 01 Intro, Example",
   "videoURL": "<S3 URL>",
-  "product": "/Users/neel/Documents/lectern/media/har/product.network-response"
+  "product": "~/Documents/lectern/media/har/product.network-response"
 }
 ```
 

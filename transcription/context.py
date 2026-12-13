@@ -11,7 +11,7 @@ writes ~/Documents/lectern/media/courses/<course>/context/:
   names.txt            capitalized names found in the slides (edit by hand)
   corrections.tsv      created empty if missing; never overwritten
 
-Usage: uv run transcription/context.py eecs484
+Usage: uv run transcription/context.py demo301
 """
 import re, sys
 from collections import Counter, defaultdict
@@ -203,4 +203,4 @@ def main(course):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "eecs484")
+    main(sys.argv[1] if len(sys.argv) > 1 else "demo301")

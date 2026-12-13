@@ -2,7 +2,7 @@ import Foundation
 
 /// The old `lecture-transcripts` folder, read only: which files it holds and their text.
 struct LegacyFolder {
-    /// Folder that holds one folder per course, such as `eecs484`.
+    /// Folder that holds one folder per course, such as `demo301`.
     let root: URL
 
     /// Every regular file under `root`, as a sorted path relative to it. `.git` is left out. Other hidden files are kept, so they can be listed as skipped.
@@ -28,12 +28,12 @@ struct LegacyFolder {
         try String(contentsOf: url(path), encoding: .utf8)
     }
 
-    /// File URL of an old path, such as `eecs484/001.md`.
+    /// File URL of an old path, such as `demo301/001.md`.
     func url(_ path: String) -> URL {
         root.appending(path: path, directoryHint: .notDirectory)
     }
 
-    /// The first part of a path, such as `eecs484` for `eecs484/001.md`.
+    /// The first part of a path, such as `demo301` for `demo301/001.md`.
     static func firstComponent(of path: String) -> String {
         String(path.prefix { $0 != "/" })
     }

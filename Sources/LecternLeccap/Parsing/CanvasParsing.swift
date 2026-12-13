@@ -4,7 +4,7 @@ import Foundation
 public struct CanvasCourse: Sendable, Hashable {
     /// Canvas course id.
     public var id: Int
-    /// Course code as Canvas shows it, such as `EECS 484 FA 2026`.
+    /// Course code as Canvas shows it, such as `DEMO 301 FA 2026`.
     public var code: String
     /// Term name without surrounding spaces, such as `Fall 2026`, or nil when Canvas gives none.
     public var termName: String?

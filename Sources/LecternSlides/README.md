@@ -28,7 +28,7 @@ them into files Lectern and AI chats can use. Plan: IMPLEMENTATION_PLAN.md
 ## Replaces
 
 Meant to replace the daily `drive_sync.py` routine that feeds
-`lecture-transcripts`, once the real sync has run on EECS 484 (manual check 3 in
+`lecture-transcripts`, once the real sync has run on DEMO 301 (manual check 3 in
 `docs/ORCHESTRATION.md`).
 
 ## Setup

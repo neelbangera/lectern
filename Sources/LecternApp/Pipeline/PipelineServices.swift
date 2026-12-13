@@ -62,7 +62,7 @@ struct PipelineFolders: Sendable {
     /// Lectern's support folder, or a development run's folder.
     let root: URL
 
-    /// A recording's compressed audio, such as `audio/eecs484/123.m4a`.
+    /// A recording's compressed audio, such as `audio/demo301/123.m4a`.
     func audio(course: Course, recordingID: Int) -> URL {
         root.appending(path: "audio/\(course.slug)/\(recordingID).m4a")
     }

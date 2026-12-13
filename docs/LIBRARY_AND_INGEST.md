@@ -70,20 +70,20 @@ section, and date, numbered by Lectern.
 
 | Kind | Display name | Subtitle | Library ID |
 | --- | --- | --- | --- |
-| Lecture | `EECS 484 · Lecture 05 · Mapping ER to Relational` | `Tue Sep 15 · Almomani` | `eecs484/fall-2026/lecture/005` |
-| Discussion | `EECS 484 · Discussion 01 · ER Diagrams` | `Fri Sep 11 · Section 012` | `eecs484/fall-2026/discussion/012/01` |
+| Lecture | `DEMO 301 · Lecture 05 · Mapping ER to Relational` | `Tue Sep 15 · Example` | `demo301/fall-2026/lecture/005` |
+| Discussion | `DEMO 301 · Discussion 01 · ER Diagrams` | `Fri Sep 11 · Section 021` | `demo301/fall-2026/discussion/021/01` |
 
 Rules:
 
 - **Kind and section come from `fileUnder`,** never the title. Two formats
-  exist: `Lecture - 001` / `Discussion - 012` (EECS 484), and
-  `EECS 491 011` with no kind word (EECS 491). When the word is missing, use
+  exist: `Lecture - 001` / `Discussion - 021` (DEMO 301), and
+  `DEMO 402 011` with no kind word (DEMO 402). When the word is missing, use
   the section number: 001–009 are lectures, 010 and up are discussions.
 - **Lecture number:** use the title's leading number (`05 …`) when present;
   otherwise number by date order among that course's non-junk lectures.
-  EECS 491's titles are all `Lecture recorded on <date>`, so it relies
+  DEMO 402's titles are all `Lecture recorded on <date>`, so it relies
   entirely on date order. Must agree
-  with the numbering in `~/Documents/lecture-transcripts` (`eecs484/005.md`)
+  with the numbering in `~/Documents/lecture-transcripts` (`demo301/005.md`)
   and the extension's identity rules.
 - **Topic:** the title's text after the number, without the trailing
   instructor name. If the title has no topic (`Lecture recorded on …`), take
@@ -117,7 +117,7 @@ Rules:
   - A course with exactly one recorded section skips the question.
 - Per course, the setting is **Discussion section: [All] / 011 / 012 / …**, filled
   from the sections in the `recordings` JSON, labeled with the usual day and
-  time from their timestamps (for example `012 · Fri 12:30`). EECS 491 has six
+  time from their timestamps (for example `021 · Fri 12:30`). DEMO 402 has six
   discussion sections (011–016, mostly Fridays; two share Fri 12:30), so
   show the section number too.
 - When set, the library shows only that section's discussions; others are

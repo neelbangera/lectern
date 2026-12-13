@@ -45,7 +45,7 @@ struct VocabularyBuilderTests {
     }
 
     @Test func courseCodeComesFromTheFolderSlug() {
-        #expect(VocabularyBuilder.courseCode(forSlug: "eecs484") == "EECS 484")
+        #expect(VocabularyBuilder.courseCode(forSlug: "demo301") == "DEMO 301")
         #expect(VocabularyBuilder.courseCode(forSlug: "test101") == "TEST 101")
     }
 

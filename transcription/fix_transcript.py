@@ -9,14 +9,14 @@
    3+ words repeated 3+ times in a row, or of 1-2 words repeated 5+ times,
    is cut to one copy. Normal repetition ("we try, we try") is kept.
 2. Vocabulary check: near-miss spellings of course terms from the slides
-   are corrected ("MangoDB" -> "MongoDB", "Al-Momani" -> "Almomani"). See
+   are corrected ("MangoDB" -> "MongoDB", "Ex-Ample" -> "Example"). See
    correct() for the guards against over-correcting ordinary words.
 
 Reads   ~/Documents/lecture-transcripts/<course>/timestamped/<NNN>.md (read only)
 Writes  ~/Documents/lectern/media/courses/<course>/transcripts/<NNN>.md
         and <NNN>.changes.txt listing every change.
 
-Usage: uv run transcription/fix_transcript.py eecs484 1
+Usage: uv run transcription/fix_transcript.py demo301 1
        uv run transcription/fix_transcript.py "TEST 101" 1 --input FILE
            --context DIR --out FILE --changes FILE
        (the last form reads and writes any files; the test fixture uses it)

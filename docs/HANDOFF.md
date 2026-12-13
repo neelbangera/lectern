@@ -112,7 +112,7 @@ make Claude/cloud calls from scripts without asking the owner.
 
 - `media/leccap-pages/`: copies of the saved Leccap pages for this lecture.
   `open.html` and `closed.html` are the player page with the transcript open
-  and closed. `EECS 484 - Fall 2026.mhtml` is the course overview page.
+  and closed. `DEMO 301 - Fall 2026.mhtml` is the course overview page.
 - `media/frames/`: frames at 10:00 and 60:00 showing the composite layout.
 
 ## Reusable code in `../lecture-transcripts-extension`

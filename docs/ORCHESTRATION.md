@@ -179,11 +179,11 @@ average over mixed ones.
 | ✅ | **T-15 job queue:** nothing calls `tick` or `runDue` yet. `lastError` stores error text as is, so job bodies must never throw errors containing tokens or URLs |
 | ✅ | **T-19 audio:** HTTP download not yet run on a real URL (T-25); 32 kbps gives 21.3 MB on the benchmark lecture. That lecture's Parakeet output has a 231 s stretch with no words and none in the last 228 s; silence or dropped speech isn't known |
 | ✅ | **T-20a setup steps:** `docs/SETUP.md`; the owner followed them, and the client works. Whether the console names matched wasn't checked |
-| ⏳ | **T-20 Google sign-in:** in the built app on 2026-11-02, the owner signed in, a relaunch kept the sign-in, and `LECTERN_DEV_DRIVE_CHECK=484` listed `Public EECS 484 F26`; its `Lecture` subfolder has 13 decks. Only the 7-day check is open: Google stated a refresh lifetime of 167 hours, but no real expiry has happened. Rerun the check on or after 2026-11-09 and record the result. A real download or export hasn't run (T-21 does), and those paths are tested with fakes. Expiry reaches the app only as `GoogleError.signInNeeded`; T-25 has to turn it into the banner. Lectern never deletes tokens on its own, only on the owner's sign-out. The owner hasn't published the app yet; the steps are in `SETUP.md`, and publishing is what should lift the 7-day limit. The picker lists every folder in the account. The slide folder is the `Lecture` subfolder, not the course folder. Shortcuts in a folder count as unsupported files |
+| ⏳ | **T-20 Google sign-in:** in the built app on 2026-11-02, the owner signed in, a relaunch kept the sign-in, and `LECTERN_DEV_DRIVE_CHECK=301` listed `Public DEMO 301 F26`; its `Lecture` subfolder has 13 decks. Only the 7-day check is open: Google stated a refresh lifetime of 167 hours, but no real expiry has happened. Rerun the check on or after 2026-11-09 and record the result. A real download or export hasn't run (T-21 does), and those paths are tested with fakes. Expiry reaches the app only as `GoogleError.signInNeeded`; T-25 has to turn it into the banner. Lectern never deletes tokens on its own, only on the owner's sign-out. The owner hasn't published the app yet; the steps are in `SETUP.md`, and publishing is what should lift the 7-day limit. The picker lists every folder in the account. The slide folder is the `Lecture` subfolder, not the course folder. Shortcuts in a folder count as unsupported files |
 | ⏳ | **T-23 migration:** planning and a tested write step are done, and the dry run covers 88 items. Not run on real data. The owner chooses in the app, not in chat or config (see the card). The caller must pass the `LecternSlides` extractor. Topics come from slide file names, so they're provisional. Section discussions match recordings by date, but the app caller must pass `recordings`; without them every section discussion shows as unmatched |
-| ✅ | **T-16 UMich session:** in the built app after sign-in, discovery listed EECS 484 (26 recordings) and EECS 491 (63), and a relaunch kept the session with no window. Login cookies are session-only, so they're kept in the Keychain, a decision made during this card. `URLSession` with copied cookies passed (see `LECCAP_NOTES.md`). The check ran through `LECTERN_DEV_SESSION_CHECK`; the Dev menu item itself isn't confirmed to have run. Not run for real: the fallback for an expired Leccap session. A Canvas 401 reports expiry; a tool launch ending on a Canvas sign-in page doesn't |
+| ✅ | **T-16 UMich session:** in the built app after sign-in, discovery listed DEMO 301 (26 recordings) and DEMO 402 (63), and a relaunch kept the session with no window. Login cookies are session-only, so they're kept in the Keychain, a decision made during this card. `URLSession` with copied cookies passed (see `LECCAP_NOTES.md`). The check ran through `LECTERN_DEV_SESSION_CHECK`; the Dev menu item itself isn't confirmed to have run. Not run for real: the fallback for an expired Leccap session. A Canvas 401 reports expiry; a tool launch ending on a Canvas sign-in page doesn't |
 | ⏳ | **T-17 discovery:** first contact ran on the real session through T-16's check, with names read in part; `/leccap/site/<sitekey>` through the WebView, full name checking, and real 429 or 503 handling haven't run. T-25 adds the `LocalDatabase` adapter. Backoff and paging past one page are tested with fakes only. `Retry-After` is read from the real fetcher's headers (T-27, T-32). Deck topics, and recording length aren't done |
-| ⏳ | **T-21 slide sync:** tested with fakes only; the real EECS 484 sync can run now that T-20 lists the folder; pick its `Lecture` subfolder. T-25 adds the store adapter and triggers vocabulary refresh and topic fill-in from `changedDecks`. Real `soffice` not run. A renamed deck's old `.pdf` and `.md` are removed after the new records save; a failed delete is silent. Run one sync per course at a time (one job per kind covers this) |
+| ⏳ | **T-21 slide sync:** tested with fakes only; the real DEMO 301 sync can run now that T-20 lists the folder; pick its `Lecture` subfolder. T-25 adds the store adapter and triggers vocabulary refresh and topic fill-in from `changedDecks`. Real `soffice` not run. A renamed deck's old `.pdf` and `.md` are removed after the new records save; a failed delete is silent. Run one sync per course at a time (one job per kind covers this) |
 | ⏳ | **T-24 app shell:** works with stubs through `tools/run-dev.sh`, checked by a harness that wasn't committed; nobody has confirmed the window by eye. The real library runs through T-25's wiring; the owner's check by eye is open. New-section and publishing-failure banners, library settings, renaming, and `LecternAppTests` are in, tested without a window, and not checked by eye. Settings use UserDefaults, and nothing reads them yet |
 | ✅ | **T-26 polish:** `ToolCheck` runs at launch for `ffmpeg`, `uv`, `git`, and LibreOffice. Session-expired, missing-tool, and failed-job banners and the empty library state are in; `tools/run-dev.sh` still can't show them. The rest moved to T-29 (layout memory) and T-31 (documentation), both done |
 | ⏳ | **T-11 player:** built in `PlayerPlaceholderView` on T-02's models; plays the real lecture from S3 in the debug app, through **Dev > Open Test Lecture**. Waits for the owner's check by eye of dividers, shortcuts, clicks, and sound; the list is in `PLAYER_NOTES.md`, with measurements. Real playback data waits for T-25; until then a debug build plays the test lecture for any recording. Outside the Touch list: `parseProduct` now reads Leccap's string numbers and strips `<br />`, and the player's tests are in `LecternAppTests`, since `LecternPlayer` has no test target. Open: `AVPlayer` reads ahead about 470 MB, and `preferredForwardBufferDuration` doesn't limit it; playback stopped by itself in 3 of 7 runs, probably from headphone commands (unproven). Captions overlay isn't built. The temporary or final label is in (T-30) |
@@ -364,7 +364,7 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   `# title`, `## Transcript`, `[mm:ss]` or `[h:mm:ss]` lines), course
   `README.md` index (table of lectures and discussions with date, topic,
   links), root `README.md`, and relative paths
-  (`fall-2026/eecs484/lectures/05-mapping-er-to-relational.md`). Slugs:
+  (`fall-2026/demo301/lectures/05-mapping-er-to-relational.md`). Slugs:
   lowercase, ASCII, hyphens.
 - **Done when:** golden-file tests (expected outputs written by hand in the
   test target) pass.
@@ -418,7 +418,7 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   with names and section rules → return new recordings. One request at a
   time, polite delays, never call `statsURL`.
 - **Done when:** unit tests with a fake fetcher pass, and a manual run lists
-  real EECS 484 and 491 recordings with correct names.
+  real DEMO 301 and 402 recordings with correct names.
 
 ### T-18 Parakeet helper · H · depends: none
 - **Touch:** `tools/parakeet/`.
@@ -456,7 +456,7 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   (`files.list` by folder, `files.get` metadata, download, export Google
   Slides to PDF).
 - **Done when:** in the built app, the owner signs in and a dev action lists
-  the EECS 484 slide folder. Record whether Google forces re-sign-in after 7
+  the DEMO 301 slide folder. Record whether Google forces re-sign-in after 7
   days.
 - **Connect to:** read the client ID from the ignored config in
   [SETUP.md](SETUP.md). Replace `UnavailableGoogleDriveSession` by implementing
@@ -471,7 +471,7 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   report), extract text (T-12), map names (T-06), store deck records,
   trigger vocabulary refresh and topic fill-in.
 - **Done when:** unit tests with a fake Drive client pass, and a manual sync
-  of EECS 484 produces the same decks as `~/Documents/lecture-transcripts`.
+  of DEMO 301 produces the same decks as `~/Documents/lecture-transcripts`.
 
 ### T-22 Publishing to lectern-library · S · depends: T-13
 - **Touch:** `Sources/LecternLibrary/Publishing/`.
@@ -495,7 +495,7 @@ Each card: **tier**, **depends on**, **touch** (files allowed), **do**,
   approves there. The old repo records no sections, so a single-section choice
   must match old discussions to Leccap recordings by date (needs T-16 and
   T-17); anything unmatched is shown, never dropped.
-- **Done when:** the dry run lists every EECS 484 and 491 item with its new
+- **Done when:** the dry run lists every DEMO 301 and 402 item with its new
   path, and after approval in the app `lectern-library` on GitHub shows both
   courses.
 
@@ -650,7 +650,7 @@ Wave E:             T-44 vim keys  ·  T-45 time left at speed
   the previous snapshot through a pure `arrivals(before:after:) ->
   [Arrival]` (new recording; transcript state became final). The first
   snapshot after launch notifies nothing. Post one `UNUserNotificationCenter`
-  notification per arrival ("New: EECS 484 · Lecture 06", "Final transcript:
+  notification per arrival ("New: DEMO 301 · Lecture 06", "Final transcript:
   …"), asking permission the first time one is sent. Settings gets two
   switches: "Notify about new recordings" (UserDefaults, on by default) and
   "Open at login" (`SMAppService.mainApp`, showing its real status).
@@ -790,7 +790,7 @@ cards.
    data: onboarding, play a real recording, a fresh lecture going temporary →
    final, and a publish to `lectern-library`. This is the first real run of
    T-17 discovery, T-19's HTTP download, and T-22's push.
-3. **Slide sync:** EECS 484's `Lecture` subfolder against
+3. **Slide sync:** DEMO 301's `Lecture` subfolder against
    `~/Documents/lecture-transcripts` (read only), with LibreOffice for any
    `.pptx` (T-21).
 4. **Migration:** the import from Settings, dry run reviewed, then approved

@@ -62,7 +62,7 @@ public enum RecordingNaming {
         }
     }
 
-    /// Library slug for a course code, such as `eecs484` for `EECS 484`.
+    /// Library slug for a course code, such as `demo301` for `DEMO 301`.
     public static func courseSlug(code: String) -> String {
         code.lowercased().filter { $0.isLetter || $0.isNumber }
     }
@@ -107,7 +107,7 @@ public enum RecordingNaming {
         )
     }
 
-    /// Kind and three-digit section from `fileUnder`: `Lecture - 001`, `Discussion - 012`, or `TEST 202 011`.
+    /// Kind and three-digit section from `fileUnder`: `Lecture - 001`, `Discussion - 021`, or `TEST 202 011`.
     ///
     /// A section-only label has no kind word, so 001–009 are lectures and 010 and up are discussions.
     private static func parseFileUnder(

@@ -20,7 +20,7 @@ for now, and no Claude or other cloud calls from scripts.**
      collapses real stutters ("and, and, and" → "and"), and doesn't remove
      break chatter that doesn't repeat.
   2. **Vocabulary check:** corrects near-misses of course terms from the
-     slides ("MangoDB" → "MongoDB", "Rydal Momani" → "Raed Almomani"), with
+     slides ("MangoDB" → "MongoDB", "Psalm Example" → "Sam Example"), with
      guards against changing ordinary words. Vocabulary comes from
      `transcription/context.py`, built from the slide PDFs.
   3. **Hand corrections:** recurring errors go in
@@ -28,9 +28,9 @@ for now, and no Claude or other cloud calls from scripts.**
      applied to every lecture.
 - Output: `media/courses/<course>/transcripts/<NNN>.md` (same `[mm:ss]`
   format) plus `<NNN>.changes.txt` listing every change.
-  Run: `uv run transcription/fix_transcript.py eecs484 1`.
+  Run: `uv run transcription/fix_transcript.py demo301 1`.
 - **Known limits:** errors every source shares ("table" for "tuple", "an order"
-  for "unordered", "ACS 484" for "EECS 484") stay unless added to
+  for "unordered", "DMO 301" for "DEMO 301") stay unless added to
   `corrections.tsv`.
 
 **Before Leccap's transcript arrives (decided): a temporary Parakeet
@@ -66,7 +66,7 @@ not words), or if Leccap proves worse for other lecturers or rooms.
   address. Parakeet v2 was the best and fastest local model (about 40x
   real time, little break-time junk).
 - LLM cleanup: local Gemma 12B was slow and harmful. Claude Haiku sometimes
-  fixed shared errors ("tuple", "EECS 484") but inconsistently between runs,
+  fixed shared errors ("tuple", "DEMO 301") but inconsistently between runs,
   and made some bad edits ("give it a name" → "give it a schema"). Dropped.
 
 Core idea: **store context for each course**, built from the lecture slide
@@ -109,11 +109,11 @@ Lectern.
   number or a range: `002-003-er-model.pdf` covers lectures 2 and 3. There are
   also extra decks like `midterm-review.pdf`. Lecture numbers in transcript
   file names (`001.md`) match these prefixes.
-- Snapshot on 2026-10-31: `eecs484` has transcripts 001–012 and 014, plus 12
-  lecture decks (001 through 015) and 6 discussion decks. `eecs491` also has
+- Snapshot on 2026-10-31: `demo301` has transcripts 001–012 and 014, plus 12
+  lecture decks (001 through 015) and 6 discussion decks. `demo402` also has
   `notes/` and `readings/`, which are useful vocabulary sources too.
 - The Leccap transcripts are the **baseline** for every lecture, not only
-  lecture 01. `eecs484/timestamped/001.md` matches the benchmark's
+  lecture 01. `demo301/timestamped/001.md` matches the benchmark's
   `leccap.txt`.
 
 ## Per-course context store
@@ -130,7 +130,7 @@ source repository's course slugs:
                      only where it is clearly the language), added over time
 ```
 
-Example: `media/courses/eecs484/context/`. Slides are read from
+Example: `media/courses/demo301/context/`. Slides are read from
 `~/Documents/lecture-transcripts/<course>/slides/`, never copied.
 
 Building the glossary from slides:
@@ -171,13 +171,13 @@ Building the glossary from slides:
 
 ## Benchmark
 
-Lecture: EECS 484 Fall 2026, lecture 01 "Intro, Almomani" (83 min). Files are
+Lecture: DEMO 301 Fall 2026, lecture 01 "Intro, Example" (83 min). Files are
 in `~/Documents/lectern/media/benchmark/`:
 
 - `audio.m4a`: the audio track (48 MB).
 - `leccap.txt`: Leccap's transcript (1,472 rows, about 10,200 words).
 - `run.sh`: sets up `.venv` with `mlx-whisper` and runs
-  `whisper-large-v3-turbo` plain, then with a hand-written EECS 484 prompt.
+  `whisper-large-v3-turbo` plain, then with a hand-written DEMO 301 prompt.
   Safe to rerun; skips finished passes. **Neither pass finished yet.**
 - `compare.py`: word counts, agreement between sources, course-term counts,
   and side-by-side windows.

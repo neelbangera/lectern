@@ -16,7 +16,7 @@ the `NamedRecording` results.
 ## Rules
 
 - **Kind and section** come from `fileUnder`: `Lecture - 001`,
-  `Discussion - 012`, or `TEST 202 011` with no kind word (001–009 is a
+  `Discussion - 021`, or `TEST 202 011` with no kind word (001–009 is a
   lecture, 010 and up a discussion). With no usable `fileUnder`, a leading
   `Lecture` or `Discussion` in the title decides, and otherwise it's a lecture.
 - **Junk** when the title contains `DISREGARD`, `Empty Lecture`, or
@@ -27,17 +27,17 @@ the `NamedRecording` results.
   `Discussion 3`). Leccap's placeholder (`Lecture recorded on 9/17/2026`)
   takes the number after the previous one. When some title in the sequence
   has a number, a titled recording without one (`Midterm Review Session`) is
-  an **extra**: no number, no library id, named `EECS 484 · Midterm Review
+  an **extra**: no number, no library id, named `DEMO 301 · Midterm Review
   Session`, and not published, so it can't take a real lecture's number.
   When no title has a number, everything counts up in start order.
 - **Topic:** the title text after the number, minus a trailing
   `, Instructor`; the whole title when it has no number; none for the
   placeholder. Then the deck topic for that lecture number, else `Untitled`.
   Decks only cover lectures.
-- **Names:** `EECS 484 · Lecture 05 · Topic`, and the subtitle
-  `Tue Sep 15 · Almomani` or `Fri Sep 11 · Section 012` in the course's time
-  zone. Library ids are `eecs484/fall-2026/lecture/005` and
-  `eecs484/fall-2026/discussion/012/01`.
+- **Names:** `DEMO 301 · Lecture 05 · Topic`, and the subtitle
+  `Tue Sep 15 · Example` or `Fri Sep 11 · Section 021` in the course's time
+  zone. Library ids are `demo301/fall-2026/lecture/005` and
+  `demo301/fall-2026/discussion/021/01`.
 - **Renames** replace the display name of a recording and nothing else.
 
 ## Not done yet

@@ -14,7 +14,7 @@ public enum LibraryMigration {
 
 /// A course in `lecture-transcripts` and the library course it becomes. `course.discussionChoice` decides which discussions migrate.
 public struct MigrationCourse: Sendable, Hashable {
-    /// Folder in `lecture-transcripts`, such as `eecs484`.
+    /// Folder in `lecture-transcripts`, such as `demo301`.
     public var folder: String
     /// The course as the library names it: code, term, slugs, and discussion choice.
     public var course: Course

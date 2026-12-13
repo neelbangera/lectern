@@ -1,8 +1,8 @@
 # Leccap media notes
 
-Observed on 2026-10-31 from EECS 484 Fall 2026, lecture "01 Intro, Almomani"
+Observed on 2026-10-31 from DEMO 301 Fall 2026, lecture "01 Intro, Example"
 (saved pages, the media file, and live browser research with the Chrome
-DevTools MCP), plus EECS 491's recording list. **The "Leccap API" section below
+DevTools MCP), plus DEMO 402's recording list. **The "Leccap API" section below
 is the authoritative source;** older estimates further down are kept only
 where the API agrees.
 
@@ -52,7 +52,7 @@ where the API agrees.
 - `GET https://umich.instructure.com/api/v1/courses?enrollment_state=active&include[]=term`
   works with the Canvas session cookie (responses start with `while(1);`,
   which must be stripped before parsing JSON). Returns id, `course_code`
-  (`EECS 484 FA 2026`), and term name (`Fall 2026`).
+  (`DEMO 301 FA 2026`), and term name (`Fall 2026`).
 - `GET /api/v1/courses/<id>/tabs` lists course navigation. Leccap is the
   external tool **"Lecture Recordings", tool id `1262`**
   (`/courses/<id>/external_tools/1262`). Courses without recordings (for
@@ -61,7 +61,7 @@ where the API agrees.
   `https://leccap.engin.umich.edu/leccap_api/lti`. Lectern can't sign it
   itself, so it opens the Canvas tab in a WebView, which also signs it in to
   Leccap. The LTI response is the course's site page (below).
-- Neither EECS course has a Canvas Files tab, so slides are not on Canvas.
+- Neither course has a Canvas Files tab, so slides are not on Canvas.
 
 ### Course recording list
 
@@ -69,7 +69,7 @@ where the API agrees.
   embed the full list as JSON in the page:
 
   ```js
-  var recordings = [{"id":535071,"title":"01 Intro, Almomani",
+  var recordings = [{"id":100001,"title":"01 Intro, Example",
     "date":"9/1/2026 • 4:29 PM","timestamp":1788294541,
     "fileUnder":"Lecture - 001","description":"","captions":true,
     "url":"/leccap/player/r/<rk>","topics":[]}, ...];
@@ -77,14 +77,14 @@ where the API agrees.
   ```
 
   `timestamp` is the Unix start time. `url` holds the recording key `rk`.
-- **`fileUnder` formats differ by course.** EECS 484 uses `Lecture - 001` /
-  `Discussion - 012`. EECS 491 uses `EECS 491 001` (lecture) and
-  `EECS 491 011`…`016` (discussions) with no kind word, so the kind must come
+- **`fileUnder` formats differ by course.** DEMO 301 uses `Lecture - 001` /
+  `Discussion - 021`. DEMO 402 uses `DEMO 402 001` (lecture) and
+  `DEMO 402 011`…`016` (discussions) with no kind word, so the kind must come
   from the section number (UMich: 001–009 lectures, 010+ discussions) when
   the word is missing. The site title lists the sections:
-  `EECS 491 001 / 002 / 011 / … / 016 - Fall 2026`.
-- Titles are unreliable: EECS 491's are all `Lecture recorded on <date>`,
-  even for discussions. EECS 484 has junk entries (`DISREGARD -- Empty
+  `DEMO 402 001 / 002 / 011 / … / 016 - Fall 2026`.
+- Titles are unreliable: DEMO 402's are all `Lecture recorded on <date>`,
+  even for discussions. DEMO 301 has junk entries (`DISREGARD -- Empty
   discussion`, `Empty Lecture`, `Empty Discussion`). The `Empty Lecture` on
   10/22 is probably why transcript 013 is missing.
 - Learn the `sitekey` once from Canvas (via the product API's `sitekey`

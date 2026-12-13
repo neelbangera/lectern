@@ -11,9 +11,9 @@ import SwiftUI
 struct PlayerContent: Sendable {
     /// The recording's course, whose colour tints the player.
     let courseID: Int
-    /// The standard name or the owner's rename, such as `EECS 484 · Lecture 05 · Joins`.
+    /// The standard name or the owner's rename, such as `DEMO 301 · Lecture 05 · Joins`.
     let name: String
-    /// Standard name and transcript state, such as `EECS 484 · Lecture 05 · Joins · final transcript`.
+    /// Standard name and transcript state, such as `DEMO 301 · Lecture 05 · Joins · final transcript`.
     let title: String
     let info: PlaybackInfo
     let transcript: [TranscriptSegment]

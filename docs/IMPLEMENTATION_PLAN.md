@@ -72,7 +72,7 @@ and reads the models from Settings at the moment of each call.
 
 ## 3. Data model (`LecternCore`)
 
-- **Course**: Canvas id, code (`EECS 484`), slug (`eecs484`), term (`Fall
+- **Course**: Canvas id, code (`DEMO 301`), slug (`demo301`), term (`Fall
   2026` / `fall-2026`), Leccap `sitekey`, followed flag, chosen discussion
   section (`nil` = all, `"none"` = lectures only, or a three-digit section),
   Drive slide folder id, known sections (with usual weekday and time).
@@ -91,8 +91,8 @@ and reads the models from Settings at the moment of each call.
 Naming rules (pure functions, heavily tested, ported from the extension's
 `identity-derivation.ts`):
 
-1. Kind and section from `fileUnder`: `Lecture - 001` / `Discussion - 012`,
-   or `EECS 491 011` without a kind word, where 001–009 = lecture and 010+ =
+1. Kind and section from `fileUnder`: `Lecture - 001` / `Discussion - 021`,
+   or `DEMO 402 011` without a kind word, where 001–009 = lecture and 010+ =
    discussion.
 2. Junk: titles matching `DISREGARD`, `Empty Lecture`, `Empty Discussion`
    (case-insensitive), or very short duration. Junk takes no number.
@@ -102,9 +102,9 @@ Naming rules (pure functions, heavily tested, ported from the extension's
 4. Topic: title text after the number without the trailing instructor name;
    else the topic of the slide deck covering that number; else "Untitled"
    (renamed automatically when slides arrive).
-5. Display: `EECS 484 · Lecture 05 · Topic`; subtitle `Tue Sep 15 ·
-   Almomani` or `Fri Sep 11 · Section 012`. Library id
-   `eecs484/fall-2026/lecture/005` and `eecs484/fall-2026/discussion/012/01`.
+5. Display: `DEMO 301 · Lecture 05 · Topic`; subtitle `Tue Sep 15 ·
+   Example` or `Fri Sep 11 · Section 021`. Library id
+   `demo301/fall-2026/lecture/005` and `demo301/fall-2026/discussion/021/01`.
 6. Owner renames override the display name and survive refreshes.
 
 ## 4. Leccap and Canvas (`LecternLeccap`)
@@ -338,7 +338,7 @@ parallel in separate T3 Code worktrees.
 | M1 ★ ⏳ | **Player prototype** ([PLAYER_PROTOTYPE.md](PLAYER_PROTOTYPE.md)) from a local config and a saved product response | streams lecture 01 with camera, slides, whiteboard panels and a clickable transcript |
 | M2 ★ ✅ | **Core rules:** models, naming, section and junk rules, with tests | all naming cases from both courses pass |
 | M3 ★ ✅ | **Transcript cleanup in Swift** + vocabulary builder, matching the Python output on lecture 01 | same changes as `fix_transcript.py` |
-| M4 ⏳ | **Leccap session and discovery:** sign-in window, Canvas courses, LTI first contact, site page parsing, product API | the library lists real EECS 484 and 491 recordings with correct names |
+| M4 ⏳ | **Leccap session and discovery:** sign-in window, Canvas courses, LTI first contact, site page parsing, product API | the library lists real DEMO 301 and 402 recordings with correct names |
 | M5 ⏳ | **Local store and worker:** database, job queue, scheduler, onboarding including the section prompt | relaunching keeps state; new recordings get jobs |
 | M6 ⏳ | **Transcripts end to end:** audio fetch, Parakeet helper, temporary → final swap | a fresh recording shows a temporary transcript, then the final one |
 | M7 ★ ⏳ | **Slides:** Google sign-in, folder sync, conversion, text extraction, topic and vocabulary refresh | new slides appear and fill "Untitled" topics |

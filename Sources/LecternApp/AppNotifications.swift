@@ -51,7 +51,7 @@ enum AppNotifications {
         }
     }
 
-    /// The notification's title: `New: EECS 484 · Lecture 06`, or `Final transcript: …` with the same name.
+    /// The notification's title: `New: DEMO 301 · Lecture 06`, or `Final transcript: …` with the same name.
     static func title(for arrival: Arrival) -> String {
         let name = "\(arrival.row.courseCode) · \(LibraryCalendar.shortName(arrival.row))"
         switch arrival.kind {

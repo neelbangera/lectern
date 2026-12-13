@@ -26,7 +26,7 @@ enum LibraryCalendar {
             .mapValues { $0.sorted { $0.start < $1.start } }
     }
 
-    /// A name short enough for a calendar day: `Lecture 16` from `EECS 484 · Lecture 16 · Untitled`. A rename shows whole.
+    /// A name short enough for a calendar day: `Lecture 16` from `DEMO 301 · Lecture 16 · Untitled`. A rename shows whole.
     static func shortName(_ row: LibraryRow) -> String {
         if let rename = row.rename { return rename }
         let parts = row.displayName.components(separatedBy: " · ")

@@ -34,7 +34,7 @@ Organized by term, then course, so later semesters don't collide:
 ```text
 README.md                         generated: terms and courses, links
 fall-2026/
-  eecs484/
+  demo301/
     README.md                     generated: course index, every lecture with
                                   date, topic, and links to transcript and slides
     lectures/
@@ -58,20 +58,20 @@ Each lecture file is self-contained for an AI reader:
 
 ```markdown
 ---
-course: EECS 484
+course: DEMO 301
 term: Fall 2026
 kind: lecture
 number: 5
 topic: Mapping ER to Relational
 date: 2026-09-15
-instructor: Almomani
+instructor: Example
 duration: "1:22:58"
 slides: ../slides/05-er-to-relational.pdf
 slide_text: ../slides/05-er-to-relational.md
 transcript_source: leccap + lectern fixes
 ---
 
-# EECS 484 · Lecture 05 · Mapping ER to Relational
+# DEMO 301 · Lecture 05 · Mapping ER to Relational
 
 ## Transcript
 
@@ -88,7 +88,7 @@ transcript_source: leccap + lectern fixes
 
 - Lectern keeps its library as a local git checkout and commits and pushes
   after changes: a new final transcript, new slides, an edit. Commit messages
-  name what changed (for example `Add EECS 484 lecture 15 transcript`).
+  name what changed (for example `Add DEMO 301 lecture 15 transcript`).
 - Temporary Parakeet transcripts are never pushed. A lecture appears in the
   repo once Leccap's cleaned transcript exists.
 - GitHub access: reuse the extension's approach (a GitHub App with device-flow
@@ -105,8 +105,8 @@ transcript_source: leccap + lectern fixes
 
 ## Migration from `lecture-transcripts`
 
-- Existing content: EECS 484 and EECS 491 transcripts (plain and timestamped),
-  slides, discussion slides, and EECS 491 readings and notes, about 37 MB.
+- Existing content: DEMO 301 and DEMO 402 transcripts (plain and timestamped),
+  slides, discussion slides, and DEMO 402 readings and notes, about 37 MB.
 - Plan: Lectern imports it once into the new repository's layout (renaming
   files to the standard names, merging plain and timestamped transcripts into
   one file with front matter, adding slide text), then `lecture-transcripts`

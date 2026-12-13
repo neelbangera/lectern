@@ -36,5 +36,5 @@ One-time import of `~/Documents/lecture-transcripts` (read only) into the `lecte
 - [MigrationLecternNameTests.swift](../../../../Tests/LecternLibraryTests/MigrationLecternNameTests.swift): matched transcripts take Lectern's number and topic, final ones are left to publishing, hidden ones are skipped.
 - [MigrationSectionMatchTests.swift](../../../../Tests/LecternLibraryTests/MigrationSectionMatchTests.swift): section discussions matched to fake recordings by date: one match, none, two, junk and hidden recordings, other courses, sections, and lectures, the Detroit day, and the summary's reason.
 - [MigrationWriteTests.swift](../../../../Tests/LecternLibraryTests/MigrationWriteTests.swift): the write step in temporary folders only, including refusing to overwrite.
-- [MigrationDryRunTests.swift](../../../../Tests/LecternLibraryTests/MigrationDryRunTests.swift): the real dry run. It runs only with `LECTERN_MIGRATION_DRY_RUN=1` and prints the summary.
+- [MigrationDryRunTests.swift](../../../../Tests/LecternLibraryTests/MigrationDryRunTests.swift): the real dry run. It runs only with `LECTERN_MIGRATION_DRY_RUN=1`, takes the course folders from `LECTERN_MIGRATION_COURSES` (such as `demo301,demo402`), and prints the summary.
 - [MigrationTestData.swift](../../../../Tests/LecternLibraryTests/MigrationTestData.swift): made-up old folders and transcripts.

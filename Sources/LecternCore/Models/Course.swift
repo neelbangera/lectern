@@ -2,9 +2,9 @@
 public struct Course: Codable, Sendable, Hashable {
     /// Canvas course id.
     public var id: Int
-    /// Course code as Canvas shows it, such as `EECS 484`.
+    /// Course code as Canvas shows it, such as `DEMO 301`.
     public var code: String
-    /// Library slug, such as `eecs484`.
+    /// Library slug, such as `demo301`.
     public var slug: String
     /// Term name, such as `Fall 2026`.
     public var term: String

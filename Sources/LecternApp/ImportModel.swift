@@ -34,7 +34,7 @@ final class ImportModel {
         self.app = app
     }
 
-    /// Plans the import for the followed courses, each from the old folder named by its slug, such as `eecs484`. Nothing is written.
+    /// Plans the import for the followed courses, each from the old folder named by its slug, such as `demo301`. Nothing is written.
     func makePlan() async {
         stage = .planning
         do {

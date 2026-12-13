@@ -13,8 +13,8 @@ truth. See `docs/TRANSCRIPTION.md`.
 Run (self-contained `uv` scripts, no venv needed):
 
 ```text
-uv run transcription/context.py eecs484
-uv run transcription/fix_transcript.py eecs484 1
+uv run transcription/context.py demo301
+uv run transcription/fix_transcript.py demo301 1
 uv run transcription/fix_transcript.py "TEST 101" 1 --input FILE --context DIR --out FILE --changes FILE
 ```
 

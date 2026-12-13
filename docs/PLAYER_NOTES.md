@@ -1,7 +1,7 @@
 # Player notes (T-11)
 
 Measured on 2026-11-02 on the owner's Mac (Apple M3, macOS 15.7), over the home
-network, with a debug build and EECS 484 lecture 01. The owner's check by eye
+network, with a debug build and DEMO 301 lecture 01. The owner's check by eye
 is still to come; see [Not yet checked](#not-yet-checked).
 
 ## How to run it

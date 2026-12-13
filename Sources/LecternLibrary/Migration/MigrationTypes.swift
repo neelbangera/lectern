@@ -46,11 +46,11 @@ public enum MigrationStatus: Sendable, Hashable {
 
 /// One old file, or one lecture or discussion built from two, and where it goes in the library.
 public struct MigrationItem: Sendable, Hashable {
-    /// Course code, such as `EECS 484`, or empty for files outside the course folders.
+    /// Course code, such as `DEMO 301`, or empty for files outside the course folders.
     public var course: String
     /// What the item is.
     public var kind: MigrationKind
-    /// Old paths in `lecture-transcripts`, such as `eecs484/001.md`. A transcript lists its plain copy and its timestamped copy.
+    /// Old paths in `lecture-transcripts`, such as `demo301/001.md`. A transcript lists its plain copy and its timestamped copy.
     public var sources: [String]
     /// Path in the library, or nil when the item isn't migrated.
     public var destination: String?
@@ -69,7 +69,7 @@ public struct MigrationItem: Sendable, Hashable {
 
 /// A file that the write step creates in the library.
 public struct MigrationFile: Sendable, Hashable {
-    /// Library path, such as `fall-2026/eecs484/lectures/01-intro.md`.
+    /// Library path, such as `fall-2026/demo301/lectures/01-intro.md`.
     public var path: String
     /// Where the bytes come from.
     public var content: Content

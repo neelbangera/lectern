@@ -14,11 +14,11 @@ public struct NamedRecording: Sendable, Hashable {
     public var topic: String?
     /// Instructor named after the topic in the title, or nil.
     public var instructor: String?
-    /// `EECS 484 · Lecture 05 · Topic`, `EECS 484 · Midterm Review` for an extra, or the owner's rename; nil for junk.
+    /// `DEMO 301 · Lecture 05 · Topic`, `DEMO 301 · Midterm Review` for an extra, or the owner's rename; nil for junk.
     public var displayName: String?
-    /// `Tue Sep 15 · Almomani` for lectures, `Fri Sep 11 · Section 012` for discussions; nil for junk.
+    /// `Tue Sep 15 · Example` for lectures, `Fri Sep 11 · Section 021` for discussions; nil for junk.
     public var subtitle: String?
-    /// Library id such as `eecs484/fall-2026/lecture/005`; nil for junk, extras, or a discussion without a section.
+    /// Library id such as `demo301/fall-2026/lecture/005`; nil for junk, extras, or a discussion without a section.
     public var libraryID: String?
 
     /// Creates a named recording.

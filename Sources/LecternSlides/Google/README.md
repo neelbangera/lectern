@@ -36,7 +36,7 @@ subfolders to standard error, and quits. Run the binary directly, because `open`
 with `--env` and `--stderr` failed to launch it (error -10810):
 
 ```sh
-LECTERN_DEV_DRIVE_CHECK=484 build/Lectern.app/Contents/MacOS/Lectern 2>media/dev/drive-check.log
+LECTERN_DEV_DRIVE_CHECK=301 build/Lectern.app/Contents/MacOS/Lectern 2>media/dev/drive-check.log
 ```
 
 It also prints the saved sign-in's age and the refresh lifetime Google stated.

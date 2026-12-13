@@ -32,7 +32,7 @@ It is for one person (you), on your Mac only.
    your UMich account and approve the Duo push. Lectern never sees or stores
    your password.
 2. **Pick your courses.** Lectern lists your current Canvas courses that have
-   lecture recordings (for example EECS 484 and EECS 491). You check the ones
+   lecture recordings (for example DEMO 301 and DEMO 402). You check the ones
    to follow.
 3. **Pick your discussion section.** For each course with more than one
    recorded discussion section, Lectern asks which one you attend, showing the
@@ -53,8 +53,8 @@ You can change any of these later in Settings.
 - **Library.** Courses on the left. Each course lists its lectures and your
   discussion section's recordings, newest first, with standard names:
 
-  - `EECS 484 · Lecture 05 · Mapping ER to Relational`, Tue Sep 15 · Almomani
-  - `EECS 491 · Discussion 03 · Paxos`, Fri Sep 25 · Section 012
+  - `DEMO 301 · Lecture 05 · Mapping ER to Relational`, Tue Sep 15 · Example
+  - `DEMO 402 · Discussion 03 · Paxos`, Fri Sep 25 · Section 021
 
   Each item shows whether its transcript is temporary or final.
 - **Player.** Pick a lecture and it starts playing right away (streamed, no

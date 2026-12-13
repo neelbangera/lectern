@@ -167,7 +167,7 @@ func selectRecapPages(in doc: PDFDocument, mode: Mode) -> [Int] {
 func lectureTitle(fileName: String, doc: PDFDocument) -> String {
     let base = (fileName as NSString).deletingPathExtension
     let coverLines = nonEmptyLines(doc.page(at: 0)?.string ?? "")
-    // Typical cover: ["EECS 491 Lecture 07", "Logical Clocks", ...]
+    // Typical cover: ["DEMO 402 Lecture 07", "Logical Clocks", ...]
     if coverLines.count >= 2 {
         let subtitle = coverLines[1]
         if subtitle.count <= 90, !subtitle.lowercased().contains("university of michigan") {

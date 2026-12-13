@@ -28,7 +28,7 @@ media/            local test media and captures (git-ignored)
 Slide navigation and the VLC export are not built yet.
 
 - **Library.** Lectures organized by course and term (for example
-  `eecs484/fall-2026/001`).
+  `demo301/fall-2026/001`).
 - **Player.** Leccap records the camera and slides into one tiled video, plus
   a separate whiteboard image sequence. Lectern streams the video, crops it
   into camera and slides panels, adds the whiteboard panel, and lets you resize

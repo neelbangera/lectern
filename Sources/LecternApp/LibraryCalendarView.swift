@@ -118,7 +118,7 @@ struct LibraryCalendarView<Menu: View>: View {
         .contextMenu { menu(row) }
     }
 
-    /// `484` from `EECS 484`, to name the course in a small space.
+    /// `301` from `DEMO 301`, to name the course in a small space.
     private func courseNumber(_ row: LibraryRow) -> String {
         row.courseCode.split(separator: " ").last.map(String.init) ?? row.courseCode
     }

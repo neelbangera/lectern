@@ -65,7 +65,7 @@ public struct VocabularyBuilder {
         return Vocabulary(glossary: glossary.map(surfaces.display), lectures: lectures, names: names)
     }
 
-    /// The course code for a folder slug, e.g. "eecs484" becomes "EECS 484".
+    /// The course code for a folder slug, e.g. "demo301" becomes "DEMO 301".
     public static func courseCode(forSlug slug: String) -> String {
         slug.replacing(#/([a-z]+)(\d+)/#) { "\($0.output.1) \($0.output.2)" }.uppercased()
     }

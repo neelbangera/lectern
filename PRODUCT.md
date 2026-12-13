@@ -23,7 +23,7 @@ Replace opening Leccap in a browser. Courses and lectures are already there with
 
 ## Positioning
 
-A player built for lecture recordings, not general video: Leccap's single frame is split into resizable panels on one clock, transcripts are cleaned with each course's own slide vocabulary, and every recording gets a standard name (`EECS 484 · Lecture 05 · Mapping ER to Relational`). Everything runs locally; no AI or cloud service is used by the app.
+A player built for lecture recordings, not general video: Leccap's single frame is split into resizable panels on one clock, transcripts are cleaned with each course's own slide vocabulary, and every recording gets a standard name (`DEMO 301 · Lecture 05 · Mapping ER to Relational`). Everything runs locally; no AI or cloud service is used by the app.
 
 ## Operating Context
 

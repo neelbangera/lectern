@@ -348,7 +348,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Compile a chapter-marked supercut MP4 of lecture recap segments."
     )
-    parser.add_argument("--course", required=True, help="Course slug in Lectern DB (e.g. eecs491)")
+    parser.add_argument("--course", required=True, help="Course slug in Lectern DB (e.g. demo402)")
     parser.add_argument("--out", required=True, help="Output MP4 path")
     parser.add_argument("--db", default=str(DEFAULT_DB), help="Path to lectern.sqlite")
     parser.add_argument(

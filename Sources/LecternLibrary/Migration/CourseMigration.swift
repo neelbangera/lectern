@@ -249,13 +249,13 @@ struct TranscriptPair {
 
 /// A slide deck in the old folder, with the library paths it moves to.
 struct SlideDeck {
-    /// Full old path, such as `eecs484/slides/005-graph-walks.pdf`.
+    /// Full old path, such as `demo301/slides/005-graph-walks.pdf`.
     let source: String
     /// The parsed file name.
     let name: LegacySlideName
     /// Whether the deck is in the discussions folder.
     let isDiscussion: Bool
-    /// Library path of the PDF, such as `fall-2026/eecs484/slides/05-graph-walks.pdf`.
+    /// Library path of the PDF, such as `fall-2026/demo301/slides/05-graph-walks.pdf`.
     let destination: String
     /// Library path of the extracted text, next to the PDF.
     let textDestination: String

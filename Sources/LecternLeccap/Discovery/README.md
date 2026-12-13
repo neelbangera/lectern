@@ -73,7 +73,7 @@ database adapter lives outside it.
 ## Not done yet
 
 - A real later pass, which fetches `/leccap/site/<sitekey>` through the WebView.
-  The first-contact pass ran on the real session on 2026-11-02 (EECS 484 and
+  The first-contact pass ran on the real session on 2026-11-02 (DEMO 301 and
   491; see the T-17 status in `docs/ORCHESTRATION.md`).
 - Recording length. The site page has none, and the product call's length isn't
   read here.
