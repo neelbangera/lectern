@@ -26,7 +26,7 @@ public enum GoogleError: LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .notConfigured: "This build has no Google client ID. See docs/SETUP.md."
+        case .notConfigured: "Google Drive sign-in isn't configured yet. Add a Google OAuth client ID in Settings (see docs/SETUP.md)."
         case .cancelled: "Google sign-in was cancelled."
         case .readOnlyAccessNotGranted: "Google sign-in finished without read-only Drive access."
         case .signInNeeded: "Drive re-sign-in needed."

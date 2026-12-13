@@ -1,123 +1,195 @@
 # Lectern
 
-A personal macOS app for rewatching University of Michigan lecture
-recordings. Lectern streams lectures from Leccap into its own player with
-resizable camera, slides, and whiteboard panels, with cleaner transcripts than
-Leccap's built-in captions.
+A native macOS app for watching University of Michigan lecture recordings from
+Leccap. Lectern finds your courses from Canvas, streams Leccap recordings into
+resizable camera, slides, and whiteboard panels, and builds cleaner transcripts
+locally on your Mac.
 
-> Status: the app is built, with sign-in, the library, the player, and the
-> background pipeline in place. The pipeline is tested with fakes; the first
-> real run on lectures is the owner's (see [docs/HANDOFF.md](docs/HANDOFF.md)).
-> Read [docs/OVERVIEW.md](docs/OVERVIEW.md) (what it does) and
-> [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) (how it's built).
+## Install
 
-## Project structure
+### Option 1: Download from GitHub Releases
 
-```text
-Sources/          Swift package targets (app, core, Leccap, player, worker,
-                  transcripts, slides, library); each folder has a README
-Tests/            unit tests per target and synthetic fixtures
-tools/            build script and the Parakeet helper
-transcription/    Python reference for the transcript fixes
-docs/             overview, implementation plan, research, briefs
-media/            local test media and captures (git-ignored)
+1. Download the latest `Lectern-<version>-macos-arm64.dmg` from
+   [GitHub Releases](https://github.com/neelbangera/lectern/releases).
+2. Open the `.dmg` and drag **Lectern** into **Applications**.
+3. Because releases are currently ad-hoc signed (not Apple-notarized), clear the
+   macOS quarantine attribute once in Terminal before opening:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Lectern.app
+   ```
+4. Install the required command-line tools:
+   ```sh
+   brew install ffmpeg uv
+   ```
+5. Open **Lectern** from Applications.
+
+### Option 2: Install from source (one command)
+
+Requires Xcode Command Line Tools (`xcode-select --install`). The first build
+compiles GRDB and takes a few minutes.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/neelbangera/lectern/main/install.sh | zsh
 ```
+
+Or from a local clone:
+
+```sh
+git clone https://github.com/neelbangera/lectern.git
+cd lectern
+./install.sh
+```
+
+`install.sh` checks macOS 15+, installs missing `ffmpeg` and `uv` via Homebrew
+when available, compiles a clean release `Lectern.app`, and installs it to
+`/Applications/Lectern.app` (falling back to `~/Applications/Lectern.app` if
+`/Applications` is not writable). Pass `--sign-local` to create a local
+self-signed certificate so macOS keeps keychain approvals across rebuilds.
+
+## Requirements
+
+- **macOS 15.0 (Sequoia) or newer**
+- **Apple Silicon** (M1/M2/M3/M4) recommended — playback and Leccap transcripts
+  work on Intel Macs, while local temporary transcription (`parakeet-mlx`)
+  requires Apple Silicon
+- **Command-line tools:** `ffmpeg`, `uv`, and `git`
+- **Optional:**
+  - **LibreOffice** (`brew install --cask libreoffice`) to convert `.pptx` slide
+    decks to PDF
+  - **Claude Code** (`claude`, signed in with your Claude account) for
+    in-player lecture questions (can be turned off in Settings)
+  - **Google OAuth Client ID** if you want Lectern to sync course slide folders
+    from Google Drive (see [docs/SETUP.md](docs/SETUP.md))
+
+## First launch
+
+1. **Sign in to UMich.** Lectern can borrow your existing UMich Canvas session
+   from your browser (Chrome, Brave, Arc, Edge, Vivaldi, Opera, Chromium, or
+   Firefox), open your Chromium browser to sign in, or use its built-in UMich
+   sign-in window. Lectern never sees or stores your password.
+2. **Choose courses and discussion sections.** Pick which Canvas courses to
+   follow and which discussion section you attend (or All / None).
+3. **Google Drive slides (optional).** Click **Skip for Now** during onboarding
+   to start watching lectures right away, or set up read-only Google Drive sync
+   later in **Settings → Accounts** ([docs/SETUP.md](docs/SETUP.md)).
+4. **Private GitHub library mirror (optional).** Point **Settings → Library** at
+   your own private git repository checkout (for example
+   `~/Documents/lectern-library`) to mirror final transcripts and slides for AI
+   study chats.
 
 ## Features
 
-Slide navigation and the VLC export are not built yet.
+- **Automatic discovery & clean names.** Finds courses from Canvas and new
+  recordings from Leccap automatically. Names lectures consistently
+  (`DEMO 301 · Lecture 05 · Topic`), groups by week with a calendar view, hides
+  empty/junk recordings, tracks watch progress and time remaining at your
+  playback speed, and keeps manual renames.
+- **Multi-panel native player.** Streams Leccap's composite MP4 (with a local
+  6 GB LRU video cache for instant seeking at any speed), crops camera and
+  slides into resizable, hideable, swappable panels alongside the time-synced
+  whiteboard image series, and adds captions, Focus mode, and a Mini Player.
+  Remembers panel layout per course and playback position per lecture.
+- **Local transcript cleanup & instant temporary transcripts.** Cleans Leccap
+  captions on your Mac by removing repeat loops, fixing course terminology from
+  slide vocabulary, and applying per-course `corrections.tsv` rules. While
+  Leccap's captions are still processing after class, Lectern makes a local
+  temporary transcript with NVIDIA Parakeet (`parakeet-mlx`) and replaces it
+  once Leccap's final captions arrive.
+- **In-player lecture questions (optional).** Pauses roughly every 5 minutes at
+  a natural break for a free-response check graded via your local Claude Code
+  CLI, with configurable writing/grading models and thinking effort in
+  **Settings → Lecture questions**. Press `Q` or disable in Settings to turn
+  questions off.
 
-- **Library.** Lectures organized by course and term (for example
-  `demo301/fall-2026/001`).
-- **Player.** Leccap records the camera and slides into one tiled video, plus
-  a separate whiteboard image sequence. Lectern streams the video, crops it
-  into camera and slides panels, adds the whiteboard panel, and lets you resize
-  and rearrange them. All panels stay in sync.
-- **Slide navigation.** Chapters and a clickable slide strip, from the slide
-  PDFs matched to the video.
-- **Transcripts.** Leccap's transcript, cleaned up for free on your Mac:
-  repeated loops removed and course terms corrected using vocabulary from the
-  slide PDFs (see [docs/TRANSCRIPTION.md](docs/TRANSCRIPTION.md)). Leccap posts
-  it a few hours after the lecture; until then Lectern shows a temporary
-  transcript made locally with Parakeet. Clicking a transcript line jumps to
-  that moment.
-- **Export for VLC.** A `.mkv` with embedded subtitles and slide chapters for
-  watching in VLC or IINA.
+## Keyboard shortcuts
 
-## Storage plan
+Press `?` in the player anytime to view the in-app shortcut overlay.
 
-- **Video: streamed, not stored.** Lectern plays the Leccap MP4 straight from
-  its S3 URL. The file is fast-start, so playback and seeking begin at once.
-  Optionally, a lecture or whole course can be downloaded for offline use or
-  safekeeping.
-- **Audio: kept.** Lectern downloads each lecture's audio track once,
-  compresses it to speech quality (about 21 MB per lecture at 32 kbps, on the
-  benchmark lecture), and keeps it.
-  That keeps the lecture even if UMich removes or locks the video, and allows
-  local transcription later if it's ever needed.
-- **Transcripts and metadata: kept.** Text with timestamps, a few hundred KB
-  per lecture.
-- Everything lives locally, at a few GB per semester. The text and slides
-  (not audio or video) are also mirrored to a private GitHub repository, `lectern-library`, so AI
-  chats can use them as context (see [docs/COURSE_REPO.md](docs/COURSE_REPO.md)).
+| Scope | Key | Action |
+| --- | --- | --- |
+| Player | `Space`, `←` / `→` | Play/pause, skip ±10 seconds |
+| Player | `<` / `>` | Slower / faster playback speed (up to 2×) |
+| Player | `1` / `2` / `3` | Toggle Camera, Slides, Whiteboard panels |
+| Player | `C`, `T`, `⌘F` | Toggle captions, toggle transcript, search transcript |
+| Player | `F`, `⇧F`, `P`, `M` | Full screen, Focus mode, Mini Player, Mute |
+| Player | `Q`, `?` | Toggle lecture questions, show keyboard shortcuts |
+| Library | `J` / `K`, `G` / `⇧G` | Move down/up, jump to first/last recording |
+| Library | `Return`, `X` | Play selected recording, toggle watched/unwatched |
+| Transcript | `J` / `K`, `Return` | Move down/up a line, seek to highlighted line |
 
-## How lectures get in
-
-You never open Leccap. Lectern signs in once (UMich Okta and Duo, inside the
-app), finds your courses on Canvas, checks them for new recordings, and handles
-the rest:
+## How it works
 
 ```text
-Lectern (signed in to Leccap)
-  -> Canvas: your courses and their Lecture Recordings (Leccap) links
-  -> Leccap course pages: new recordings, section, date
-  -> Leccap product API: MP4, layout, slide times, whiteboard, captions
-  -> background worker: keeps compressed audio, makes a temporary Parakeet
-     transcript, then swaps in Leccap's cleaned transcript when it's ready
-  -> library with standard names (video streamed from S3)
+Lectern (UMich session via browser or built-in sign-in)
+  -> Canvas: active courses with Lecture Recordings (Leccap)
+  -> Leccap course pages: recordings, dates, sections, junk filtering
+  -> Leccap product API: MP4 URL, camera/slides crop rects, whiteboard, captions
+  -> Background worker:
+       - extracts compressed speech audio (ffmpeg)
+       - writes temporary local transcript (Parakeet via uv)
+       - swaps in cleaned Leccap transcript once ready
+       - optionally syncs course slides (Google Drive) & mirrors final text to your private git repo
 ```
 
-Details, including naming rules and the favorite-discussion-section setting,
-are in [docs/LIBRARY_AND_INGEST.md](docs/LIBRARY_AND_INGEST.md). The
-[lecture-transcripts-extension](../lecture-transcripts-extension) is no longer
-needed for ingest; its Leccap parsing logic is ported to Swift
-(`Sources/LecternLeccap/Parsing/`). See
-[docs/LECCAP_NOTES.md](docs/LECCAP_NOTES.md) for what is known about Leccap.
+## Privacy and data isolation
 
-## Build order
+All personal data, sign-in sessions, and course material stay on your Mac and
+completely outside this repository. Nothing personal is committed to git or
+embedded into release builds.
 
-1. **Transcription benchmark.** Compare free transcription engines against
-   Leccap's transcripts ([docs/TRANSCRIPTION.md](docs/TRANSCRIPTION.md)).
-2. **Player prototype.** Built into the app: streams a lecture, crops the views
-   into resizable panels, and shows a clickable transcript
-   ([docs/PLAYER_PROTOTYPE.md](docs/PLAYER_PROTOTYPE.md)). The owner's check by
-   eye is open.
-3. **Leccap ingest.** Built: in-app sign-in, course discovery, standard naming,
-   and discussion section filter ([docs/LIBRARY_AND_INGEST.md](docs/LIBRARY_AND_INGEST.md)).
-   The first real run is open.
-4. **Transcript cleanup and library.** Built: audio download and compression,
-   the free transcript fixes, and the course library. The first real run is open.
-5. **VLC export and offline downloads.** Not started.
+| Data | Location on your Mac |
+| --- | --- |
+| Library database, transcripts, audio, slides, vocabulary | `~/Library/Application Support/Lectern/` |
+| Sign-in cookies & Google tokens (mode `0600`) | `~/Library/Application Support/Lectern/credentials/` |
+| Optional Google OAuth client ID (mode `0600`) | `~/Library/Application Support/Lectern/config/google-oauth.json` |
+| Lecture quizzes & outcome logs | `~/Library/Application Support/Lectern/quizzes/` |
+| Temporary video cache (LRU, capped at 6 GB) | `~/Library/Caches/Lectern/videos/` |
+| App preferences & playback positions | `~/Library/Preferences/com.neelbangera.lectern.plist` |
+| Optional mirrored course library | Any private local git repo you choose in Settings |
 
-## Decided
+Release artifacts built by `tools/package-release.sh` and GitHub Actions are
+automatically audited to confirm they contain no local config, credentials, or
+machine paths.
 
-- **App framework:** Swift/SwiftUI, macOS only.
-- **Transcription:** Leccap's own transcript plus free local fixes (repeat
-  filter and slide-vocabulary check). Until Leccap's arrives, a temporary
-  local Parakeet transcript is shown (see docs/TRANSCRIPTION.md).
-- **Discussion section:** asked at first launch, changeable in Settings.
-- **Never open Leccap:** Lectern signs in and finds recordings itself.
-- **Storage:** video streamed from Leccap; audio kept locally with no backup
-  (disposable); transcripts and slides mirrored to `lectern-library`.
-- **Slides:** Google Drive sign-in inside Lectern (read-only).
-- **Not planned:** notes, summaries, flashcards, in-app search (AI chats over
-  `lectern-library` cover search).
+## Troubleshooting & uninstall
 
-## Reuse from lecture-transcripts-extension
+- **"Apple could not verify Lectern" / Gatekeeper warning:** Run
+  `xattr -dr com.apple.quarantine /Applications/Lectern.app` once after
+  downloading a `.dmg` release.
+- **"A tool Lectern needs is missing" banner:** Run `brew install ffmpeg uv`
+  (and ensure Xcode Command Line Tools are installed for `git`), then restart
+  Lectern.
+- **Browser keychain prompt during UMich sign-in:** When borrowing cookies from
+  Chrome/Arc/Edge, macOS asks once to allow reading the browser's Safe Storage
+  key. Click **Always Allow**, or use **Sign In Here Instead** to sign in inside
+  Lectern's own window.
+- **Uninstall:** Delete `/Applications/Lectern.app`. To also remove all local
+  data, cached videos, and saved sign-ins:
+  ```sh
+  rm -rf ~/Library/Application\ Support/Lectern ~/Library/Caches/Lectern
+  defaults delete com.neelbangera.lectern
+  ```
 
-- Leccap parsing: `leccap-parser.ts`, `identity-derivation.ts`,
-  `course-config.ts`, and the real-page test fixtures.
-- Uploader plumbing: durable SQLite queue, retry, hash dedupe, Keychain
-  storage, sanitized logging, native messaging host.
-- Slides and Leccap transcripts in `~/Documents/lecture-transcripts` (read
-  only).
+## Development
+
+```sh
+swift build --build-tests && swift test --skip-build   # run unit tests (Swift Testing)
+tools/run-dev.sh                                       # debug app with isolated fake data
+tools/build-app.sh release --install                   # build and install to /Applications
+tools/package-release.sh 0.1.0                         # build clean .dmg and .zip in dist/
+```
+
+### Project structure
+
+```text
+Sources/          Swift package targets (app, core, Leccap, player, worker,
+                  transcripts, slides, library, quiz); each folder has a README
+Tests/            unit tests per target and synthetic fixtures
+tools/            build, release packaging, signing, and Parakeet helper scripts
+transcription/    Python reference for the transcript fixes
+docs/             product overview, implementation plan, setup guide
+install.sh        one-command user installer for macOS 15+
+```
+
+See [docs/OVERVIEW.md](docs/OVERVIEW.md) for product behavior and
+[docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for architecture.

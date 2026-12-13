@@ -47,8 +47,27 @@ struct BrowserCookieSource: Sendable {
         BrowserCookieSource(name: "Firefox", bundleID: "org.mozilla.firefox", folder: "Firefox", engine: .firefox),
     ]
 
-    /// Brave, where sign-in is sent when no browser has a sign-in to borrow.
+    /// Brave, fallback Chromium browser when the default browser isn't Chromium.
     static let brave = all.first { $0.bundleID == "com.brave.Browser" }!
+
+    /// Whether this browser stores cookies in a Chromium SQLite database that Lectern can watch for a fresh sign-in.
+    var isChromium: Bool {
+        if case .chromium = engine { return true }
+        return false
+    }
+
+    /// Picks the best installed Chromium browser to open for UMich sign-in: the user's default browser if it's a supported Chromium browser, otherwise Brave if installed. Returns nil when none applies (so Lectern uses its built-in sign-in window).
+    static func preferredSignInBrowser(
+        defaultBrowserID: String?,
+        isInstalled: (String) -> Bool
+    ) -> BrowserCookieSource? {
+        if let defaultBrowserID,
+           let match = all.first(where: { $0.bundleID == defaultBrowserID && $0.isChromium }),
+           isInstalled(match.bundleID) {
+            return match
+        }
+        return isInstalled(brave.bundleID) ? brave : nil
+    }
 
     private static func chromium(_ name: String, _ bundleID: String, _ folder: String, service: String, account: String) -> Self {
         BrowserCookieSource(name: name, bundleID: bundleID, folder: folder, engine: .chromium(keychainService: service, keychainAccount: account))

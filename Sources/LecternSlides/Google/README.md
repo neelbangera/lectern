@@ -8,14 +8,15 @@ Google sign-in and the read-only Drive client. Setup and scope choice:
 | [GoogleOAuth.swift](GoogleOAuth.swift) | `GoogleError`, `GoogleOAuthClient` (URLs and token requests), PKCE, redirect parsing, token types |
 | [GoogleAuthorizer.swift](GoogleAuthorizer.swift) | `GoogleAuthorizer` actor (sign-in, refresh, sign-out) and the protocols it takes: `GoogleTransport`, `GoogleTokenStore`, `GoogleWebSignIn` |
 | [GoogleDriveClient.swift](GoogleDriveClient.swift) | `GoogleDriveClient`, which implements `DriveClient` and adds `folders()` and `metadata(fileID:)` |
-| [GoogleSystemServices.swift](GoogleSystemServices.swift) | The real services: token file (`GoogleTokenFile`), `URLSession` transport, `ASWebAuthenticationSession` sign-in |
+| [GoogleSystemServices.swift](GoogleSystemServices.swift) | The real services: token file (`GoogleTokenFile`), runtime client ID config (`GoogleClientConfigFile`), `URLSession` transport, `ASWebAuthenticationSession` sign-in |
 
 ## Rules
 
-- **Client ID:** `tools/build-app.sh` reads the ignored config at its absolute
-  path and writes the ID and redirect scheme into the built app's Info.plist.
-  The app reads it from there, so it never needs access to `~/Documents`. A
-  build with no config runs, and sign-in reports `notConfigured`.
+- **Client ID:** Loaded from `Info.plist` (`GoogleClientID`) if bundled, or at
+  runtime from `~/Library/Application Support/Lectern/config/google-oauth.json`
+  (editable directly in Settings → Accounts). Clean release builds omit
+  `GoogleClientID` from `Info.plist` so no personal OAuth config is ever
+  distributed. With no client ID configured, sign-in reports `notConfigured`.
 - **Errors:** `GoogleError` never carries a token, URL, or client ID, because
   job errors are stored and shown. Google's error codes pass through
   `shortGoogleCode` first.

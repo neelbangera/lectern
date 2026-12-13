@@ -11,16 +11,35 @@ media/
 *.vtt
 *.har
 
-# Tooling
+# Local credentials, databases, and signing material (never commit)
+credentials/
+google-oauth.json
+*.p12
+*.pem
+*.key
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Tooling and build outputs
 .build/
 .swiftpm/
 *.app
+*.dmg
+*.zip
 .DS_Store
 .venv/
 node_modules/
 dist/
 build/
 .env
+
+# Local editor and agent configuration
+.claude/settings.local.json
+.claude/hooks/
+.claude/worktrees/
+.codex/
+.cursor/
 
 # Design mockups (may show real course and lecture titles)
 .impeccable/mocks/

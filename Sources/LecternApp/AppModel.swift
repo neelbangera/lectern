@@ -41,6 +41,7 @@ final class AppModel {
     private(set) var courses: [Course] = []
     private(set) var umichSignedIn: Bool
     private(set) var googleSignedIn: Bool
+    private(set) var googleConfigured: Bool
     /// The message from the last failed action, until the owner dismisses it.
     private(set) var failure: String?
     /// Whether the last publish failed. The next successful publish clears it.
@@ -72,18 +73,23 @@ final class AppModel {
     /// Where the offered record is saved.
     private let defaults: UserDefaults
 
-    init(environment: AppEnvironment, defaults: UserDefaults = .standard) {
+    init(
+        environment: AppEnvironment,
+        defaults: UserDefaults = .standard,
+        hasLegacyImportSource: Bool = FileManager.default.fileExists(atPath: ImportModel.legacyRoot.path)
+    ) {
         let store = LibraryStore(path: environment.databasePath)
         self.environment = environment
         self.store = store
         self.defaults = defaults
         offered = OfferedSections(defaults: defaults)
         librarySettings = LibrarySettings(defaults: defaults)
-        importSettled = defaults.bool(forKey: Self.importSettledKey)
+        importSettled = defaults.bool(forKey: Self.importSettledKey) || !hasLegacyImportSource
         courseColors = CourseColor.load(from: defaults)
         library = LibraryModel(store: store, defaults: defaults)
         umichSignedIn = environment.umich.isSignedIn
         googleSignedIn = environment.google.isSignedIn
+        googleConfigured = environment.google.isConfigured
         // The launch check runs once here, with the lookup this run was given.
         missingRequiredTools = ToolCheck(lookup: environment.toolLookup).check().missingRequired
     }
@@ -440,6 +446,17 @@ final class AppModel {
         googleSignedIn = environment.google.isSignedIn
         expiredSignIns.remove(.google)
         environment.background.setSignedIn(false, service: .google)
+    }
+
+    /// The currently configured Google OAuth client ID, if any.
+    var googleClientID: String? {
+        environment.google.configuredClientID
+    }
+
+    /// Saves a Google OAuth client ID to Application Support (outside git) and updates the live Google session without restarting.
+    func saveGoogleClientID(_ raw: String) async throws {
+        try await environment.google.setClientID(raw)
+        googleConfigured = environment.google.isConfigured
     }
 
     /// Whether the app counts a service as signed in.

@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 0.1.0)'
+        required: true
+        default: '0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW="${{ github.event.inputs.version }}"
+          else
+            RAW="${GITHUB_REF_NAME}"
+          fi
+          CLEAN="${RAW#v}"
+          echo "raw=${RAW}" >> "$GITHUB_OUTPUT"
+          echo "clean=${CLEAN}" >> "$GITHUB_OUTPUT"
+
+      - name: Run test suite
+        run: |
+          swift build --build-tests
+          swift test --skip-build
+
+      - name: Package clean macOS release
+        run: tools/package-release.sh "${{ steps.version.outputs.clean }}"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lectern-${{ steps.version.outputs.clean }}-macos
+          path: dist/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
+          body: |
+            ## Installing Lectern ${{ steps.version.outputs.clean }}
+
+            1. Download `Lectern-${{ steps.version.outputs.clean }}-macos-arm64.dmg` below.
+            2. Open the `.dmg` and drag **Lectern** into **Applications**.
+            3. Because this release is not Apple-notarized yet, clear the macOS quarantine attribute once in Terminal before opening:
+               ```sh
+               xattr -dr com.apple.quarantine /Applications/Lectern.app
+               ```
+            4. Install the required runtime tools (if not already installed):
+               ```sh
+               brew install ffmpeg uv
+               ```
+            5. Open **Lectern** from Applications.

@@ -24,4 +24,19 @@ struct GoogleTokenFileTests {
         store.delete()
         #expect(store.load() == nil)
     }
+
+    @Test func clientConfigSavesLoadsValidatesAndDeletes() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let config = GoogleClientConfigFile(file: folder.appendingPathComponent("config/google-oauth.json"))
+        #expect(config.loadClientID() == nil)
+        #expect(throws: GoogleError.notConfigured) {
+            try config.saveClientID("not-a-google-id")
+        }
+        try config.saveClientID("  test-client-123.apps.googleusercontent.com  ")
+        #expect(config.loadClientID() == "test-client-123.apps.googleusercontent.com")
+        let permissions = try FileManager.default.attributesOfItem(atPath: config.file.path)[.posixPermissions] as? Int
+        #expect(permissions == 0o600)
+        try config.saveClientID(nil)
+        #expect(config.loadClientID() == nil)
+    }
 }

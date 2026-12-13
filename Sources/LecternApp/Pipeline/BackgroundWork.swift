@@ -140,11 +140,17 @@ final class LiveBackgroundWork: BackgroundWork {
         }
     }
 
-    /// The Parakeet helper: inside the built app, or else in this checkout for `swift run`.
+    /// The Parakeet helper: inside the built app, or in this checkout for `swift run` in debug builds.
     private static func parakeetScript() -> URL {
-        Bundle.main.url(forResource: "transcribe", withExtension: "py", subdirectory: "parakeet")
-            ?? URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-                .appending(path: "tools/parakeet/transcribe.py")
+        if let bundled = Bundle.main.url(forResource: "transcribe", withExtension: "py", subdirectory: "parakeet") {
+            return bundled
+        }
+        #if DEBUG
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tools/parakeet/transcribe.py")
+        #else
+        return Bundle.main.bundleURL.appending(path: "Contents/Resources/parakeet/transcribe.py")
+        #endif
     }
 }

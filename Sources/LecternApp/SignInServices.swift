@@ -24,17 +24,29 @@ extension UMichSession {
     func renewWhenBrowserSignsIn() async -> Bool { false }
 }
 
-/// The owner's Google sign-in for reading slide folders.
+/// The user's Google sign-in for reading slide folders.
 @MainActor
 protocol GoogleDriveSession: AnyObject {
     /// Whether a sign-in is held now.
     var isSignedIn: Bool { get }
+    /// Whether a Google OAuth client ID is configured (from the bundle or Application Support).
+    var isConfigured: Bool { get }
+    /// The configured Google OAuth client ID, if any.
+    var configuredClientID: String? { get }
+    /// Saves or clears a runtime Google OAuth client ID outside the app bundle.
+    func setClientID(_ clientID: String?) async throws
     /// Signs in with Google. Throws when sign-in fails or is cancelled.
     func signIn() async throws
     /// Forgets the sign-in.
     func signOut()
-    /// Folders the owner can pick a course's slide deck folder from. Throws when signed out.
+    /// Folders the user can pick a course's slide deck folder from. Throws when signed out.
     func folders() async throws -> [SlideFolder]
+}
+
+extension GoogleDriveSession {
+    var isConfigured: Bool { true }
+    var configuredClientID: String? { nil }
+    func setClientID(_ clientID: String?) async throws {}
 }
 
 /// Courses and recordings the owner can follow, as Canvas and Leccap list them. Real discovery arrives with T-17.
@@ -76,18 +88,26 @@ enum ServiceError: LocalizedError {
 
 extension UMichWebSession: UMichSession {}
 
-/// The real Google sign-in. The client ID comes from the built app's Info.plist, which `tools/build-app.sh` fills in from the ignored config.
+/// The real Google sign-in. Reads the client ID from `Info.plist` when bundled, or from `~/Library/Application Support/Lectern/config/google-oauth.json` at runtime.
 @MainActor
 final class GoogleWebSession: GoogleDriveSession {
     private(set) var isSignedIn: Bool
+    private(set) var configuredClientID: String?
     private let authorizer: GoogleAuthorizer
+    private let configFile: GoogleClientConfigFile
     /// The Drive client for this sign-in.
     let drive: GoogleDriveClient
 
-    init() {
+    var isConfigured: Bool { configuredClientID != nil }
+
+    init(configFile: GoogleClientConfigFile = GoogleClientConfigFile()) {
+        self.configFile = configFile
         let store = GoogleTokenFile()
         let transport = URLSessionGoogleTransport()
-        let clientID = Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String
+        let bundledID = (Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String)
+            .flatMap { GoogleOAuthClient(clientID: $0)?.clientID }
+        let clientID = bundledID ?? configFile.loadClientID()
+        configuredClientID = clientID
         authorizer = GoogleAuthorizer(
             client: clientID.flatMap(GoogleOAuthClient.init(clientID:)),
             store: store,
@@ -96,6 +116,20 @@ final class GoogleWebSession: GoogleDriveSession {
         )
         drive = GoogleDriveClient(authorizer: authorizer, transport: transport)
         isSignedIn = store.load() != nil
+    }
+
+    func setClientID(_ clientID: String?) async throws {
+        let trimmed = clientID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        if let normalized, GoogleOAuthClient(clientID: normalized) == nil {
+            throw GoogleError.notConfigured
+        }
+        try configFile.saveClientID(normalized)
+        let bundledID = (Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String)
+            .flatMap { GoogleOAuthClient(clientID: $0)?.clientID }
+        let effective = normalized ?? bundledID
+        configuredClientID = effective
+        await authorizer.setClient(effective.flatMap(GoogleOAuthClient.init(clientID:)))
     }
 
     func signIn() async throws {

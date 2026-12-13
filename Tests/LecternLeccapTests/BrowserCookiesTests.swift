@@ -39,6 +39,26 @@ import Testing
         #expect(BrowserCookieSource.ordered(defaultBrowserID: "com.brave.Browser").map(\.name) == BrowserCookieSource.all.map(\.name))
     }
 
+    @Test func preferredSignInBrowserUsesDefaultChromiumThenBraveThenBuiltIn() {
+        let chrome = BrowserCookieSource.preferredSignInBrowser(
+            defaultBrowserID: "com.google.Chrome",
+            isInstalled: { $0 == "com.google.Chrome" || $0 == "com.brave.Browser" }
+        )
+        #expect(chrome?.name == "Chrome")
+
+        let braveFallback = BrowserCookieSource.preferredSignInBrowser(
+            defaultBrowserID: "com.apple.Safari",
+            isInstalled: { $0 == "com.brave.Browser" }
+        )
+        #expect(braveFallback?.name == "Brave")
+
+        let builtIn = BrowserCookieSource.preferredSignInBrowser(
+            defaultBrowserID: "com.apple.Safari",
+            isInstalled: { $0 == "com.google.Chrome" }
+        )
+        #expect(builtIn == nil)
+    }
+
     @Test func mozLz4Decodes() throws {
         let json = Data(#"{"cookies":[{"host":"okta.umich.edu","name":"idx","value":"fake","path":"/"}]}"#.utf8)
         var block = Data(count: json.count + 64)

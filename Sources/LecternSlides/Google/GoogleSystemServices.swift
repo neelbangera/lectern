@@ -36,6 +36,55 @@ public struct GoogleTokenFile: GoogleTokenStore {
     }
 }
 
+/// Stores the user's Google OAuth client ID in Application Support, outside any git checkout, so prebuilt apps can enable Drive sign-in without rebuilding.
+public struct GoogleClientConfigFile: Sendable {
+    private struct Payload: Codable {
+        let clientId: String
+    }
+
+    /// The JSON file holding `{"clientId": "..."}`.
+    public let file: URL
+
+    /// Uses `config/google-oauth.json` in Lectern's Application Support folder.
+    public init(
+        file: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Lectern/config/google-oauth.json")
+    ) {
+        self.file = file
+    }
+
+    /// The saved client ID, or nil if absent or invalid.
+    public func loadClientID() -> String? {
+        guard let data = try? Data(contentsOf: file),
+              let payload = try? JSONDecoder().decode(Payload.self, from: data) else { return nil }
+        let trimmed = payload.clientId.trimmingCharacters(in: .whitespacesAndNewlines)
+        return GoogleOAuthClient(clientID: trimmed)?.clientID
+    }
+
+    /// Saves a validated client ID with 0600 permissions, or deletes the file when `clientID` is nil.
+    public func saveClientID(_ clientID: String?) throws {
+        let manager = FileManager.default
+        guard let clientID else {
+            if manager.fileExists(atPath: file.path) {
+                try manager.removeItem(at: file)
+            }
+            return
+        }
+        let trimmed = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let valid = GoogleOAuthClient(clientID: trimmed) else {
+            throw GoogleError.notConfigured
+        }
+        let folder = file.deletingLastPathComponent()
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(Payload(clientId: valid.clientID))
+        try data.write(to: file, options: .atomic)
+        try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
+}
+
 /// Sends Google requests through a `URLSession` that keeps no cookies or cache.
 public struct URLSessionGoogleTransport: GoogleTransport {
     private let session: URLSession

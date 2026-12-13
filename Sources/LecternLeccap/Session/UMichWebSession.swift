@@ -87,7 +87,7 @@ public final class UMichWebSession: NSObject {
             }
             let accepted = await self.fetcher.hasCanvasSession()
             Self.log("Canvas \(accepted ? "accepts" : "doesn't accept") the saved session")
-            if !accepted, await !self.signInFromBrowser(), try await !self.signInThroughBrave() {
+            if !accepted, await !self.signInFromBrowser(), try await !self.signInThroughBrowser() {
                 let window = SignInWindow(configuration: Self.configuration(dataStore: self.dataStore)) { [fetcher] in
                     await fetcher.hasCanvasSession()
                 }
@@ -137,25 +137,31 @@ public final class UMichWebSession: NSObject {
         return false
     }
 
-    /// Opens Canvas's sign-in in Brave and waits for Brave's UMich session cookies to change, then borrows the new sign-in. Returns false without Brave, or when the owner asks for Lectern's own window. Throws when the owner cancels.
-    private func signInThroughBrave() async throws -> Bool {
-        let brave = BrowserCookieSource.brave
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: brave.bundleID) else { return false }
-        let openBrave = {
+    /// Opens Canvas's sign-in in the user's default Chromium browser (or Brave if installed) and waits for its UMich session cookies to change, then borrows the new sign-in. Returns false when no supported browser applies, or when the user asks for Lectern's own window. Throws when the user cancels.
+    private func signInThroughBrowser() async throws -> Bool {
+        let defaultID = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://umich.edu")!)
+            .flatMap { Bundle(url: $0)?.bundleIdentifier }
+        guard let browser = BrowserCookieSource.preferredSignInBrowser(
+            defaultBrowserID: defaultID,
+            isInstalled: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
+        ), let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.bundleID) else {
+            return false
+        }
+        let openBrowser = {
             NSWorkspace.shared.open([canvasSignInURL], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
         }
-        let window = BraveSignInWindow(openBrave: { openBrave() })
+        let window = BraveSignInWindow(browserName: browser.name, openBrowser: { openBrowser() })
         braveWindow = window
-        var seen = await Task.detached { latestSessionCookieChange(in: brave) }.value
-        openBrave()
-        Self.log("opened sign-in in Brave")
+        var seen = await Task.detached { latestSessionCookieChange(in: browser) }.value
+        openBrowser()
+        Self.log("opened sign-in in \(browser.name)")
         let watching = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                let latest = await Task.detached { latestSessionCookieChange(in: brave) }.value
+                let latest = await Task.detached { latestSessionCookieChange(in: browser) }.value
                 guard latest > seen, !Task.isCancelled else { continue }
                 seen = latest
-                if await self.signInFromBrowser(only: brave) {
+                if await self.signInFromBrowser(only: browser) {
                     window.finish(.success(.signedIn))
                     return
                 }

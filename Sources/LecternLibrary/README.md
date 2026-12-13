@@ -13,8 +13,9 @@ Stores everything: app state locally, and course content in the
 - **Local files** under `~/Library/Application Support/Lectern/`:
   disposable audio, temporary transcripts, whiteboard image cache, logs (no
   transcript text or tokens).
-- **Content store:** `~/Documents/lectern-library` (checkout of the private
-  `neelbangera/lectern-library` repository):
+- **Content store:** user-configured private checkout (for example
+  `~/Documents/lectern-library`, mirroring a private `<owner>/lectern-library`
+  repository):
   - `<term>/<course>/lectures/NN-topic.md`: front matter (course, term,
     kind, number, topic, date, instructor, duration, slides, slide_text,
     transcript_source) + `## Transcript` with `[mm:ss]` lines

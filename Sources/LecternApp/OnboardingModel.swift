@@ -95,14 +95,16 @@ final class OnboardingModel {
         !coursesNeedingSection.isEmpty
     }
 
-    /// Whether the Continue or Finish button can be used on this step.
+    /// Whether a Google OAuth client ID is available for Drive sign-in.
+    var googleConfigured: Bool { google.isConfigured }
+
+    /// Whether the Continue or Finish button can be used on this step. Google Drive is optional so new installs can start watching lectures right away.
     var canContinue: Bool {
         guard !isWorking else { return false }
         switch step {
         case .umich: return umichSignedIn
         case .courses: return !followedIDs.isEmpty
-        case .sections, .review: return true
-        case .google: return googleSignedIn
+        case .sections, .google, .review: return true
         }
     }
 

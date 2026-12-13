@@ -1,140 +1,101 @@
-# Google Drive setup (owner steps)
+# Google Drive setup (optional)
 
-Lectern reads the course slide folders in your Google Drive. These steps create
-the Google Cloud project and the client ID that Lectern's sign-in uses. Do them
-once, in **Brave** (not Chrome). Allow about 15 minutes.
+Lectern works without Google Drive. Set this up only if you want Lectern to
+sync your courses' slide folders from Google Drive and extract slide text for
+transcript vocabulary and your course library.
 
-Google changes this console often, and the menu names below were not checked
-against the live console. If a name doesn't match, look for the description
-in the step.
+These steps create your own Google Cloud OAuth client ID so Lectern can read
+your Drive folders directly from your Mac. Allow about 10–15 minutes.
 
-## What we chose and why
+## What we use and why
 
-- **Consent screen: External, Testing, you as the only test user.** A personal
-  Google account can't use Internal, which is for Workspace organizations.
-  Testing needs no Google review and is enough for one user.
-- **Client type: iOS.** Use Google's iOS type for the macOS app. It has no
-  client secret, supports PKCE, and its redirect is a custom URL scheme, which
-  is what the app uses. Google's Desktop type uses loopback redirects instead.
-- **Scope: `https://www.googleapis.com/auth/drive.readonly`.** It is the
-  narrowest scope that can list a folder someone else shared with you and
-  download or export its files. `drive.file` only sees files the app created or
-  you open with Google's file picker, so it can't list the instructor's folder.
-  `drive.metadata.readonly` can list but can't download or export.
-
-**What this scope can't do:** create, edit, rename, move, share, or delete
-files, and it can't change permissions. It can read everything in your Drive,
-not only the slide folder. Lectern's code limits it to the folder; Google
-doesn't.
+- **Consent screen: External, Testing, with your Google account as a test user.**
+  Personal Google accounts cannot use Internal (which requires a Google
+  Workspace organization). Testing requires no Google app verification.
+- **Client type: iOS.** Google's iOS OAuth client type has no client secret,
+  supports PKCE, and redirects to a custom URL scheme handled by macOS's
+  `ASWebAuthenticationSession`.
+- **Scope: `https://www.googleapis.com/auth/drive.readonly`.** Narrowest scope
+  that can list and download files inside folders instructors shared with you.
+  It is strictly read-only: Lectern cannot create, edit, rename, share, or
+  delete files in Drive.
 
 ## Steps
 
-1. **Check the account.** In Brave, sign in to the Google account you'll use
-   for Lectern, then open the course's slide folder in Drive. If the folder
-   doesn't open, stop. Lectern can only read a folder that account can see.
+1. **Check access to your slide folder.** Sign in to your Google account in your
+   browser and confirm you can open your course's slide folder in Google Drive.
 
-2. **Create the project.** Go to `console.cloud.google.com`. Open the project
-   picker at the top, choose **New project**, name it `Lectern`, and click
-   **Create**. Select it in the picker.
+2. **Create a Google Cloud project.** Go to `https://console.cloud.google.com`,
+   open the project picker at the top, click **New project**, name it `Lectern`,
+   and select it.
 
-3. **Enable the Drive API.** Type `Google Drive API` in the search bar at the
-   top, open the result, and click **Enable**. Wait until it shows as enabled.
+3. **Enable the Google Drive API.** Search for `Google Drive API`, open it, and
+   click **Enable**.
 
-4. **Set up the consent screen.** Search for `Google Auth Platform`. Older
-   consoles call this page "OAuth consent screen". Fill in:
+4. **Configure the OAuth consent screen.** Open **Google Auth Platform** (or
+   **APIs & Services → OAuth consent screen**):
    - App name: `Lectern`
-   - User support email and developer contact email: your Google address
-   - Audience (or User type): **External**. If only Internal is offered, stop
-     and report it.
+   - User support email & developer contact email: your Google address
+   - Audience / User type: **External**
 
-5. **Add yourself as a test user.** On the same pages, find **Test users** and
-   add your Google address. Find **Publishing status** and check that it says
-   **Testing**. Publishing is optional and comes later; see
-   [Sign-in every 7 days](#sign-in-every-7-days-t-20-still-verifies-this).
+5. **Add yourself as a test user.** Under **Audience → Test users**, add your
+   Google email address. Keep Publishing status on **Testing** (see below for
+   the 7-day token lifetime note).
 
-6. **Add the scope.** On the Data Access page (the wizard may call it Scopes),
-   click **Add or remove scopes**. Find `https://www.googleapis.com/auth/drive.readonly`
-   by its text, tick it, and save. Google may warn that it is a restricted
-   scope. That is expected in Testing. Don't add other Drive scopes.
+6. **Add the read-only Drive scope.** Under **Data Access** (or **Scopes**),
+   click **Add or remove scopes**, add
+   `https://www.googleapis.com/auth/drive.readonly`, and save.
 
-7. **Create the client.** Go to **Clients**. Older consoles use Credentials →
-   Create credentials → OAuth client ID. Click **Create client**, then:
+7. **Create an OAuth client.** Go to **Clients** (or **Credentials → Create
+   credentials → OAuth client ID**):
    - Application type: **iOS**
    - Name: `Lectern macOS`
-   - Bundle ID: `com.neelbangera.lectern`. This is `CFBundleIdentifier` in
-     `tools/build-app.sh`; use the value there if it has changed.
-   - Leave App Store ID and Team ID blank.
+   - Bundle ID: `com.neelbangera.lectern` (or your custom `LECTERN_BUNDLE_ID` if
+     you changed it when building)
+   - Leave App Store ID and Team ID blank
 
-   Click **Create**.
+   Click **Create** and copy the **Client ID** (it ends in
+   `.apps.googleusercontent.com`).
 
-8. **Copy the client ID.** It ends in `.apps.googleusercontent.com`. This
-   client type has no client secret, so don't create one.
+8. **Give the Client ID to Lectern (no rebuild needed).** Pick either option:
 
-9. **Save the client ID in the ignored config file.** In Terminal:
+   - **In the app (easiest):** Open **Lectern → Settings → Accounts**, paste
+     your Client ID into **Google Client ID**, click **Save**, then click
+     **Sign In** next to Google Drive.
+   - **Via config file:** Create
+     `~/Library/Application Support/Lectern/config/google-oauth.json` (mode
+     `0600`) with:
 
-   ```sh
-   mkdir -p ~/Documents/lectern/media/dev
-   ```
+     ```json
+     {
+       "clientId": "YOUR-CLIENT-ID.apps.googleusercontent.com"
+     }
+     ```
 
-   In a plain text editor, create `~/Documents/lectern/media/dev/google-oauth.json`
-   with this content, replacing the placeholder with your client ID:
+   This file lives in `~/Library/Application Support/Lectern/config/`,
+   completely outside any git repository. Never commit your client ID to git.
 
-   ```json
-   {
-     "clientId": "YOUR-CLIENT-ID.apps.googleusercontent.com"
-   }
-   ```
+9. **First sign-in.** Click **Sign In** next to Google Drive in Settings. Google
+   will show an "app isn't verified" warning because your personal project is in
+   Testing — continue through it and confirm the prompt only asks for read-only
+   Google Drive access.
 
-   Then confirm Git ignores it:
+## Refresh token lifetime (7 days in Testing)
 
-   ```sh
-   cd ~/Documents/lectern && git check-ignore -v media/dev/google-oauth.json
-   ```
+Google expires refresh tokens after **7 days** for OAuth apps in **Testing**
+mode. When that happens, Lectern displays a "Drive re-sign-in needed" banner and
+you can sign in again in Settings.
 
-   It should print `.gitignore:2:media/`. If nothing prints, stop and don't
-   commit anything.
+To avoid re-signing in weekly, you can click **Publish app** on your Google Auth
+Platform **Audience** page (do not submit for verification; keep it unverified
+for personal use), then sign out and sign in once in Lectern so the new refresh
+token has no 7-day limit.
 
-   Keep the client ID out of chats, commits, and docs. It isn't a secret, but
-   it identifies your project.
+## Troubleshooting
 
-10. **First sign-in.** Lectern opens Google sign-in. Use the
-    account from step 1. If Google asks you to sign in through a browser, finish
-    it in Brave. Google may say the app isn't verified. That is expected in
-    Testing, so continue. The consent screen should describe read-only Drive
-    access. If it asks to edit, delete, or manage files, cancel and report it.
-
-## Sign-in every 7 days (T-20 still verifies this)
-
-An app in Testing gets refresh tokens that expire after 7 days, according to
-Google's documented behavior for Testing apps. T-20 has to confirm this for this
-client and scope and record the real interval.
-
-- **What changes:** expect a Google sign-in about once a week. Lectern should
-  show a "Drive re-sign-in needed" banner when that happens.
-- **What to do:** click sign in and finish it in Brave.
-- **To stop the weekly sign-in:** the limit is on Testing apps, so publish the
-  app. On the Audience page, click **Publish app**. This doesn't need Google's
-  review, because an app only you use can stay unverified. You'll keep seeing
-  the "unverified" warning at sign-in, and don't apply for verification. Sign in
-  again afterwards, because the old token keeps its 7-day limit. To undo this,
-  use **Back to testing** on the same page.
-
-After publishing, a sign-in can still end if the token goes unused for six
-months, you revoke Lectern's access, or Google changes its rules.
-
-## If something breaks
-
-- **"Access blocked" or "not a test user":** add your address under Test users
-  (step 5).
-- **Sign-in fails with an error about the client or redirect:** check the bundle
-  ID (step 7) and that the config file has the right client ID (step 9).
-- **Sign-in works but the folder is empty:** the signed-in account can't see the
-  folder (step 1).
-
-## For the app build
-
-The redirect URL scheme is `com.googleusercontent.apps.` followed by the client
-ID with `.apps.googleusercontent.com` removed. `tools/build-app.sh` reads the
-client ID from the absolute path `~/Documents/lectern/media/dev/google-oauth.json`,
-not from a repo-relative path, because `media/` is absent from worktrees, and
-writes it into the built app's Info.plist.
+- **"Access blocked" / "not a test user":** Add your Google email under **Test
+  users** (step 5).
+- **Invalid client or redirect error:** Verify the client type is **iOS** and
+  the Bundle ID matches `CFBundleIdentifier` (`com.neelbangera.lectern`).
+- **Signed in, but slide folder list is empty:** Confirm the signed-in Google
+  account has access to the shared folder in Google Drive (step 1).

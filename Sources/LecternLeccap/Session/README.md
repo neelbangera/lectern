@@ -8,7 +8,7 @@ and Cloudflare").
 | --- | --- |
 | `UMichWebSession.swift` | `UMichWebSession`: the persistent data store, sign-in, sign-out, restoring and saving cookies; `UMichSignInError` |
 | `SignInWindow.swift` | The visible window: opens Canvas, finishes when `/api/v1/users/self` answers 200 |
-| `BraveSignInWindow.swift` | The small window shown while the owner signs in in Brave, with "Sign In Here Instead" and "Open Brave Again" |
+| `BraveSignInWindow.swift` | The small window shown while the user signs in in their Chromium browser, with "Sign In Here Instead" and "Open <Browser> Again" |
 | `LeccapWebFetcher.swift` | `LeccapWebFetcher`, the real `LeccapSessionFetcher`, and its pure rules. After each request it parks the hidden web view on an empty page of the same origin, so no Canvas or Leccap script runs between requests |
 | `SessionCookieVault.swift` | `SessionCookieVault`: session-only cookies in a private file |
 | `BrowserCookies.swift` | Reads a UMich sign-in from the owner's browsers (Chromium family and Firefox) |
@@ -34,14 +34,16 @@ sign-in view shares the fetcher's data store.
   partition list to each build's code hash. Safari isn't supported: it never writes session
   cookies to disk. Only the browser's name is logged.
 
-- **Then Brave.** When no browser's sign-in works, Sign In opens Canvas's
-  `/login/saml` in Brave and shows a small waiting window. Every 3 seconds it
-  reads the newest `last_update_utc` of Brave's UMich session cookies (names
-  and times only, so no keychain prompt). When that moves forward, it borrows
-  from Brave again. Chromium writes cookies to disk in batches, so this takes
-  up to about half a minute after the owner finishes. Lectern's own sign-in
-  window opens only without Brave or when the owner clicks "Sign In Here
-  Instead". The background renewal never opens Brave.
+- **Then the user's Chromium browser.** When no browser's sign-in works, Sign
+  In opens Canvas's `/login/saml` in the user's default Chromium browser (or
+  Brave if installed) and shows a small waiting window. Every 3 seconds it
+  reads the newest `last_update_utc` of that browser's UMich session cookies
+  (names and times only, so no keychain prompt). When that moves forward, it
+  borrows from that browser again. Chromium writes cookies to disk in batches,
+  so this takes up to about half a minute after the user finishes. Lectern's
+  own sign-in window opens when no supported Chromium browser applies (for
+  example Safari or Firefox) or when the user clicks "Sign In Here Instead".
+  The background renewal never opens a browser.
 - **Watching while expired.** `renewWhenBrowserSignsIn` checks every 5 seconds
   whether any browser's UMich session cookies changed (the same names-and-times
   read), and renews from the browser when they do. It first compares the

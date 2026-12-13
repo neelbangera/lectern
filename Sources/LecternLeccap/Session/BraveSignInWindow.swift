@@ -1,22 +1,22 @@
 import AppKit
 import SwiftUI
 
-/// The small window shown while the owner signs in to UMich in Brave. It waits until the session finds Brave's new sign-in or the owner picks another way.
+/// The small window shown while the user signs in to UMich in a Chromium browser. It waits until the session finds the browser's new sign-in or the user picks another way.
 @MainActor
 final class BraveSignInWindow: NSObject {
     /// How waiting ended.
     enum Outcome {
-        /// Lectern took the sign-in from Brave.
+        /// Lectern took the sign-in from the browser.
         case signedIn
-        /// The owner asked for Lectern's own sign-in window.
+        /// The user asked for Lectern's own sign-in window.
         case signInHere
     }
 
     private let window: NSWindow
     private var continuation: CheckedContinuation<Outcome, Error>?
 
-    /// Creates the window. `openBrave` opens the sign-in page in Brave again.
-    init(openBrave: @escaping @MainActor () -> Void) {
+    /// Creates the window. `openBrowser` opens the sign-in page in `browserName` again.
+    init(browserName: String = "Brave", openBrowser: @escaping @MainActor () -> Void) {
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 380, height: 160),
             styleMask: [.titled, .closable],
@@ -28,7 +28,8 @@ final class BraveSignInWindow: NSObject {
         window.isReleasedWhenClosed = false
         window.delegate = self
         let content = NSHostingView(rootView: BraveSignInView(
-            openBrave: openBrave,
+            browserName: browserName,
+            openBrowser: openBrowser,
             signInHere: { [weak self] in self?.finish(.success(.signInHere)) },
             cancel: { [weak self] in self?.finish(.failure(UMichSignInError.cancelled)) }
         ))
@@ -65,7 +66,8 @@ extension BraveSignInWindow: NSWindowDelegate {
 }
 
 private struct BraveSignInView: View {
-    let openBrave: () -> Void
+    let browserName: String
+    let openBrowser: () -> Void
     let signInHere: () -> Void
     let cancel: () -> Void
 
@@ -73,16 +75,16 @@ private struct BraveSignInView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
-                Text("Finish signing in to UMich in Brave.").font(.headline)
+                Text("Finish signing in to UMich in \(browserName).").font(.headline)
             }
-            Text("Lectern continues on its own once Brave has the sign-in. That can take about half a minute.")
+            Text("Lectern continues on its own once \(browserName) has the sign-in. That can take about half a minute.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Sign In Here Instead", action: signInHere)
                 Spacer()
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
-                Button("Open Brave Again", action: openBrave).keyboardShortcut(.defaultAction)
+                Button("Open \(browserName) Again", action: openBrowser).keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)

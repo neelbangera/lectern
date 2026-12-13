@@ -90,4 +90,42 @@ struct LibrarySettingsTests {
         #expect(model.librarySettings.repository == "owner/first")
         #expect(LibrarySettings(defaults: defaults.defaults).repository == "owner/first")
     }
+
+    @Test("Without a legacy lecture-transcripts folder, publishing starts immediately after saving settings")
+    func freshUserDoesNotWaitForLegacyImport() throws {
+        let (model, defaults) = makeTestModel(hasLegacyImportSource: false)
+        defer { defaults.remove() }
+        #expect(model.importSettled)
+        try model.saveLibrarySettings(folder: NSTemporaryDirectory(), repository: "owner/lectern-library")
+        #expect(model.publishingCheckout != nil)
+    }
+
+    @Test("With a legacy lecture-transcripts folder, publishing waits until the import is settled")
+    func legacyUserWaitsUntilImportSettled() throws {
+        let (model, defaults) = makeTestModel(hasLegacyImportSource: true)
+        defer { defaults.remove() }
+        #expect(!model.importSettled)
+        try model.saveLibrarySettings(folder: NSTemporaryDirectory(), repository: "owner/lectern-library")
+        #expect(model.publishingCheckout == nil)
+        model.settleImport()
+        #expect(model.publishingCheckout != nil)
+    }
+
+    @Test("Onboarding allows skipping Google Drive sign-in when not configured")
+    func onboardingGoogleStepIsOptional() async {
+        struct StubCatalog: LectureCatalog {
+            let courses: [CatalogCourse]
+            func discover() async throws -> [CatalogCourse] { courses }
+        }
+        let umich = FakeUMichSession(signedIn: true)
+        let google = FakeGoogleDriveSession(signedIn: false)
+        let catalog = StubCatalog(courses: [CatalogCourse(course: fakeCourse(), recordings: [])])
+        let onboarding = OnboardingModel(umich: umich, google: google, source: catalog) { _ in }
+        await onboarding.continueFromStep() // umich -> courses
+        await onboarding.continueFromStep() // courses -> google (no discussion sections)
+        #expect(onboarding.step == .google)
+        #expect(onboarding.canContinue)
+        await onboarding.continueFromStep() // google -> review without signing in
+        #expect(onboarding.step == .review)
+    }
 }

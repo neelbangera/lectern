@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache SwiftPM dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-
+
+      - name: Build and test
+        run: |
+          swift build --build-tests
+          swift test --skip-build
+
+      - name: Verify clean app bundle build
+        run: |
+          tools/build-app.sh release --clean-release --no-install
+          test -x build/Lectern.app/Contents/MacOS/Lectern
+          test -f build/Lectern.app/Contents/Resources/AppIcon.icns
+          test -f build/Lectern.app/Contents/Resources/parakeet/transcribe.py
+          ! plutil -extract GoogleClientID raw -o - build/Lectern.app/Contents/Info.plist >/dev/null 2>&1

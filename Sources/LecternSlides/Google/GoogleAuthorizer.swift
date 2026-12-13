@@ -29,7 +29,7 @@ public actor GoogleAuthorizer {
     /// A token this close to its expiry counts as expired, so it can't lapse in flight.
     private static let expiryMargin: TimeInterval = 60
 
-    private let client: GoogleOAuthClient?
+    private var client: GoogleOAuthClient?
     private let store: any GoogleTokenStore
     private let transport: any GoogleTransport
     private let web: any GoogleWebSignIn
@@ -51,6 +51,11 @@ public actor GoogleAuthorizer {
         self.web = web
         self.now = now
         tokens = store.load()
+    }
+
+    /// Replaces the OAuth client at runtime (for example after the user enters a client ID in Settings).
+    public func setClient(_ client: GoogleOAuthClient?) {
+        self.client = client
     }
 
     /// Runs the whole sign-in and saves the tokens.

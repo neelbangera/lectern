@@ -98,7 +98,8 @@ func makeTestModel(
     installedTools: @escaping @Sendable (String) -> Bool = { _ in true },
     databasePath: String? = nil,
     background: any BackgroundWork = NoBackgroundWork(),
-    quizzes: any QuizProviding = FakeQuizzes()
+    quizzes: any QuizProviding = FakeQuizzes(),
+    hasLegacyImportSource: Bool = false
 ) -> (model: AppModel, defaults: ThrowawayDefaults) {
     let defaults = ThrowawayDefaults()
     let environment = AppEnvironment(
@@ -113,6 +114,6 @@ func makeTestModel(
         toolLookup: installedTools,
         quizzes: quizzes
     )
-    let model = AppModel(environment: environment, defaults: defaults.defaults)
+    let model = AppModel(environment: environment, defaults: defaults.defaults, hasLegacyImportSource: hasLegacyImportSource)
     return (model, defaults)
 }

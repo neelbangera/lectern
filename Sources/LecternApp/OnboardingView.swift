@@ -17,7 +17,7 @@ struct OnboardingView: View {
                 Button("Back") { model.goBack() }
                     .disabled(model.step == .umich || model.isWorking)
                 Spacer()
-                Button(model.step == .review ? "Finish" : "Continue") {
+                Button(continueTitle) {
                     Task { await model.continueFromStep() }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -75,6 +75,15 @@ struct OnboardingView: View {
         .formStyle(.grouped)
     }
 
+    /// The label on the primary onboarding button.
+    private var continueTitle: String {
+        switch model.step {
+        case .review: "Finish"
+        case .google where !model.googleSignedIn: "Skip for Now"
+        default: "Continue"
+        }
+    }
+
     private var googleStep: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Lectern reads each course's slide decks from one Drive folder. It never changes anything in Drive.")
@@ -92,8 +101,14 @@ struct OnboardingView: View {
                 }
                 .formStyle(.grouped)
             } else {
-                Button("Sign in to Google") { Task { await model.signInGoogle() } }
-                    .disabled(model.isWorking)
+                if model.googleConfigured {
+                    Button("Sign in to Google") { Task { await model.signInGoogle() } }
+                        .disabled(model.isWorking)
+                } else {
+                    Text("Google Drive slide sync is optional and uses your own Google OAuth client ID (see docs/SETUP.md). You can skip this step now and configure it later in Settings.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

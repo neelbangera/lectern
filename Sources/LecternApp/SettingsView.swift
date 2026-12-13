@@ -10,6 +10,9 @@ struct SettingsView: View {
     @State private var libraryFolder = ""
     @State private var repository = ""
     @State private var libraryError: String?
+    @State private var googleClientID = ""
+    @State private var googleClientError: String?
+    @State private var googleClientSaved = false
     @State private var importing: ImportModel?
     @State private var launchStatus: SMAppService.Status = .notRegistered
     @State private var launchError: String?
@@ -92,6 +95,27 @@ struct SettingsView: View {
                         signIn: { await app.signInGoogle() }, signOut: app.signOutGoogle
                     )
                 }
+                if !app.googleSignedIn {
+                    LabeledContent("Google Client ID") {
+                        HStack {
+                            TextField("Google Client ID", text: $googleClientID, prompt: Text("xxxx.apps.googleusercontent.com"))
+                                .labelsHidden()
+                                .onSubmit { Task { await saveGoogleClientID() } }
+                            Button("Save") { Task { await saveGoogleClientID() } }
+                        }
+                    }
+                    if let googleClientError {
+                        Text(googleClientError).foregroundStyle(.red).font(.callout)
+                    } else if googleClientSaved {
+                        Text("Saved to Application Support. You can sign in to Google Drive now.")
+                            .foregroundStyle(.secondary)
+                            .font(.callout)
+                    } else if !app.googleConfigured {
+                        Text("Optional. Needed only for syncing course slides from Google Drive (see docs/SETUP.md).")
+                            .foregroundStyle(.secondary)
+                            .font(.callout)
+                    }
+                }
             }
             Section("Library") {
                 LabeledContent("Folder") {
@@ -164,6 +188,7 @@ struct SettingsView: View {
         .task(id: app.googleSignedIn) { folders = await app.slideFolders() }
         .onAppear {
             loadLibraryFields()
+            googleClientID = app.googleClientID ?? ""
             launchStatus = SMAppService.mainApp.status
         }
         .sheet(item: $importing) { model in
@@ -242,6 +267,19 @@ struct SettingsView: View {
             loadLibraryFields()
         } catch {
             libraryError = UserMessage.text(for: error)
+        }
+    }
+
+    /// Saves the Google OAuth client ID outside the repo in Application Support.
+    private func saveGoogleClientID() async {
+        googleClientSaved = false
+        do {
+            try await app.saveGoogleClientID(googleClientID)
+            googleClientError = nil
+            googleClientID = app.googleClientID ?? ""
+            googleClientSaved = app.googleConfigured
+        } catch {
+            googleClientError = "Enter a valid Google OAuth client ID ending in .apps.googleusercontent.com."
         }
     }
 
