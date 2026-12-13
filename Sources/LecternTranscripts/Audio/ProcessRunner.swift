@@ -20,10 +20,17 @@ public struct SubprocessRunner: ProcessRunning {
     public init() {}
 
     /// Starts the process and stops it with SIGTERM, then SIGKILL after 5 s, if it runs past `timeout`.
+    /// Runs on a GCD background queue rather than a Swift cooperative thread so `DispatchSemaphore.wait` never starves the cooperative pool.
     public func run(_ executable: URL, arguments: [String], timeout: TimeInterval) async throws -> ProcessEnd {
-        try await Task.detached {
-            try Self.runAndWait(executable, arguments: arguments, timeout: timeout)
-        }.value
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    continuation.resume(returning: try Self.runAndWait(executable, arguments: arguments, timeout: timeout))
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
     }
 
     /// Blocks the calling thread until the process ends or times out. Only call it from a background task.

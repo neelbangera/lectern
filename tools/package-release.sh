@@ -54,12 +54,24 @@ STAGING="$(mktemp -d /tmp/lectern-dmg.XXXXXX)"
 trap 'rm -rf "$STAGING"' EXIT
 ditto "$APP" "$STAGING/Lectern.app"
 ln -s /Applications "$STAGING/Applications"
-hdiutil create \
-  -volname "Lectern $VERSION" \
-  -srcfolder "$STAGING" \
-  -ov \
-  -format UDZO \
-  "$DMG_PATH" >/dev/null
+DMG_OK=0
+for attempt in 1 2 3; do
+  if hdiutil create \
+    -volname "Lectern $VERSION" \
+    -srcfolder "$STAGING" \
+    -ov \
+    -format UDZO \
+    "$DMG_PATH" >/dev/null; then
+    DMG_OK=1
+    break
+  fi
+  echo "hdiutil create failed on attempt $attempt; retrying..." >&2
+  sleep 2
+done
+if [[ "$DMG_OK" -ne 1 ]]; then
+  echo "error: failed to create $DMG_PATH" >&2
+  exit 1
+fi
 
 if [[ -n "${LECTERN_NOTARY_PROFILE:-}" ]]; then
   echo "==> Submitting $DMG_PATH for Apple notarization"

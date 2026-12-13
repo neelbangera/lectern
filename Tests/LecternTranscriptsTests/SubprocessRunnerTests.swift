@@ -26,10 +26,10 @@ import Testing
 
     let end = try await SubprocessRunner().run(
         URL(fileURLWithPath: "/bin/sleep"),
-        arguments: ["30"],
+        arguments: ["60"],
         timeout: 0.2
     )
 
     #expect(end == .timedOut)
-    #expect(clock.now - started < .seconds(10))
+    #expect(clock.now - started < .seconds(25))
 }

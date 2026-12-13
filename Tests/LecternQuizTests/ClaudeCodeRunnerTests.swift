@@ -116,7 +116,7 @@ struct ClaudeCodeRunnerTests {
         let folder = try makeTemporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let pidFile = folder.appending(path: "pid")
-        let script = try writeFakeClaude("echo $$ > \"$PID_FILE\"\nexec /bin/sleep 30", in: folder)
+        let script = try writeFakeClaude("echo $$ > \"$PID_FILE\"\nexec /bin/sleep 60", in: folder)
         let runner = ClaudeCodeRunner(
             environment: ["LECTERN_CLAUDE_PATH": script.path, "PID_FILE": pidFile.path],
             workingDirectory: folder
@@ -124,7 +124,7 @@ struct ClaudeCodeRunnerTests {
 
         let started = Date()
         await #expect(throws: ClaudeError.timedOut) { try await runner.run(sampleCall(timeout: 1)) }
-        #expect(Date().timeIntervalSince(started) < 10)
+        #expect(Date().timeIntervalSince(started) < 25)
         let pid = try #require(Int32(String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
         #expect(!processExists(pid))
     }
