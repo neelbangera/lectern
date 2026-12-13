@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 
-RAW_VERSION="${1:-${LECTERN_VERSION:-0.1.0}}"
+RAW_VERSION="${1:-${LECTERN_VERSION:-0.2.0}}"
 VERSION="${RAW_VERSION#v}"
 ARCH="$(uname -m)"
 DIST_DIR="dist"

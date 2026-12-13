@@ -18,6 +18,14 @@ struct LecternApp: App {
                 // After the Dev modifier, which reads it too.
                 .environment(playerWindow)
         }
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    Task { await app.checkForUpdates(userInitiated: true) }
+                }
+                .disabled(app.isCheckingForUpdates || app.isInstallingUpdate)
+            }
+        }
         #if DEBUG
         .commands { DevelopmentCommands(app: app, playerWindow: playerWindow) }
         #endif

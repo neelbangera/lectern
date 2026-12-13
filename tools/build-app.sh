@@ -62,7 +62,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-VERSION="${LECTERN_VERSION:-0.1.0}"
+VERSION="${LECTERN_VERSION:-0.2.0}"
 BUILD_NUMBER="${LECTERN_BUILD_NUMBER:-1}"
 BUNDLE_ID="${LECTERN_BUNDLE_ID:-com.neelbangera.lectern}"
 

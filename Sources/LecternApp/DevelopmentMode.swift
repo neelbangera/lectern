@@ -37,7 +37,8 @@ enum DevelopmentMode {
             background: NoBackgroundWork(),
             toolLookup: ToolCheck.systemLookup(),
             // Quizzes stay in the development folder. Sample courses can't play, so nothing is written there.
-            quizzes: QuizService.live(folder: home.appending(path: "quizzes"), defaults: .standard)
+            quizzes: QuizService.live(folder: home.appending(path: "quizzes"), defaults: .standard),
+            updater: NoUpdateChecker()
         )
     }
 }

@@ -26,6 +26,8 @@ struct AppEnvironment {
     let toolLookup: ToolCheck.Lookup
     /// The lecture quiz: saved questions, writing, grading, and the outcome log.
     let quizzes: any QuizProviding
+    /// Checks GitHub Releases for newer versions and installs verified updates.
+    let updater: any UpdateChecking
 
     /// Lectern's folder in Application Support, where the real library lives.
     static var supportFolder: URL {
@@ -53,7 +55,8 @@ struct AppEnvironment {
             services: PipelineServiceEvents(pipeline: background.events),
             background: background,
             toolLookup: ToolCheck.systemLookup(),
-            quizzes: QuizService.live(folder: quizFolder, defaults: .standard)
+            quizzes: QuizService.live(folder: quizFolder, defaults: .standard),
+            updater: GitHubAppUpdater()
         )
     }
 

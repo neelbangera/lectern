@@ -99,6 +99,7 @@ func makeTestModel(
     databasePath: String? = nil,
     background: any BackgroundWork = NoBackgroundWork(),
     quizzes: any QuizProviding = FakeQuizzes(),
+    updater: any UpdateChecking = NoUpdateChecker(),
     hasLegacyImportSource: Bool = false
 ) -> (model: AppModel, defaults: ThrowawayDefaults) {
     let defaults = ThrowawayDefaults()
@@ -112,7 +113,8 @@ func makeTestModel(
         services: FakeServiceEvents(scripted: services),
         background: background,
         toolLookup: installedTools,
-        quizzes: quizzes
+        quizzes: quizzes,
+        updater: updater
     )
     let model = AppModel(environment: environment, defaults: defaults.defaults, hasLegacyImportSource: hasLegacyImportSource)
     return (model, defaults)

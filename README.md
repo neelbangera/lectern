@@ -100,6 +100,11 @@ self-signed certificate so macOS keeps keychain approvals across rebuilds.
   CLI, with configurable writing/grading models and thinking effort in
   **Settings → Lecture questions**. Press `Q` or disable in Settings to turn
   questions off.
+- **Built-in GitHub Releases updater.** Checks GitHub Releases automatically
+  on launch (configurable in **Settings → General** or via **Lectern → Check
+  for Updates…**). When a newer version is out, an update banner appears with
+  one-click **Update** that verifies `SHA256SUMS.txt`, swaps `Lectern.app`, and
+  relaunches while keeping all your library data intact.
 
 ## Keyboard shortcuts
 

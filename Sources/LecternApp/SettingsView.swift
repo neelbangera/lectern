@@ -17,6 +17,7 @@ struct SettingsView: View {
     @State private var launchStatus: SMAppService.Status = .notRegistered
     @State private var launchError: String?
     @AppStorage(AppNotifications.enabledKey) private var notifyNewRecordings = true
+    @AppStorage(GitHubAppUpdater.automaticCheckKey) private var checkForUpdatesAutomatically = true
     @AppStorage(QuizSettings.enabledKey) private var quizEnabled = true
     @AppStorage(QuizSettings.gradingModelKey) private var gradingModel: ClaudeModel = .defaultGrading
     @AppStorage(QuizSettings.gradingEffortKey) private var gradingEffort: ClaudeEffort = .defaultGrading
@@ -35,6 +36,29 @@ struct SettingsView: View {
                 }
                 if let launchError {
                     Text(launchError).foregroundStyle(.red)
+                }
+                Toggle("Check for updates automatically", isOn: $checkForUpdatesAutomatically)
+                HStack {
+                    if app.isCheckingForUpdates || app.isInstallingUpdate {
+                        ProgressView().controlSize(.small)
+                        Text(app.isInstallingUpdate ? "Updating…" : "Checking for updates…")
+                            .foregroundStyle(.secondary)
+                    } else if let status = app.updateStatusMessage {
+                        Text(status).foregroundStyle(.secondary)
+                    } else {
+                        Text("Version \(app.currentAppVersion)").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if app.availableUpdate != nil {
+                        Button("Update Now") {
+                            Task { await app.installAvailableUpdate() }
+                        }
+                        .disabled(app.isInstallingUpdate)
+                    }
+                    Button("Check for Updates") {
+                        Task { await app.checkForUpdates(userInitiated: true) }
+                    }
+                    .disabled(app.isCheckingForUpdates || app.isInstallingUpdate)
                 }
             }
             Section("Notifications") {

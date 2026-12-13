@@ -23,6 +23,8 @@ enum AppBanner: Hashable {
     case slideReview(SlideReview)
     /// A followed course has discussion sections the owner was never offered, such as one posted after the last choice.
     case newSections(courseID: Int, code: String, sections: [CourseSection])
+    /// A newer version of Lectern is available on GitHub Releases.
+    case updateAvailable(AvailableRelease)
 
     /// The banners for the current state.
     static func current(
@@ -36,7 +38,8 @@ enum AppBanner: Hashable {
         missingRequiredTools: [String] = [],
         jobFailed: Bool = false,
         expiredSignIns: Set<SignInService> = [],
-        slideReviews: [SlideReview] = []
+        slideReviews: [SlideReview] = [],
+        availableUpdate: AvailableRelease? = nil
     ) -> [AppBanner] {
         var banners: [AppBanner] = []
         if let developmentPath {
@@ -44,6 +47,9 @@ enum AppBanner: Hashable {
         }
         if let failure {
             banners.append(.failure(failure))
+        }
+        if let availableUpdate {
+            banners.append(.updateAvailable(availableUpdate))
         }
         if !missingRequiredTools.isEmpty {
             banners.append(.toolMissing)
@@ -105,6 +111,8 @@ enum AppBanner: Hashable {
             Self.slideReviewText(review)
         case .newSections(_, let code, let sections):
             Self.newSectionsText(code: code, sections: sections)
+        case .updateAvailable(let release):
+            "Lectern \(release.version) is available."
         }
     }
 
@@ -158,6 +166,17 @@ struct BannerView: View {
         case .newSections(let courseID, _, _):
             SettingsLink { Text("Open Settings") }
             Button("Dismiss") { app.dismissNewSections(courseID: courseID) }
+        case .updateAvailable(let release):
+            if app.isInstallingUpdate {
+                ProgressView().controlSize(.small)
+                Text("Updating…").foregroundStyle(.secondary)
+            } else {
+                Link("Release Notes", destination: release.releaseURL)
+                Button("Update") { Task { await app.installAvailableUpdate() } }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                Button("Later") { app.dismissAvailableUpdate() }
+            }
         case .development, .toolMissing, .publishFailed, .slideReview:
             EmptyView()
         }

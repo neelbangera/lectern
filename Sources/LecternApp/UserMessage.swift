@@ -19,6 +19,8 @@ enum UserMessage {
             return error.errorDescription ?? generic
         case let error as ClaudeError:
             return error.errorDescription ?? generic
+        case let error as AppUpdateError:
+            return error.errorDescription ?? generic
         case let error as LeccapDiscoveryError:
             return text(for: error)
         case let error as MigrationError:

@@ -56,6 +56,14 @@ final class AppModel {
     private(set) var slideReviews: [Int: SlideReview] = [:]
     /// Required command-line tools that weren't found at launch. Optional tools are never listed.
     private(set) var missingRequiredTools: [String]
+    /// A newer GitHub release found for Lectern, until dismissed or installed.
+    private(set) var availableUpdate: AvailableRelease?
+    /// Whether an update check is currently running.
+    private(set) var isCheckingForUpdates = false
+    /// Whether a verified update is currently downloading and staging.
+    private(set) var isInstallingUpdate = false
+    /// Feedback shown in Settings after a manual update check or update error.
+    private(set) var updateStatusMessage: String?
     /// The onboarding wizard, while onboarding is showing.
     private(set) var onboarding: OnboardingModel?
     /// The discussion sections the owner has been offered, per course. A discussion section missing from this record is new.
@@ -107,7 +115,8 @@ final class AppModel {
             missingRequiredTools: missingRequiredTools,
             jobFailed: jobFailed,
             expiredSignIns: expiredSignIns,
-            slideReviews: Array(slideReviews.values)
+            slideReviews: Array(slideReviews.values),
+            availableUpdate: availableUpdate
         )
     }
 
@@ -143,6 +152,9 @@ final class AppModel {
         Task { await watchPublishing() }
         Task { await watchServices() }
         Task { await watchLibraryUpdates() }
+        if GitHubAppUpdater.automaticChecksEnabled(defaults) {
+            Task { await checkForUpdates(userInitiated: false) }
+        }
         do {
             try await reloadCourses()
             await environment.background.start(
@@ -408,6 +420,56 @@ final class AppModel {
     /// Clears the job-failure banner.
     func dismissJobFailure() {
         jobFailed = false
+    }
+
+    /// The running app's version string (for example `0.1.0`).
+    var currentAppVersion: String {
+        environment.updater.currentVersion
+    }
+
+    /// Checks GitHub Releases for a newer version of Lectern. Silent on network errors when automatic; reports status in Settings when user-initiated.
+    func checkForUpdates(userInitiated: Bool) async {
+        guard !isCheckingForUpdates, !isInstallingUpdate else { return }
+        isCheckingForUpdates = true
+        if userInitiated {
+            updateStatusMessage = nil
+        }
+        defer { isCheckingForUpdates = false }
+        do {
+            if let release = try await environment.updater.checkForUpdate() {
+                availableUpdate = release
+                updateStatusMessage = "Lectern \(release.version) is available."
+            } else {
+                availableUpdate = nil
+                if userInitiated {
+                    updateStatusMessage = "Lectern \(environment.updater.currentVersion) is up to date."
+                }
+            }
+        } catch {
+            if userInitiated {
+                updateStatusMessage = UserMessage.text(for: error)
+            }
+        }
+    }
+
+    /// Downloads, verifies, and installs `availableUpdate`, then relaunches Lectern.
+    func installAvailableUpdate() async {
+        guard let release = availableUpdate, !isInstallingUpdate else { return }
+        isInstallingUpdate = true
+        updateStatusMessage = "Downloading Lectern \(release.version)…"
+        defer { isInstallingUpdate = false }
+        do {
+            try await environment.updater.install(release)
+        } catch {
+            let message = UserMessage.text(for: error)
+            updateStatusMessage = message
+            failure = message
+        }
+    }
+
+    /// Hides the update-available banner for this session.
+    func dismissAvailableUpdate() {
+        availableUpdate = nil
     }
 
     /// Signs in to UMich from Settings.
