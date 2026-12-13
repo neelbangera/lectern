@@ -7,8 +7,8 @@ public struct LibraryEntry: Sendable, Hashable {
     public var course: Course
     /// Lecture or discussion.
     public var kind: RecordingKind
-    /// Lecture or discussion number, such as `5`.
-    public var number: Int
+    /// Lecture or discussion number, such as `5`, or nil for an extra such as a review session.
+    public var number: Int?
     /// Discussion section, such as `012`. A discussion without one is filed under `unsorted`.
     public var section: String?
     /// Topic, or nil to show `Untitled`.
@@ -30,7 +30,7 @@ public struct LibraryEntry: Sendable, Hashable {
     public init(
         course: Course,
         kind: RecordingKind,
-        number: Int,
+        number: Int?,
         section: String? = nil,
         topic: String?,
         date: Date,
@@ -53,9 +53,10 @@ public struct LibraryEntry: Sendable, Hashable {
         self.transcript = transcript
     }
 
-    /// Repository path, such as `fall-2030/demo101/lectures/05-graph-walks.md`.
+    /// Repository path, such as `fall-2030/demo101/lectures/05-graph-walks.md`, or `lectures/midterm-review.md` for an extra.
     public var path: String {
-        let file = "\(LibraryFormat.pad(number))-\(LibrarySlug.make(displayTopic)).md"
+        let prefix = number.map { LibraryFormat.pad($0) + "-" } ?? ""
+        let file = "\(prefix)\(LibrarySlug.make(displayTopic)).md"
         let folder = LibraryPath.courseFolder(course)
         switch kind {
         case .lecture:
@@ -65,8 +66,9 @@ public struct LibraryEntry: Sendable, Hashable {
         }
     }
 
-    /// Heading, such as `DEMO 101 · Lecture 05 · Graph Walks`.
+    /// Heading, such as `DEMO 101 · Lecture 05 · Graph Walks`, or `DEMO 101 · Midterm Review` for an extra.
     public var title: String {
+        guard let number else { return "\(course.code) · \(displayTopic)" }
         let label = kind == .lecture ? "Lecture" : "Discussion"
         return "\(course.code) · \(label) \(LibraryFormat.pad(number)) · \(displayTopic)"
     }
@@ -77,10 +79,10 @@ public struct LibraryEntry: Sendable, Hashable {
             "course: \(LibraryFormat.yaml(course.code))",
             "term: \(LibraryFormat.yaml(course.term))",
             "kind: \(kind.rawValue)",
-            "number: \(number)",
+            number.map { "number: \($0)" },
             "topic: \(LibraryFormat.yaml(displayTopic))",
             "date: \(LibraryFormat.day(date))",
-        ]
+        ].compactMap { $0 }
         if let instructor {
             frontMatter.append("instructor: \(LibraryFormat.yaml(instructor))")
         }

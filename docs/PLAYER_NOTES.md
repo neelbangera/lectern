@@ -33,7 +33,8 @@ To repeat the measurements, run the built binary directly with
 `LECTERN_DEV_PLAYER_CHECK=1` and `LECTERN_DEV_HOME=<temporary folder>`. It plays
 muted in a floating window for about 2 minutes, writes `[player]` lines to
 standard error, and quits. `LECTERN_DEV_PLAYER_CHECK=soak` plays for 10 minutes
-instead, toggling a panel every 15 s. Don't print other standard error output
+instead, toggling a panel every 15 s. `LECTERN_DEV_PLAYER_CHECK=cache` plays at
+2× until the whole file has downloaded and playback moves to it. Don't print other standard error output
 or error details, since they can hold the URL.
 
 ## Rendering approach
@@ -126,13 +127,17 @@ Both changes are outside the card's Touch list, as are the player's tests.
 
 ## Open problems
 
-- **It's not a full download, but it's a large one.** `AVPlayer` reads ahead to
-  about 2,400 s, or 40 minutes, within the first minute: about 470 MB of the
-  863 MB file, and 585 MB with four seeks. After that it takes only what playback
-  uses. `preferredForwardBufferDuration = 120` made no difference on this plain
-  MP4, so it was removed. A real limit would need our own
-  `AVAssetResourceLoaderDelegate`, which isn't worth it for a prototype. Decide
-  before relying on the player on a metered connection.
+- **Buffering at 2× (fixed 2026-11-21).** One connection to S3 gets about
+  0.5 MB/s, unevenly (0.12–0.5 MB/s seen), and 2× needs about 0.36 MB/s.
+  Several connections together reach about 1.3 MB/s, the line's limit to S3;
+  4 and 16 gave the same. The player now reads through `VideoLoader`, which
+  downloads 4 ranges at a time from the playback position and keeps the whole
+  file in the cache, so AVPlayer's own read-ahead (about 470 MB in the first
+  minute) is gone too. With 500 KB ranges, the `cache` check at 3× showed the
+  first frame after 2.8 s (1 MB ranges: 7.5 s), waited 1.75 s in its first 30 s,
+  and played again 0.48 s after a seek to the middle (before a waited range
+  was fetched at once: about 22 s). The whole 862 MB file took 13.4 minutes
+  (`manualWholeVideoDownload`, `LECTERN_MANUAL_VIDEO=1`).
 - **Playback stopped by itself in 3 of 7 finished runs.** Two show only as CPU
   falling away. The third, a 10-minute soak with diagnostics, went to paused
   with no stall, no error, and 40 minutes buffered, so it wasn't the network. The

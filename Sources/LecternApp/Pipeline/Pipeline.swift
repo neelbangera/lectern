@@ -86,6 +86,8 @@ actor Pipeline {
         var slides: TimeInterval = 3 * 3_600
         /// Slide checks in the two hours before a course's usual lecture time.
         var slidesBeforeLecture: TimeInterval = 30 * 60
+        /// How long a job that failed for good waits before it may be queued again, such as a recording Leccap hadn't finished processing.
+        var failedRetry: TimeInterval = 3_600
     }
 
     private let database: LocalDatabase
@@ -106,7 +108,10 @@ actor Pipeline {
     /// The owner's renames at the last check, or nil before the first. A change queues a publish.
     private var renames: [Int: String]?
     private var loop: Task<Void, Never>?
-    private var woken = false
+    /// The loop's wait between cycles, which `wake` ends early.
+    private var nap: Task<Void, Never>?
+    /// The longest wait between cycles. Periodic jobs and retries are due minutes apart, so a minute late costs nothing, and the app sleeps instead of checking every second.
+    static let idleWait: Duration = .seconds(60)
 
     /// A pipeline on `database`. `signedIn` lists the sign-ins held at launch.
     init(
@@ -148,6 +153,7 @@ actor Pipeline {
     /// Stops the loop. Running jobs finish on their own.
     func stop() {
         loop?.cancel()
+        nap?.cancel()
         loop = nil
     }
 
@@ -204,19 +210,19 @@ actor Pipeline {
         return info
     }
 
-    /// Runs one cycle soon.
+    /// Runs one cycle now, ending the loop's wait.
     func wake() {
-        woken = true
+        nap?.cancel()
     }
 
-    /// Runs one cycle, then waits up to 30 seconds or until woken, until stopped.
+    /// Runs one cycle, then waits up to `idleWait` or until woken, until stopped.
     private func runLoop() async {
         while !Task.isCancelled {
             cycle()
-            woken = false
-            for _ in 0..<30 where !woken && !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-            }
+            let nap = Task { _ = try? await Task.sleep(for: Self.idleWait) }
+            self.nap = nap
+            await nap.value
+            self.nap = nil
         }
     }
 
@@ -229,7 +235,11 @@ actor Pipeline {
         }
         let runner = runner
         // Each kind's running job blocks only that kind, so overlapping runs are safe and a long transcription never holds up the rest.
-        Task { try? await runner.runDue { [weak self] kind in await self?.isPaused(kind) ?? true } }
+        // Failures are reported as soon as the jobs end, not at the next cycle, which may be a minute away.
+        Task { [weak self] in
+            try? await runner.runDue { [weak self] kind in await self?.isPaused(kind) ?? true }
+            await self?.reportFailures()
+        }
         reportFailures()
     }
 
@@ -283,11 +293,16 @@ actor Pipeline {
         }
     }
 
-    /// Queues a job once. Publishing is queued again even after it ran, since the library changed; one still running is queued again when it ends.
+    /// Queues a job once. Publishing is queued again even after it ran, since the library changed; one still running is queued again when it ends. A job that failed for good is queued again once `failedRetry` has passed since its last run.
     private func queue(_ job: PipelineJob) {
         let added = (try? database.enqueueJob(kind: job.kind, key: job.key, runAt: now())) ?? false
-        if !added, case .publish = job, !requeue(job) {
-            again.insert(job)
+        if !added {
+            if case .publish = job {
+                if !requeue(job) { again.insert(job) }
+            } else if let record = try? database.job(kind: job.kind, key: job.key), record.state == .failed,
+                      now().timeIntervalSince(record.nextRunAt) >= periods.failedRetry {
+                requeue(job)
+            }
         }
         wake()
     }

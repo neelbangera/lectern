@@ -4,7 +4,7 @@ import LecternQuiz
 
 /// Where the player gets a lecture's questions, the grader, and the outcome log. The app's is `QuizService`; tests use fakes.
 protocol QuizProviding: Sendable {
-    /// Grades answers with the model Settings names at the time.
+    /// Grades answers with the model and effort Settings name at the time.
     var grader: any QuizGrading { get }
     /// The saved quiz for a recording when it came from this transcript, or nil. Never writes.
     func cachedQuiz(recordingID: Int, transcript: [TranscriptSegment]) async -> LectureQuiz?
@@ -26,15 +26,15 @@ protocol QuizStoring: Sendable {
 
 extension QuizStore: QuizStoring {}
 
-/// The app's lecture quizzes: cached in a `QuizStore`, written with the question model Settings names when the transcript changed, once per recording even when two callers ask at the same time.
+/// The app's lecture quizzes: cached in a `QuizStore`, written with the question model and effort Settings name when the transcript changed, once per recording even when two callers ask at the same time.
 actor QuizService: QuizProviding {
     /// Transcripts that end before this many seconds get no questions.
     static let minimumLength: TimeInterval = 240
 
     nonisolated let grader: any QuizGrading
     private let store: any QuizStoring
-    private let writingModel: @Sendable () -> ClaudeModel
-    private let writer: @Sendable (ClaudeModel) -> any QuizWriting
+    private let writing: @Sendable () -> ClaudeChoice
+    private let writer: @Sendable (ClaudeChoice) -> any QuizWriting
 
     /// One write in flight and how many callers wait for it. It's cancelled when the last one leaves.
     private struct Write {
@@ -50,30 +50,30 @@ actor QuizService: QuizProviding {
 
     private var writes: [WriteKey: Write] = [:]
 
-    /// Creates a service. `writer` makes a writer for the model `writingModel` names when a write starts.
+    /// Creates a service. `writer` makes a writer for the model and effort `writing` names when a write starts.
     init(
         store: any QuizStoring,
         grader: any QuizGrading,
-        writingModel: @escaping @Sendable () -> ClaudeModel,
-        writer: @escaping @Sendable (ClaudeModel) -> any QuizWriting
+        writing: @escaping @Sendable () -> ClaudeChoice,
+        writer: @escaping @Sendable (ClaudeChoice) -> any QuizWriting
     ) {
         self.store = store
         self.grader = grader
-        self.writingModel = writingModel
+        self.writing = writing
         self.writer = writer
     }
 
-    /// The real service: quizzes in `folder`, Claude Code for writing and grading, and the models from `defaults`.
+    /// The real service: quizzes in `folder`, Claude Code for writing and grading, and the models and efforts from `defaults`.
     static func live(folder: URL, defaults: UserDefaults) -> QuizService {
         let runner = ClaudeCodeRunner()
         return QuizService(
             store: QuizStore(folder: folder),
             grader: SettingsQuizGrader(
-                model: QuizSettings.gradingModelReader(defaults),
-                makeGrader: { ClaudeQuizGrader(runner: runner, model: $0) }
+                choice: QuizSettings.gradingReader(defaults),
+                makeGrader: { ClaudeQuizGrader(runner: runner, model: $0.model, effort: $0.effort) }
             ),
-            writingModel: QuizSettings.writingModelReader(defaults),
-            writer: { ClaudeQuizWriter(runner: runner, model: $0) }
+            writing: QuizSettings.writingReader(defaults),
+            writer: { ClaudeQuizWriter(runner: runner, model: $0.model, effort: $0.effort) }
         )
     }
 
@@ -102,7 +102,7 @@ actor QuizService: QuizProviding {
             write = existing
         } else {
             let store = store
-            let writer = writer(writingModel())
+            let writer = writer(writing())
             write = Write(
                 id: UUID(),
                 task: Task {

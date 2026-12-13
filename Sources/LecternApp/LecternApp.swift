@@ -10,6 +10,7 @@ struct LecternApp: App {
         WindowGroup("Lectern", id: "main") {
             RootView()
                 .environment(app)
+                .textSelection(.enabled)
                 #if DEBUG
                 .task { await DevelopmentSessionCheck.runIfRequested(session: app.environment.umich) }
                 .modifier(DevelopmentPlayerLaunch())
@@ -25,12 +26,17 @@ struct LecternApp: App {
             PlayerPlaceholderView()
                 .environment(app)
                 .environment(playerWindow)
+                .textSelection(.enabled)
+                // A `Window` scene can't go full screen unless asked. There, the toolbar slides down only when the pointer reaches the top.
+                .windowFullScreenBehavior(.enabled)
+                .windowToolbarFullScreenVisibility(.onHover)
         }
         .defaultSize(width: 1280, height: 760)
         .commands { PlaybackCommands() }
         Settings {
             SettingsView()
                 .environment(app)
+                .textSelection(.enabled)
         }
     }
 }

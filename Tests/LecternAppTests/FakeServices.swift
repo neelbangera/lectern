@@ -33,9 +33,16 @@ struct FakeServiceEvents: ServiceEventSource {
 @MainActor
 final class FakeUMichSession: UMichSession {
     private(set) var isSignedIn: Bool
+    /// Whether waiting for a browser sign-in renews the session straight away.
+    private let browserSignsIn: Bool
 
-    init(signedIn: Bool) {
+    init(signedIn: Bool, browserSignsIn: Bool = false) {
         isSignedIn = signedIn
+        self.browserSignsIn = browserSignsIn
+    }
+
+    func renewWhenBrowserSignsIn() async -> Bool {
+        browserSignsIn
     }
 
     func signIn() async throws {
@@ -86,6 +93,7 @@ func makeTestModel(
     publishing: [PublishEvent] = [],
     services: [ServiceEvent] = [],
     umichSignedIn: Bool = false,
+    umichBrowserSignsIn: Bool = false,
     googleSignedIn: Bool = false,
     installedTools: @escaping @Sendable (String) -> Bool = { _ in true },
     databasePath: String? = nil,
@@ -96,7 +104,7 @@ func makeTestModel(
     let environment = AppEnvironment(
         databasePath: databasePath ?? NSTemporaryDirectory() + "lectern-tests-\(UUID().uuidString).sqlite",
         developmentDatabasePath: nil,
-        umich: FakeUMichSession(signedIn: umichSignedIn),
+        umich: FakeUMichSession(signedIn: umichSignedIn, browserSignsIn: umichBrowserSignsIn),
         google: FakeGoogleDriveSession(signedIn: googleSignedIn),
         catalog: UnavailableLectureCatalog(),
         publishing: FakePublishEvents(scripted: publishing),

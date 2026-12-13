@@ -8,8 +8,20 @@ import SwiftUI
 @MainActor
 @Observable
 final class PlayerWindowState {
-    /// The recording the window plays, or the Dev menu's test lecture value. Nil until something opens one.
-    var recordingID: Int?
+    /// The UserDefaults key the recording is saved under.
+    static let recordingKey = "playerRecordingID"
+
+    /// The recording the window plays, or the Dev menu's test lecture value. Nil until something opens one. It's saved, because macOS reopens the player window on relaunch and the window must know what it showed.
+    var recordingID: Int? {
+        didSet { defaults.set(recordingID, forKey: Self.recordingKey) }
+    }
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        recordingID = defaults.object(forKey: Self.recordingKey) as? Int
+    }
 }
 
 /// The recording offered after the one playing: its id and standard name.
@@ -119,7 +131,7 @@ struct PlayerPlaceholderView: View {
         if recordingID == DevelopmentLecture.windowValue {
             do {
                 let lecture = try DevelopmentLecture.load()
-                let model = PlayerModel(title: lecture.title, info: lecture.info, transcript: lecture.transcript)
+                let model = PlayerModel(title: lecture.title, info: lecture.info, transcript: lecture.transcript, cache: .shared)
                 // The development grader and sample questions, so the card shows without Claude.
                 model.attachQuiz(QuizSession(
                     quiz: DevelopmentQuizGrader.sampleQuiz(recordingID: recordingID, transcript: lecture.transcript),
@@ -142,7 +154,7 @@ struct PlayerPlaceholderView: View {
             courseID = content.courseID
             let model = PlayerModel(
                 title: content.title, info: content.info, transcript: content.transcript,
-                transcriptState: content.transcriptState, memory: content.memory
+                transcriptState: content.transcriptState, memory: content.memory, cache: .shared
             )
             self.model = model
             shownTranscriptState = content.transcriptState

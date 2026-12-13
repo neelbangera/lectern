@@ -80,7 +80,7 @@ public struct ClaudeCodeRunner: ClaudeRunning {
         [
             "-p",
             "--model", call.model.cliAlias,
-            "--effort", call.effort.rawValue,
+            "--effort", call.effort.cliValue,
             "--tools", "",
             "--no-session-persistence",
             "--setting-sources", "",

@@ -42,7 +42,7 @@ private func reason(_ item: MigrationItem?) -> String? {
     let differing = item(plan, "demo101/timestamped/005.md")
     #expect(differing?.destination == "fall-2030/demo101/lectures/05-untitled.md")
     #expect(reason(differing)?.contains("plain copy has 6 words") == true)
-    #expect(reason(differing)?.contains("no slide deck") == true)
+    #expect(reason(differing)?.contains("no topic") == true)
 
     let deck = item(plan, "demo101/slides/001-graph-walks.pdf")
     #expect(deck?.destination == "fall-2030/demo101/slides/01-graph-walks.pdf")

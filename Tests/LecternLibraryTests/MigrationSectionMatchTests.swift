@@ -25,7 +25,8 @@ private let noMatch = MigrationStatus.unmatched("no recording of section 012 on 
 @Test func oneMatchingSectionRecordingFilesTheDiscussionReady() throws {
     let plan = try sectionPlan([sectionRecording(id: 1)])
 
-    #expect(discussion(plan)?.destination == "fall-2030/demo101/discussions/012/01-intro-lab.md")
+    // The match gives the file Lectern's name for the recording.
+    #expect(discussion(plan)?.destination == "fall-2030/demo101/discussions/012/01-fake-topic.md")
     #expect(discussion(plan)?.status == .ready)
 }
 
@@ -54,12 +55,12 @@ private let noMatch = MigrationStatus.unmatched("no recording of section 012 on 
     #expect(discussion(junkAndReal)?.status == .ready)
 }
 
-@Test func hiddenRecordingStillMatches() throws {
+@Test func hiddenRecordingStillMatchesAndIsSkipped() throws {
     var hidden = sectionRecording(id: 1)
     hidden.isHidden = true
 
     let plan = try sectionPlan([hidden])
-    #expect(discussion(plan)?.status == .ready)
+    #expect(discussion(plan)?.status == .skipped("hidden in Lectern"))
 }
 
 @Test func otherCoursesWrongSectionsAndLectureRecordingsAreIgnored() throws {

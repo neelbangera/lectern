@@ -32,6 +32,16 @@ struct LibraryRow: Identifiable, Hashable {
     var isUnwatched: Bool { watch != .watched }
 }
 
+/// One week of the library list: its title, such as `Last Week`, and its recordings.
+struct WeekGroup: Identifiable, Hashable {
+    /// The week's first day, which identifies it.
+    let start: Date
+    let title: String
+    var rows: [LibraryRow]
+
+    var id: Date { start }
+}
+
 /// Turns one course's saved recordings into the library list, using the naming and section rules.
 enum LibraryListing {
     /// The time zone for dates in names, the same default `SectionRules` uses.
@@ -127,6 +137,68 @@ enum LibraryListing {
     /// A playback speed the way the player shows it, such as `2×` or `1.75×`. Same format as `PlayerModel.speedText`, which is internal to LecternPlayer.
     private static func speedLabel(_ speed: Float) -> String {
         speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
+    }
+
+    /// The name a library row shows. The standard name loses its `Untitled` placeholder, and, when only one course is on show, its course code, which the window title already gives: `Lecture 17` for `FAKE 101 · Lecture 17 · Untitled`. The owner's rename shows as written.
+    static func shortName(_ row: LibraryRow, showsCourse: Bool) -> String {
+        guard row.rename == nil else { return row.displayName }
+        var name = row.displayName
+        let untitled = " · Untitled"
+        if name.hasSuffix(untitled) {
+            name.removeLast(untitled.count)
+        }
+        let prefix = "\(row.courseCode) · "
+        if !showsCourse, !row.courseCode.isEmpty, name.hasPrefix(prefix) {
+            name.removeFirst(prefix.count)
+        }
+        return name
+    }
+
+    /// Rows grouped by the week they were recorded, in the order given (the list's newest first). Weeks start on the calendar's first weekday, in `timeZone`.
+    static func weekGroups(_ rows: [LibraryRow], now: Date = .now, calendar base: Calendar = .current) -> [WeekGroup] {
+        var calendar = base
+        calendar.timeZone = timeZone
+        var groups: [WeekGroup] = []
+        for row in rows {
+            guard let week = calendar.dateInterval(of: .weekOfYear, for: row.start) else { continue }
+            if groups.last?.start == week.start {
+                groups[groups.count - 1].rows.append(row)
+            } else if let index = groups.firstIndex(where: { $0.start == week.start }) {
+                groups[index].rows.append(row)
+            } else {
+                groups.append(WeekGroup(start: week.start, title: weekTitle(week, now: now, calendar: calendar), rows: [row]))
+            }
+        }
+        return groups
+    }
+
+    /// `This Week`, `Last Week`, or the week's days, such as `Oct 19 – 25` or `Sep 28 – Oct 4`. A week from another year adds the year.
+    static func weekTitle(_ week: DateInterval, now: Date, calendar: Calendar) -> String {
+        if let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now) {
+            if week.start == thisWeek.start { return "This Week" }
+            if let last = calendar.date(byAdding: .weekOfYear, value: -1, to: thisWeek.start), week.start == last {
+                return "Last Week"
+            }
+        }
+        let lastDay = calendar.date(byAdding: .day, value: -1, to: week.end) ?? week.end
+        let plain = Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone)
+        let style = plain.month(.abbreviated).day()
+        let sameMonth = calendar.isDate(week.start, equalTo: lastDay, toGranularity: .month)
+        let end = sameMonth ? lastDay.formatted(plain.day()) : lastDay.formatted(style)
+        var title = "\(week.start.formatted(style)) – \(end)"
+        if !calendar.isDate(lastDay, equalTo: now, toGranularity: .year) {
+            title += ", \(calendar.component(.year, from: lastDay))"
+        }
+        return title
+    }
+
+    /// Words for a transcript that isn't final yet, such as `Temporary transcript`. Nil for a final one, which is the usual state and needs no label.
+    static func transcriptNote(_ state: TranscriptState) -> String? {
+        switch state {
+        case .none: "No transcript"
+        case .temporary: "Temporary transcript"
+        case .final: nil
+        }
     }
 
     /// How many of the rows are unwatched, which the sidebar badge shows. Zero means no badge.

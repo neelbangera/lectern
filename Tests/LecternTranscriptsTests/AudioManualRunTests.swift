@@ -33,3 +33,22 @@ func manualRunOnLocalLecture() async throws {
     #expect(bytes > 0)
     #expect(!segments.isEmpty)
 }
+
+private let manualAudioURL = ProcessInfo.processInfo.environment["LECTERN_MANUAL_AUDIO_URL"]
+
+/// Fetches one real recording's audio over the network, with only its audio chunks downloaded, and prints the time and size. Skipped unless LECTERN_MANUAL_AUDIO_URL is a recording's MP4 URL. Takes about two minutes.
+@Test(.enabled(if: manualAudioURL != nil, "set LECTERN_MANUAL_AUDIO_URL"), .timeLimit(.minutes(10)))
+func manualAudioFetchOverNetwork() async throws {
+    let source = try #require(manualAudioURL.flatMap(URL.init(string:)))
+    let work = FileManager.default.temporaryDirectory.appending(path: "lectern-audio-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: work) }
+    let started = ContinuousClock.now
+
+    let speech = try await AudioFetcher().fetchSpeechAudio(from: source, into: work)
+
+    let bytes = try FileManager.default.attributesOfItem(atPath: speech.path)[.size] as? Int ?? 0
+    print("speech audio: \(bytes) bytes in \(started.duration(to: .now))")
+    #expect(bytes > 0)
+    #expect(!FileManager.default.fileExists(atPath: work.appending(path: "source.mp4").path))
+}

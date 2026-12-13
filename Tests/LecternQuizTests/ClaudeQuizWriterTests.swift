@@ -28,6 +28,14 @@ struct ClaudeQuizWriterTests {
         #expect(prompt.contains("[0.0] Welcome to a made-up lecture.\n[12.3] Here is an invented idea."))
     }
 
+    @Test("a discussion's prompt carries the discussion rules; a lecture's doesn't")
+    func discussionRules() {
+        var discussion = request()
+        discussion.kind = .discussion
+        #expect(ClaudeQuizWriter.prompt(for: discussion).contains(ClaudeQuizWriter.discussionRules))
+        #expect(!ClaudeQuizWriter.prompt(for: request()).contains("discussion section"))
+    }
+
     @Test("slide text is capped, and left out when absent")
     func slideTextCap() {
         let long = String(repeating: "a", count: ClaudeQuizWriter.slideTextLimit) + String(repeating: "Z", count: 10_000)
@@ -133,6 +141,16 @@ struct ClaudeQuizGraderTests {
         #expect(call.model == .sonnet)
         #expect(call.effort == .low)
         #expect(call.timeout == 90)
+    }
+
+    @Test("grades with the model and effort it was made with")
+    func chosenEffort() async throws {
+        let runner = FakeRunner(reply: #"{"verdict":"sufficient","feedback":"Yes."}"#)
+        _ = try await ClaudeQuizGrader(runner: runner, model: .haiku, effort: .max).grade("An answer", to: checkpoint, excerpt: "", earlier: [])
+        let call = try #require(runner.calls.first)
+        #expect(call.model == .haiku)
+        #expect(call.effort == .max)
+        #expect(ClaudeCodeRunner.arguments(for: call).contains("max"))
     }
 
     @Test("an unknown verdict or empty feedback can't be read")

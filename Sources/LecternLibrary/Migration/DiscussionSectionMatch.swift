@@ -7,6 +7,8 @@ import LecternCore
 struct DiscussionSectionMatch: Equatable {
     /// How many recordings of the section are on the day, with junk left out.
     let count: Int
+    /// The one recording on the day, or nil when there are none or several.
+    let recording: Recording?
     /// The section the discussion is filed under.
     let section: String
     /// The Detroit calendar day of the discussion, such as `2030-09-03`.
@@ -17,13 +19,15 @@ struct DiscussionSectionMatch: Equatable {
         let day = LibraryFormat.day(date)
         self.section = section
         self.day = day
-        count = recordings.filter { recording in
+        let matches = recordings.filter { recording in
             recording.courseID == courseID
                 && recording.kind == .discussion
                 && recording.section == section
                 && !recording.isJunk
                 && LibraryFormat.day(recording.start) == day
-        }.count
+        }
+        count = matches.count
+        recording = matches.count == 1 ? matches[0] : nil
     }
 
     /// The reason the discussion is unmatched, or nil when exactly one recording matches. Zero and two or more are both unmatched, so nothing is guessed.

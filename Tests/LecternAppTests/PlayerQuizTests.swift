@@ -61,17 +61,37 @@ private func quizSession(finished: Set<String> = [], isOn: Bool = true) -> QuizS
 }
 
 @MainActor
-@Test func aSeekPastACheckpointDoesNotOpenIt() {
+@Test func aSeekOverAnUnansweredQuestionGoesThrough() {
     let model = quizPlayer()
     defer { model.stop() }
     let session = quizSession()
     model.attachQuiz(session)
 
-    model.playbackTicked(99.5)
-    model.seek(to: 100.2)
-    model.playbackTicked(100.2)
-    model.playbackTicked(100.45)
-    #expect(session.active == nil)
+    model.playbackTicked(60)
+    for target in [150.0, 20, 100] {
+        model.seek(to: target)
+        #expect(model.currentTime == target)
+        #expect(session.active == nil)
+    }
+}
+
+@MainActor
+@Test(arguments: [150.0, 50])
+func aSeekWhileAQuestionIsOpenClosesItAndPlays(target: Double) {
+    let model = quizPlayer()
+    defer { model.stop() }
+    let session = quizSession()
+    model.attachQuiz(session)
+    model.playbackTicked(99.8)
+    model.playbackTicked(100.05)
+    #expect(model.isQuestionOpen)
+
+    model.seek(to: target)
+    #expect(model.currentTime == target)
+    #expect(!model.isQuestionOpen)
+    // Not ended, so playing up to it opens it again.
+    #expect(!session.finished.contains("q01"))
+    #expect(model.player.rate == 1)
 }
 
 @MainActor

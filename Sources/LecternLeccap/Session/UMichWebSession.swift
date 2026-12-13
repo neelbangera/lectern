@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import OSLog
 import WebKit
@@ -47,6 +48,8 @@ public final class UMichWebSession: NSObject {
     private var pendingSave: Task<Void, Never>?
     /// The open sign-in window.
     private var window: SignInWindow?
+    /// The window shown while the owner signs in in Brave.
+    private var braveWindow: BraveSignInWindow?
     /// The browser sign-in being borrowed, which a second caller joins.
     private var borrowing: Task<Bool, Never>?
     /// The sign-in in progress, which a second caller joins.
@@ -69,20 +72,22 @@ public final class UMichWebSession: NSObject {
         dataStore.httpCookieStore.add(self)
     }
 
-    /// Signs in, showing the sign-in window only when Canvas doesn't accept the saved session and no browser on this Mac has a UMich sign-in to borrow. Throws when the owner closes the window.
+    /// Signs in. When Canvas doesn't accept the saved session and no browser on this Mac has a UMich sign-in to borrow, it sends the owner to Brave to sign in and takes the sign-in from there; Lectern's own sign-in window opens only without Brave or when the owner asks for it. Throws when the owner cancels.
     public func signIn() async throws {
         if let signingIn {
             window?.bringForward()
+            braveWindow?.bringForward()
             return try await signingIn.value
         }
         let task = Task {
             defer {
                 self.signingIn = nil
                 self.window = nil
+                self.braveWindow = nil
             }
             let accepted = await self.fetcher.hasCanvasSession()
             Self.log("Canvas \(accepted ? "accepts" : "doesn't accept") the saved session")
-            if !accepted, await !self.signInFromBrowser() {
+            if !accepted, await !self.signInFromBrowser(), try await !self.signInThroughBrave() {
                 let window = SignInWindow(configuration: Self.configuration(dataStore: self.dataStore)) { [fetcher] in
                     await fetcher.hasCanvasSession()
                 }
@@ -110,21 +115,72 @@ public final class UMichWebSession: NSObject {
         return renewed
     }
 
-    /// Borrows a UMich sign-in from the owner's browsers, Brave first, so they sign in where their passwords, passkeys, and Touch ID work. Each candidate's cookies are tried in the hidden web view and removed again if Canvas doesn't accept them.
-    private func signInFromBrowser() async -> Bool {
+    /// While the session has ended, waits for a browser on this Mac to sign in to UMich again and takes that sign-in. Every 5 seconds it checks whether a browser's UMich session cookies changed, from names and times only, so nothing is borrowed and no keychain prompt appears until there's a new sign-in. The cookie databases are read only when their files' modification times changed, so an idle browser costs a few `stat` calls. Returns whether it renewed, or false once cancelled.
+    public func renewWhenBrowserSignsIn() async -> Bool {
+        let latestChange = { await Task.detached { BrowserCookieSource.all.map { latestSessionCookieChange(in: $0) }.max() ?? 0 }.value }
+        let filesStamp = { await Task.detached { BrowserCookieSource.all.map { cookieFilesStamp(in: $0) } }.value }
+        var seen = await latestChange()
+        var seenFiles = await filesStamp()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(5))
+            let files = await filesStamp()
+            guard files != seenFiles, !Task.isCancelled else { continue }
+            seenFiles = files
+            let latest = await latestChange()
+            guard latest > seen, !Task.isCancelled else { continue }
+            seen = latest
+            Self.log("a browser's UMich sign-in changed")
+            if await renewWithoutWindow() {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Opens Canvas's sign-in in Brave and waits for Brave's UMich session cookies to change, then borrows the new sign-in. Returns false without Brave, or when the owner asks for Lectern's own window. Throws when the owner cancels.
+    private func signInThroughBrave() async throws -> Bool {
+        let brave = BrowserCookieSource.brave
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: brave.bundleID) else { return false }
+        let openBrave = {
+            NSWorkspace.shared.open([canvasSignInURL], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        }
+        let window = BraveSignInWindow(openBrave: { openBrave() })
+        braveWindow = window
+        var seen = await Task.detached { latestSessionCookieChange(in: brave) }.value
+        openBrave()
+        Self.log("opened sign-in in Brave")
+        let watching = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                let latest = await Task.detached { latestSessionCookieChange(in: brave) }.value
+                guard latest > seen, !Task.isCancelled else { continue }
+                seen = latest
+                if await self.signInFromBrowser(only: brave) {
+                    window.finish(.success(.signedIn))
+                    return
+                }
+            }
+        }
+        defer { watching.cancel() }
+        return try await window.run() == .signedIn
+    }
+
+    /// Borrows a UMich sign-in from the owner's browsers, Brave first, or from `only` when given, so they sign in where their passwords, passkeys, and Touch ID work. Each candidate's cookies are tried in the hidden web view and removed again if Canvas doesn't accept them.
+    private func signInFromBrowser(only source: BrowserCookieSource? = nil) async -> Bool {
         // One attempt at a time, so the keychain asks once even when sign-in and the background work both ask.
         if let borrowing {
             return await borrowing.value
         }
-        let task = Task { await self.borrowFromBrowsers() }
+        let task = Task { await self.borrowFromBrowsers(only: source) }
         borrowing = task
         defer { borrowing = nil }
         return await task.value
     }
 
     /// Tries each browser's sign-in in turn. Only `signInFromBrowser` calls this.
-    private func borrowFromBrowsers() async -> Bool {
+    private func borrowFromBrowsers(only source: BrowserCookieSource?) async -> Bool {
         let candidates = await Task.detached { findBrowserSignIns() }.value
+            .filter { source == nil || $0.source.bundleID == source?.bundleID }
         Self.log("browser sign-ins found: \(candidates.map(\.source.name))")
         for candidate in candidates {
             // Off the main thread: reading a Chromium key can wait on the keychain's "allow" prompt.

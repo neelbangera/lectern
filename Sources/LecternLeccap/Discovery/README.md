@@ -20,8 +20,12 @@ database adapter lives outside it.
 
 ## Rules
 
-- **One request at a time.** Every request after the first waits `spacing`
-  (2 s) through the injected `pause`, so tests never wait in real time.
+- **One request at a time.** Every request after the first waits through the
+  injected `pause`, so tests never wait in real time: `spacing` (2 s) before
+  anything that reaches Leccap, Canvas tool pages included, and the shorter
+  `canvasSpacing` (0.25 s) before a Canvas API call.
+- **Tabs only when needed.** A course already saved had the recordings tool,
+  so its `/tabs` request is skipped unless first contact needs the tool page.
 - **Backoff.** A 429 or 503 is retried for the same URL, up to
   `backoffRetryLimit` (3) times. Each retry waits through `pause` for the
   `Retry-After` header when present, capped at 8 s (the longest backoff).

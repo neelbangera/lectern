@@ -2,6 +2,7 @@ import Foundation
 import LecternCore
 import LecternLeccap
 import LecternLibrary
+import LecternPlayer
 import LecternSlides
 import LecternTranscripts
 
@@ -55,6 +56,12 @@ final class LiveBackgroundWork: BackgroundWork {
     private let folders: PipelineFolders
     private var pipeline: Pipeline?
     private var checkout: URL?
+    /// The last hand-over of a publisher to the pipeline, which `publishWritten` waits for.
+    private var publisherChange: Task<Void, Never>?
+    /// Makes the publisher for a checkout, with the callback that hears each batch's outcome. Tests pass a fake.
+    var makePublisher: (URL, @escaping @Sendable ((any Error)?) -> Void) -> any LibraryPublishing = { folder, report in
+        LibraryPublisher(checkout: folder, report: report)
+    }
 
     /// Work that reads Leccap through `fetcher` and Drive through `drive`, keeping its files in `support`.
     init(fetcher: any LeccapSessionFetcher, drive: any DriveClient, support: URL) {
@@ -65,7 +72,7 @@ final class LiveBackgroundWork: BackgroundWork {
 
     func start(database: LocalDatabase, signedIn: Set<SignInService>, library: URL?) async {
         guard pipeline == nil else { return }
-        let work = PipelineWork(
+        var work = PipelineWork(
             database: database,
             fetcher: fetcher,
             drive: drive,
@@ -75,6 +82,7 @@ final class LiveBackgroundWork: BackgroundWork {
             words: .english,
             folders: folders
         )
+        work.localVideo = { VideoCache.shared.storedFile(for: $0) }
         let pipeline = Pipeline(database: database, work: work, events: events, signedIn: signedIn)
         self.pipeline = pipeline
         await pipeline.start()
@@ -91,11 +99,11 @@ final class LiveBackgroundWork: BackgroundWork {
         self.checkout = checkout
         let events = events
         let publisher = checkout.map { folder in
-            LibraryPublisher(checkout: folder, report: { error in
+            makePublisher(folder) { error in
                 events.send(.publish(error.map { .failed($0) } ?? .succeeded))
-            })
+            }
         }
-        Task { await pipeline.setPublisher(publisher) }
+        publisherChange = Task { await pipeline.setPublisher(publisher) }
     }
 
     func coursesChanged() {
@@ -108,7 +116,9 @@ final class LiveBackgroundWork: BackgroundWork {
         Task { await pipeline.refresh() }
     }
 
+    /// Commits files already written, once the publisher from the last `setLibrary` has reached the pipeline. Without that wait, the import's files arrived before publishing was on and were dropped.
     func publishWritten(_ paths: [String]) async {
+        await publisherChange?.value
         await pipeline?.publishWritten(paths)
     }
 

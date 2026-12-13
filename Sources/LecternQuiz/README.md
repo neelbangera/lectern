@@ -11,12 +11,12 @@ Shared types (`LectureQuiz`, `QuizCheckpoint`, `QuizWriting`, `QuizGrading`,
 
 | File | Contents |
 | --- | --- |
-| `ClaudeModel.swift` | `ClaudeModel` (haiku, sonnet, opus, fable) with CLI alias, Settings name, and defaults (grading sonnet, writing opus); `ClaudeEffort` |
+| `ClaudeModel.swift` | `ClaudeModel` (haiku, sonnet, opus, fable) with CLI alias, Settings name, and defaults (grading sonnet, writing opus); `ClaudeEffort` (low, medium, high, xhigh, max; defaults grading low, writing high); `ClaudeChoice`, a model and effort together |
 | `ClaudeError.swift` | `ClaudeError`: not installed, not signed in, failed with exit code, timed out, unreadable reply. Fixed text that never repeats the prompt |
 | `ClaudeRunner.swift` | `ClaudeCall`, the `ClaudeRunning` protocol, `ClaudeCodeRunner` (finds the binary, builds arguments, runs `Process` with the prompt on stdin, reads both pipes at once, kills the child on timeout or cancellation), `ClaudeReply` (reads the JSON envelope) |
 | `QuizNormalizer.swift` | `CheckpointDraft`, `QuizNormalizer` (sort, clamp, snap to slide change or segment end, drop empty and crowded stops, ids, `coversFrom`), `LectureQuiz.fingerprint(of:)` |
-| `ClaudeQuizWriter.swift` | `ClaudeQuizWriter: QuizWriting`: prompt, rules, and schema for writing checkpoints (high effort, 10 min timeout) |
-| `ClaudeQuizGrader.swift` | `ClaudeQuizGrader: QuizGrading`: prompt, rules, and schema for grading with hints that never give the answer (low effort, 90 s timeout) |
+| `ClaudeQuizWriter.swift` | `ClaudeQuizWriter: QuizWriting`: prompt, rules, and schema for writing checkpoints; a discussion gets extra rules for one deeper stop per worked problem, about every 8 to 12 min (the effort it's given, high by default; 10 min timeout) |
+| `ClaudeQuizGrader.swift` | `ClaudeQuizGrader: QuizGrading`: prompt, rules, and schema for grading with hints that never give the answer (the effort it's given, low by default; 90 s timeout) |
 | `QuizStore.swift` | `QuizStore` actor: `<recordingID>.json` per quiz, `outcomes.jsonl`, and which checkpoints are finished |
 
 ## How Claude Code is run

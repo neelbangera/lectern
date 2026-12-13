@@ -39,6 +39,8 @@ public final class LeccapWebFetcher: NSObject, LeccapSessionFetcher {
     private var loadFailed = false
     /// HTTP status of the latest main-frame response.
     private var pageStatus = 200
+    /// Whether the web view shows an empty local page rather than a real one, whose scripts could keep running between requests.
+    private var onEmptyPage = false
 
     /// Creates a fetcher that uses the session in `configuration`.
     init(configuration: WKWebViewConfiguration) {
@@ -81,14 +83,28 @@ public final class LeccapWebFetcher: NSObject, LeccapSessionFetcher {
         let previous = lastRequest
         let request = Task { () -> Bool in
             await previous?.value
-            return await self.renewCanvasSession()
+            let renewed = await self.renewCanvasSession()
+            await self.park()
+            return renewed
         }
         lastRequest = Task { _ = await request.value }
         return await request.value
     }
 
-    /// Runs one request. A Canvas API 401 is the expiry signal there, because Canvas never redirects its API to Okta. Canvas's own session ends long before Okta's, so a 401 first renews Canvas through Okta and tries once more.
+    /// Runs one request, then parks the web view on an empty page.
     private func perform(_ url: URL) async throws -> FetchedResponse {
+        do {
+            let response = try await send(url)
+            await park()
+            return response
+        } catch {
+            await park()
+            throw error
+        }
+    }
+
+    /// Runs one request and leaves the web view wherever it ended. A Canvas API 401 is the expiry signal there, because Canvas never redirects its API to Okta. Canvas's own session ends long before Okta's, so a 401 first renews Canvas through Okta and tries once more.
+    private func send(_ url: URL) async throws -> FetchedResponse {
         let response = try await isToolLaunch(url) ? launchTool(url) : scriptedFetch(url)
         guard isCanvasSignedOut(url: url, statusCode: response.statusCode) else { return response }
         guard await renewCanvasSession() else { throw LeccapDiscoveryError.sessionExpired }
@@ -155,9 +171,21 @@ public final class LeccapWebFetcher: NSObject, LeccapSessionFetcher {
     private func openOrigin(of url: URL) async throws {
         guard let origin = originURL(of: url) else { throw LeccapDiscoveryError.requestFailed }
         guard originURL(of: webView.url) != origin else { return }
+        try await showEmptyPage(origin)
+    }
+
+    /// Swaps a real page for an empty one on the same origin, so no Canvas or Leccap script runs while the fetcher waits for its next request. Runs inside a queued request, or right after one.
+    private func park() async {
+        guard !onEmptyPage, let origin = originURL(of: webView.url) else { return }
+        try? await showEmptyPage(origin)
+    }
+
+    /// Loads an empty local page with `origin` as its URL. No request is sent.
+    private func showEmptyPage(_ origin: URL) async throws {
         _ = try await navigate {
             self.webView.loadSimulatedRequest(URLRequest(url: origin), responseHTML: "<!doctype html>")
         } arrived: { _ in true }
+        onEmptyPage = true
     }
 
     /// Runs `fetch` in the current page. Returns nil when the request failed.
@@ -172,6 +200,7 @@ public final class LeccapWebFetcher: NSObject, LeccapSessionFetcher {
 
     /// Starts a navigation and waits for it. Returns where it ended: the first finished page that `arrived` accepts, or a page that stayed put for `navigationSettle`.
     private func navigate(_ start: () -> Void, arrived: (URL) -> Bool) async throws -> URL {
+        onEmptyPage = false
         finishedLoads = 0
         loadFailed = false
         start()

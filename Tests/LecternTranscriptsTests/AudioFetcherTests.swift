@@ -38,7 +38,7 @@ private let signedURL = URL(string: "https://media.example.test/lecture.mp4?X-Am
     let runner = ScriptedRunner()
     let folder = try makeScratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]))
+    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: nil)
 
     _ = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
 
@@ -50,11 +50,67 @@ private let signedURL = URL(string: "https://media.example.test/lecture.mp4?X-Am
     #expect(first.contains("-vn"))
 }
 
+@Test func networkSourceIsDownloadedFirstAndReadLocally() async throws {
+    let tools = try makeToolFolder(["ffmpeg"])
+    let folder = try makeScratchFolder()
+    defer { try? FileManager.default.removeItem(at: tools); try? FileManager.default.removeItem(at: folder) }
+    let runner = ScriptedRunner()
+    let download = FakeTrackDownload()
+    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: download)
+
+    _ = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
+
+    let local = folder.appending(path: "source.mp4")
+    #expect(await download.calls == [signedURL])
+    let first = try #require(await runner.calls.first).arguments
+    let index = try #require(first.firstIndex(of: "-i"))
+    #expect(first[index + 1] == local.path)
+    #expect(!first.contains("-reconnect"))
+    // The local copy is removed once its audio is copied.
+    #expect(!FileManager.default.fileExists(atPath: local.path))
+}
+
+@Test func unreadableLayoutFallsBackToReadingTheWholeFile() async throws {
+    let tools = try makeToolFolder(["ffmpeg"])
+    let folder = try makeScratchFolder()
+    defer { try? FileManager.default.removeItem(at: tools); try? FileManager.default.removeItem(at: folder) }
+    let runner = ScriptedRunner()
+    let fetcher = AudioFetcher(
+        runner: runner, tools: ToolLocator(directories: [tools.path]),
+        trackDownload: FakeTrackDownload(error: MP4IndexError.unsupported)
+    )
+
+    _ = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
+
+    let first = try #require(await runner.calls.first).arguments
+    let index = try #require(first.firstIndex(of: "-i"))
+    #expect(first[index + 1] == signedURL.absoluteString)
+    #expect(first.contains("-reconnect"))
+}
+
+@Test func failedTrackDownloadStopsWithoutRunningFFmpeg() async throws {
+    let tools = try makeToolFolder(["ffmpeg"])
+    let folder = try makeScratchFolder()
+    defer { try? FileManager.default.removeItem(at: tools); try? FileManager.default.removeItem(at: folder) }
+    let runner = ScriptedRunner()
+    let fetcher = AudioFetcher(
+        runner: runner, tools: ToolLocator(directories: [tools.path]),
+        trackDownload: FakeTrackDownload(error: URLError(.timedOut))
+    )
+
+    let error = await #expect(throws: AudioError.self) {
+        try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
+    }
+
+    #expect(error == .failed(stage: "download", status: -1, detail: "URL error \(URLError.Code.timedOut.rawValue)"))
+    #expect(await runner.calls.isEmpty)
+}
+
 @Test func missingFFmpegFailsBeforeAnyProcessRuns() async throws {
     let folder = try makeScratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
     let runner = ScriptedRunner()
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: []))
+    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: []), trackDownload: nil)
 
     let error = await #expect(throws: AudioError.self) {
         try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
@@ -71,7 +127,7 @@ private let signedURL = URL(string: "https://media.example.test/lecture.mp4?X-Am
     let folder = try makeScratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
     let runner = ScriptedRunner(ends: [.exited(status: 1, stderr: "Input changed\n\(signedURL.absoluteString): Server returned 403 Forbidden\n")])
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]))
+    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: nil)
 
     let error = await #expect(throws: AudioError.self) {
         try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
@@ -89,7 +145,7 @@ private let signedURL = URL(string: "https://media.example.test/lecture.mp4?X-Am
     let folder = try makeScratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
     let runner = ScriptedRunner(ends: [.exited(status: 0, stderr: ""), .exited(status: 2, stderr: "Conversion failed!")])
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]))
+    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: nil)
 
     let error = await #expect(throws: AudioError.self) {
         try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
@@ -104,7 +160,7 @@ private let signedURL = URL(string: "https://media.example.test/lecture.mp4?X-Am
     let folder = try makeScratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
     let runner = ScriptedRunner(ends: [.timedOut])
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]))
+    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: nil)
 
     let error = await #expect(throws: AudioError.self) {
         try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)

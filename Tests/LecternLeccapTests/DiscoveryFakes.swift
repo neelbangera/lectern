@@ -175,12 +175,14 @@ func makeDiscovery(
     session: FakeSession,
     store: FakeStore,
     spacing: Duration = .seconds(2),
+    canvasSpacing: Duration = .milliseconds(250),
     now: @escaping @Sendable () -> Date = { Date() }
 ) -> LeccapDiscovery {
     LeccapDiscovery(
         fetcher: session,
         store: store,
         spacing: spacing,
+        canvasSpacing: canvasSpacing,
         pause: { duration in await session.recordPause(duration) },
         now: now
     )

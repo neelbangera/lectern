@@ -49,6 +49,8 @@ struct LibraryView: View {
                     .tag(LibrarySelection.course(course.id))
                 }
             }
+            // Selectable text would take the click from the row.
+            .textSelection(.disabled)
             .navigationSplitViewColumnWidth(min: 170, ideal: 200)
         } detail: {
             detail
@@ -78,17 +80,16 @@ struct LibraryView: View {
                     .help(nextInCourseID == nil
                         ? "Choose one course with something left to watch"
                         : "Play the next unwatched recording of this course (⌘↩)")
-                Button("Check Now", systemImage: "arrow.clockwise") { app.refresh() }
-                    .help("Check for new recordings, captions, and slides")
-                // Checkboxes, because the toolbar's default button style barely shows whether a toggle is on.
-                Toggle("Unwatched only", isOn: $library.unwatchedOnly)
-                    .toggleStyle(.checkbox)
-                    .help("Hide recordings you've finished")
-                Toggle("Show hidden", isOn: $library.showHidden)
-                    .toggleStyle(.checkbox)
-                Toggle("Show all sections", isOn: $library.showAllSections)
-                    .toggleStyle(.checkbox)
-                    .help("Show every discussion section, not only the one chosen in Settings")
+                // The list toggles and Check Now share one menu, so the toolbar keeps to the common actions.
+                Menu("View", systemImage: "line.3.horizontal.decrease") {
+                    Toggle("Unwatched Only", isOn: $library.unwatchedOnly)
+                    Toggle("Show Hidden", isOn: $library.showHidden)
+                    Toggle("Show All Sections", isOn: $library.showAllSections)
+                    Divider()
+                    Button("Check Now") { app.refresh() }
+                        .keyboardShortcut("r", modifiers: .command)
+                }
+                .help("Filter the list, or check for new recordings, captions, and slides (⌘R)")
             }
         }
         .task(id: LoadKey(selection: selection, followed: app.followedCourses.map(\.id))) {
@@ -216,7 +217,6 @@ struct LibraryView: View {
                 if let message = app.library.errorMessage {
                     Text(message).foregroundStyle(.red).padding(10)
                 }
-                unwatchedSummary(courses)
                 if showsCalendar {
                     // An empty month still shows, so the calendar can be paged through.
                     LibraryCalendarView(
@@ -237,9 +237,17 @@ struct LibraryView: View {
                     )
                 } else {
                     ScrollViewReader { proxy in
-                        List(rows, selection: $selectedRows) { row in
-                            recordingRow(row)
-                                .id(row.id)
+                        List(selection: $selectedRows) {
+                            ForEach(LibraryListing.weekGroups(rows)) { week in
+                                Section {
+                                    ForEach(week.rows) { row in
+                                        recordingRow(row, showsCourse: courses.count > 1)
+                                            .id(row.id)
+                                    }
+                                } header: {
+                                    weekHeader(week)
+                                }
+                            }
                         }
                         .contextMenu(forSelectionType: Int.self) { ids in
                             recordingMenu(for: ids, in: rows)
@@ -249,6 +257,9 @@ struct LibraryView: View {
                                 openRecording(row.id)
                             }
                         }
+                        // Selectable text would take the click from the row, so ⌘C copies the selected rows' names instead.
+                        .textSelection(.disabled)
+                        .copyable(rows.filter { selectedRows.contains($0.id) }.map(\.displayName))
                         .onKeyPress { press in listKey(press, rows, proxy) }
                     }
                 }
@@ -302,54 +313,54 @@ struct LibraryView: View {
         }
     }
 
-    /// "3 unwatched lectures · 1 unwatched discussion" above the list, or nothing when everything is watched.
-    @ViewBuilder private func unwatchedSummary(_ courses: [Course]) -> some View {
-        let counts = app.library.unwatchedCounts(for: courses)
-        let parts = [
-            counts.lectures > 0 ? "\(counts.lectures) unwatched \(counts.lectures == 1 ? "lecture" : "lectures")" : nil,
-            counts.discussions > 0 ? "\(counts.discussions) unwatched \(counts.discussions == 1 ? "discussion" : "discussions")" : nil,
-        ].compactMap(\.self)
-        if !parts.isEmpty {
-            Text(parts.joined(separator: " · "))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+    /// A week's title. Clicking or right-clicking it offers to mark every recording of the week watched or unwatched.
+    private func weekHeader(_ week: WeekGroup) -> some View {
+        let ids = week.rows.map(\.id)
+        let options = Group {
+            if week.rows.contains(where: \.isUnwatched) {
+                Button("Mark Week as Watched") { app.library.setWatched(true, recordingIDs: ids) }
+            }
+            if week.rows.contains(where: { $0.watch != .unwatched }) {
+                Button("Mark Week as Unwatched") { app.library.setWatched(false, recordingIDs: ids) }
+            }
         }
+        return Menu {
+            options
+        } label: {
+            Text(week.title)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .contextMenu { options }
     }
 
-    /// One recording: a watch mark, its standard name and subtitle, with its transcript state on the right.
-    private func recordingRow(_ row: LibraryRow) -> some View {
+    /// One recording: a watch mark, its name and subtitle, with its length on the right, and its transcript state when it isn't final. `showsCourse` is true when several courses are on show, which adds the course's colour bar and code.
+    private func recordingRow(_ row: LibraryRow, showsCourse: Bool) -> some View {
         HStack(alignment: .center) {
-            if app.followedCourses.count > 1 {
+            if showsCourse {
                 RoundedRectangle(cornerRadius: 1.5).fill(courseColor(row.courseID)).frame(width: 3, height: 28)
             }
             WatchMark(status: row.watch) {
                 app.library.setWatched(row.watch != .watched, recordingIDs: [row.id])
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.displayName)
+                Text(LibraryListing.shortName(row, showsCourse: showsCourse))
                 Text(row.subtitle).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if row.isHidden {
                 Text("Hidden").font(.caption).foregroundStyle(.secondary)
             }
-            if let length = LibraryListing.lengthLabel(duration: row.duration, status: row.watch, speed: row.savedSpeed) {
-                Text(length).font(.caption).foregroundStyle(.secondary)
+            // Only the exceptions are labelled, so they stand out in primary text.
+            if let note = LibraryListing.transcriptNote(row.transcriptState) {
+                Text(note).font(.caption)
             }
-            Text(transcriptLabel(row.transcriptState)).font(.caption).foregroundStyle(.secondary)
+            if let length = LibraryListing.lengthLabel(duration: row.duration, status: row.watch, speed: row.savedSpeed) {
+                Text(length).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
         }
         .opacity(row.isHidden ? 0.5 : 1)
-    }
-
-    /// Words for how far a transcript has got.
-    private func transcriptLabel(_ state: TranscriptState) -> String {
-        switch state {
-        case .none: "No transcript"
-        case .temporary: "Temporary transcript"
-        case .final: "Final transcript"
-        }
     }
 }
 

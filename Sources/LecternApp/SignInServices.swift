@@ -15,10 +15,13 @@ protocol UMichSession: AnyObject {
     func signOut()
     /// Tries to get a working session again without showing a window. Returns whether it worked.
     func renewWithoutWindow() async -> Bool
+    /// Waits for a browser on this Mac to sign in to UMich again and takes that sign-in. Returns whether it renewed, or false once cancelled.
+    func renewWhenBrowserSignsIn() async -> Bool
 }
 
 extension UMichSession {
     func renewWithoutWindow() async -> Bool { false }
+    func renewWhenBrowserSignsIn() async -> Bool { false }
 }
 
 /// The owner's Google sign-in for reading slide folders.

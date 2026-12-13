@@ -3,23 +3,24 @@ import LecternCore
 
 /// Grades a free-response answer live with Claude, hinting at what's missing without giving it away.
 public struct ClaudeQuizGrader: QuizGrading {
-    /// Grading favors speed: the viewer is waiting.
-    public static let effort: ClaudeEffort = .low
     /// Ninety seconds.
     public static let defaultTimeout: TimeInterval = 90
 
     private let runner: any ClaudeRunning
     private let model: ClaudeModel
+    private let effort: ClaudeEffort
     private let timeout: TimeInterval
 
-    /// Creates a grader that calls `runner` with `model`.
+    /// Creates a grader that calls `runner` with `model` thinking at `effort`.
     public init(
         runner: any ClaudeRunning = ClaudeCodeRunner(),
         model: ClaudeModel = .defaultGrading,
+        effort: ClaudeEffort = .defaultGrading,
         timeout: TimeInterval = ClaudeQuizGrader.defaultTimeout
     ) {
         self.runner = runner
         self.model = model
+        self.effort = effort
         self.timeout = timeout
     }
 
@@ -30,7 +31,7 @@ public struct ClaudeQuizGrader: QuizGrading {
             systemPrompt: Self.systemPrompt,
             schema: Self.schema,
             model: model,
-            effort: Self.effort,
+            effort: effort,
             timeout: timeout
         )
         let reply = try await runner.run(call)

@@ -2,7 +2,6 @@ import AppKit
 import CommonCrypto
 import Compression
 import Foundation
-import Security
 import SQLite3
 
 /// The hosts whose cookies carry a UMich sign-in: Okta and Shibboleth (Weblogin), Canvas, and Leccap. Only these are read from a browser.
@@ -47,6 +46,9 @@ struct BrowserCookieSource: Sendable {
         chromium("Chromium", "org.chromium.Chromium", "Chromium", service: "Chromium Safe Storage", account: "Chromium"),
         BrowserCookieSource(name: "Firefox", bundleID: "org.mozilla.firefox", folder: "Firefox", engine: .firefox),
     ]
+
+    /// Brave, where sign-in is sent when no browser has a sign-in to borrow.
+    static let brave = all.first { $0.bundleID == "com.brave.Browser" }!
 
     private static func chromium(_ name: String, _ bundleID: String, _ folder: String, service: String, account: String) -> Self {
         BrowserCookieSource(name: name, bundleID: bundleID, folder: folder, engine: .chromium(keychainService: service, keychainAccount: account))
@@ -99,6 +101,35 @@ func findBrowserSignIns(fileManager: FileManager = .default) -> [BrowserSignIn] 
         }
     }
     return found
+}
+
+/// The newest change to a UMich session cookie in any of `source`'s profiles, as a Chromium time, read from names and times only so no keychain prompt appears. Signing in there moves it forward. Chromium writes cookies to disk in batches, so a sign-in can take about half a minute to show.
+func latestSessionCookieChange(in source: BrowserCookieSource, fileManager: FileManager = .default) -> Int64 {
+    guard case .chromium = source.engine else { return 0 }
+    let root = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(source.folder)
+    var latest: Int64 = 0
+    for profile in profiles(of: source, in: root, fileManager: fileManager) {
+        guard let database = chromiumDatabase(in: profile) else { continue }
+        // Older Chromium has no `last_update_utc`; a changed value there gets a new `creation_utc` instead.
+        let rows = (try? readRows(database, "SELECT host_key, name, last_update_utc, creation_utc FROM cookies"))
+            ?? (try? readRows(database, "SELECT host_key, name, creation_utc, creation_utc FROM cookies"))
+            ?? []
+        for row in rows where isSignInHost(row[0].text) && sessionCookieNames.contains(row[1].text) {
+            latest = max(latest, row[2].integer, row[3].integer)
+        }
+    }
+    return latest
+}
+
+/// The modification times of a browser's cookie files (database, `-wal`, and `-journal`) in every profile, read with `stat` only. When it is unchanged, so are the cookies, and `latestSessionCookieChange` needn't copy and read the database. Empty for browsers that function doesn't read.
+func cookieFilesStamp(in source: BrowserCookieSource, fileManager: FileManager = .default) -> [Date] {
+    guard case .chromium = source.engine else { return [] }
+    let root = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(source.folder)
+    return profiles(of: source, in: root, fileManager: fileManager).compactMap(chromiumDatabase).flatMap { database in
+        ["", "-wal", "-journal"].map { suffix in
+            (try? fileManager.attributesOfItem(atPath: database.path + suffix)[.modificationDate] as? Date) ?? .distantPast
+        }
+    }
 }
 
 /// A browser's profile folders. Chromium keeps `Default` and `Profile N`; Firefox keeps any folder under `Profiles` with a `cookies.sqlite`.
@@ -154,20 +185,26 @@ func chromiumDate(_ time: Int64) -> Date {
     Date(timeIntervalSince1970: Double(time) / 1_000_000 - 11_644_473_600)
 }
 
-/// The browser's "Safe Storage" password from the login keychain. macOS asks the owner the first time.
+/// The browser's "Safe Storage" password from the login keychain, read through `/usr/bin/security`. Lectern has no team ID, so a keychain item it reads directly lists each build's code hash in its partition list and macOS asks again after every rebuild. Brave's item already trusts `security`, and other browsers' items keep an "Always Allow" for it, so macOS asks at most once per browser.
 private func keychainPassword(service: String, account: String) throws -> Data {
-    let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: service,
-        kSecAttrAccount as String: account,
-        kSecReturnData as String: true,
-        kSecMatchLimit as String: kSecMatchLimitOne,
-    ]
-    var result: CFTypeRef?
-    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+    process.arguments = ["find-generic-password", "-s", service, "-a", account, "-w"]
+    let output = Pipe()
+    process.standardOutput = output
+    process.standardError = FileHandle.nullDevice
+    do {
+        try process.run()
+    } catch {
         throw BrowserCookieError.keychainDenied
     }
-    return data
+    let data = output.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    guard process.terminationStatus == 0 else { throw BrowserCookieError.keychainDenied }
+    // `-w` prints the password and a newline.
+    let password = data.last == UInt8(ascii: "\n") ? data.dropLast() : data
+    guard !password.isEmpty else { throw BrowserCookieError.keychainDenied }
+    return Data(password)
 }
 
 /// Chromium's cookie key on macOS: PBKDF2-SHA1 of the Safe Storage password, salt "saltysalt", 1003 rounds, 16 bytes.

@@ -36,6 +36,17 @@ private func playback(video: Rect?, slides: Rect?) -> PlaybackInfo {
     #expect(clockText(-3) == "0:00")
 }
 
+@Test func seekBarPlacesTimesAtTheKnobsCenter() {
+    // A 424-point bar leaves 400 points of travel between the knob's two end positions.
+    #expect(seekBarX(of: 0, end: 100, width: 424) == seekBarKnobInset)
+    #expect(seekBarX(of: 25, end: 100, width: 424) == seekBarKnobInset + 100)
+    #expect(seekBarX(of: 100, end: 100, width: 424) == 424 - seekBarKnobInset)
+    #expect(seekBarX(of: 101, end: 100, width: 424) == nil)
+    #expect(seekBarX(of: -1, end: 100, width: 424) == nil)
+    #expect(seekBarX(of: .nan, end: 100, width: 424) == nil)
+    #expect(seekBarX(of: 0, end: 0, width: 424) == nil)
+}
+
 @Test func regionsComeFromTheProductRectangles() throws {
     let regions = PanelRegions(playback(
         video: Rect(x: 0, y: 0, w: 640, h: 480),

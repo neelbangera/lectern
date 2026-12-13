@@ -64,6 +64,24 @@ import Testing
     #expect(LibraryIndex.course(course, entries: entries) == expected)
 }
 
+@Test func courseIndexListsExtrasLastAndOmitsAnEmptySlidesColumn() {
+    let course = demoCourse()
+    func lecture(_ number: Int?, _ topic: String, day: Int) -> LibraryEntry {
+        LibraryEntry(course: course, kind: .lecture, number: number, topic: topic, date: detroit(2030, 9, day, hour: 13), duration: 0)
+    }
+    let extra = lecture(nil, "Midterm Review", day: 16)
+    let index = LibraryIndex.course(course, entries: [extra, lecture(6, "Trees", day: 17)])
+    #expect(index.contains("""
+    | # | Date | Topic | Transcript |
+    | --- | --- | --- | --- |
+    | 06 | 2030-09-17 | Trees | [transcript](lectures/06-trees.md) |
+    |  | 2030-09-16 | Midterm Review | [transcript](lectures/midterm-review.md) |
+
+    """))
+    #expect(extra.title == "DEMO 101 · Midterm Review")
+    #expect(!extra.markdown.contains("number:"))
+}
+
 @Test func emptyCourseIndexSaysNoneYet() {
     let index = LibraryIndex.course(demoCourse(), entries: [])
     #expect(index.contains("## Lectures\n\nNone yet.\n\n## Discussions\n\nNone yet.\n"))

@@ -259,7 +259,7 @@ struct TranscriptPanel: View {
     }
 }
 
-/// One transcript line, with its time. Search matches are marked.
+/// One transcript line, with its time. Clicking the time seeks; the text can be selected and copied. Search matches are marked.
 private struct TranscriptRow: View {
     let segment: TranscriptSegment
     let isCurrent: Bool
@@ -269,29 +269,31 @@ private struct TranscriptRow: View {
     let seek: () -> Void
 
     var body: some View {
-        Button(action: seek) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Button(action: seek) {
                 Text(clockText(segment.start))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .frame(width: 52, alignment: .trailing)
-                Text(marked)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .padding(.vertical, 3)
-            .padding(.horizontal, 6)
-            .background(
-                isCurrent ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(.clear),
-                in: RoundedRectangle(cornerRadius: 5)
-            )
-            .overlay {
-                if isHighlighted {
-                    RoundedRectangle(cornerRadius: 5).strokeBorder(.tint, lineWidth: 1.5)
-                }
-            }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .help("Play from here")
+            Text(marked)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 3)
+        .padding(.horizontal, 6)
+        .background(
+            isCurrent ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(.clear),
+            in: RoundedRectangle(cornerRadius: 5)
+        )
+        .overlay {
+            if isHighlighted {
+                RoundedRectangle(cornerRadius: 5).strokeBorder(.tint, lineWidth: 1.5)
+            }
+        }
     }
 
     /// The text with every match of `highlight` on a yellow background.

@@ -48,3 +48,19 @@ func makeToolFolder(_ names: [String]) throws -> URL {
     }
     return folder
 }
+
+/// Records each download and writes an empty file, or throws `error`.
+actor FakeTrackDownload: AudioTrackDownloading {
+    private(set) var calls: [URL] = []
+    private let error: (any Error)?
+
+    init(error: (any Error)? = nil) {
+        self.error = error
+    }
+
+    func download(_ source: URL, to file: URL) async throws {
+        calls.append(source)
+        if let error { throw error }
+        FileManager.default.createFile(atPath: file.path, contents: nil)
+    }
+}

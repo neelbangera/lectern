@@ -19,8 +19,13 @@ enum DevelopmentPlayerCheck {
     static func runIfRequested(model: PlayerModel) async {
         guard isRequested else { return }
         model.player.isMuted = true
+        // The check's seeks measure the video, so unanswered sample questions mustn't stop them.
+        model.quiz?.isOn = false
         if ProcessInfo.processInfo.environment[launchVariable] == "soak" {
             return await soak(model: model)
+        }
+        if ProcessInfo.processInfo.environment[launchVariable] == "cache" {
+            return await cache(model: model)
         }
         let opened = ContinuousClock.now
         await wait { model.duration > 0 }
@@ -76,6 +81,42 @@ enum DevelopmentPlayerCheck {
         log("2x advanced \(String(format: "%.1f", model.player.currentTime().seconds - before)) s in \(stepSeconds) s")
         log("done")
         try? await Task.sleep(for: .seconds(1))
+        NSApp.terminate(nil)
+    }
+
+    /// Plays at 3× while the recording downloads, logging every 30 s whether playback waited, with a seek to the middle after a minute, until the whole file is on disk.
+    private static func cache(model: PlayerModel) async {
+        let opened = ContinuousClock.now
+        log("downloaded at open: \(model.isDownloaded)")
+        await wait { model.hasFrame }
+        log("first frame: \(milliseconds(since: opened)) ms")
+        floatPlayerWindow(title: model.title)
+        model.setSpeed(3)
+        model.togglePlaying()
+        var waitedTicks = 0
+        var ticks = 0
+        while !model.isDownloaded {
+            // The window closing cancels this task, and the model's download with it.
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else {
+                log("window closed before the download finished")
+                NSApp.terminate(nil)
+                return
+            }
+            ticks += 1
+            if model.player.timeControlStatus == .waitingToPlayAtSpecifiedRate { waitedTicks += 1 }
+            if ticks == 240 {
+                let started = ContinuousClock.now
+                let target = model.duration / 2
+                model.seek(to: target)
+                await wait { model.player.currentTime().seconds > target + 1 }
+                log("seek to middle played after \(milliseconds(since: started)) ms")
+            }
+            if ticks % 120 == 0 {
+                log("t=\(ticks / 4) s position \(Int(model.currentTime)) s, waited \(Double(waitedTicks) / 4) s so far")
+            }
+        }
+        log("downloaded: \(milliseconds(since: opened) / 1000) s; playback waited \(Double(waitedTicks) / 4) s in total")
+        log("done")
         NSApp.terminate(nil)
     }
 

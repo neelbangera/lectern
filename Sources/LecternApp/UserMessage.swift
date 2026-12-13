@@ -35,6 +35,7 @@ enum UserMessage {
         switch error {
         case .sessionExpired: "Your UMich sign-in has expired. Sign in again in Settings."
         case .requestFailed: "Canvas or Leccap didn't answer. Try again later."
+        case .unexpectedResponse(step: "product"): "Leccap is probably still processing this recording. Try again in an hour or so."
         case .unexpectedResponse: "Canvas or Leccap sent a page Lectern can't read."
         case .storageFailed: "Lectern couldn't save to its library."
         }

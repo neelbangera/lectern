@@ -8,7 +8,8 @@ and Cloudflare").
 | --- | --- |
 | `UMichWebSession.swift` | `UMichWebSession`: the persistent data store, sign-in, sign-out, restoring and saving cookies; `UMichSignInError` |
 | `SignInWindow.swift` | The visible window: opens Canvas, finishes when `/api/v1/users/self` answers 200 |
-| `LeccapWebFetcher.swift` | `LeccapWebFetcher`, the real `LeccapSessionFetcher`, and its pure rules |
+| `BraveSignInWindow.swift` | The small window shown while the owner signs in in Brave, with "Sign In Here Instead" and "Open Brave Again" |
+| `LeccapWebFetcher.swift` | `LeccapWebFetcher`, the real `LeccapSessionFetcher`, and its pure rules. After each request it parks the hidden web view on an empty page of the same origin, so no Canvas or Leccap script runs between requests |
 | `SessionCookieVault.swift` | `SessionCookieVault`: session-only cookies in a private file |
 | `BrowserCookies.swift` | Reads a UMich sign-in from the owner's browsers (Chromium family and Firefox) |
 
@@ -27,10 +28,26 @@ sign-in view shares the fetcher's data store.
   Okta sign it in. If Canvas's API then answers 200, the window never opens;
   otherwise the cookies are removed and the next candidate is tried. Chromium
   browsers encrypt cookies with a "Safe Storage" key from the login keychain,
-  so macOS asks once per browser, and again after each rebuild because the
-  app is signed ad hoc. Safari isn't supported: it never writes session
+  read through `/usr/bin/security`. Brave's key already trusts that tool, so
+  there's no prompt; other browsers ask once. Reading the key directly would
+  ask again after every rebuild: with no team ID, macOS ties the keychain's
+  partition list to each build's code hash. Safari isn't supported: it never writes session
   cookies to disk. Only the browser's name is logged.
 
+- **Then Brave.** When no browser's sign-in works, Sign In opens Canvas's
+  `/login/saml` in Brave and shows a small waiting window. Every 3 seconds it
+  reads the newest `last_update_utc` of Brave's UMich session cookies (names
+  and times only, so no keychain prompt). When that moves forward, it borrows
+  from Brave again. Chromium writes cookies to disk in batches, so this takes
+  up to about half a minute after the owner finishes. Lectern's own sign-in
+  window opens only without Brave or when the owner clicks "Sign In Here
+  Instead". The background renewal never opens Brave.
+- **Watching while expired.** `renewWhenBrowserSignsIn` checks every 5 seconds
+  whether any browser's UMich session cookies changed (the same names-and-times
+  read), and renews from the browser when they do. It first compares the
+  cookie files' modification times (`cookieFilesStamp`), so the databases are
+  copied and read only after a browser wrote to them. The app runs it while the
+  UMich expired banner shows, so signing in in Brave is enough.
 - **Cookies in a private file.** Canvas and Okta hold the login in session-only
   cookies, which WebKit drops on quit, so the persistent data store alone
   doesn't survive a relaunch. They are copied to

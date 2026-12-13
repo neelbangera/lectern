@@ -27,6 +27,7 @@ import Testing
     let defaults = ThrowawayDefaults()
     defer { defaults.remove() }
     defaults.defaults.set(ClaudeModel.sonnet.rawValue, forKey: QuizSettings.writingModelKey)
+    defaults.defaults.set(ClaudeEffort.max.rawValue, forKey: QuizSettings.writingEffortKey)
     let store = FakeQuizStore(quizzes: [fakeQuiz(fingerprint: "from the temporary transcript")])
     let log = FakeQuizWriterLog()
     let service = fakeQuizService(store: store, log: log, defaults: defaults.defaults)
@@ -35,7 +36,7 @@ import Testing
     let quiz = try #require(try await service.quiz(for: fakeQuizRequest()))
 
     #expect(quiz.transcriptFingerprint == LectureQuiz.fingerprint(of: fakeQuizTranscript()))
-    #expect(log.models == [.sonnet])
+    #expect(log.choices == [ClaudeChoice(model: .sonnet, effort: .max)])
     #expect(await store.saves == 1)
     #expect(await store.quiz(for: 7) == quiz)
 }
@@ -107,32 +108,32 @@ import Testing
 
 // MARK: - The grader follows Settings
 
-/// Records which model graded each answer.
+/// Records which model and effort graded each answer.
 private final class GradingLog: @unchecked Sendable {
     private let lock = NSLock()
-    private var _models: [ClaudeModel] = []
-    var models: [ClaudeModel] { lock.withLock { _models } }
-    func add(_ model: ClaudeModel) { lock.withLock { _models.append(model) } }
+    private var _choices: [ClaudeChoice] = []
+    var choices: [ClaudeChoice] { lock.withLock { _choices } }
+    func add(_ choice: ClaudeChoice) { lock.withLock { _choices.append(choice) } }
 }
 
 private struct ModelNamingGrader: QuizGrading {
-    let model: ClaudeModel
+    let choice: ClaudeChoice
     let log: GradingLog
 
     func grade(_ answer: String, to checkpoint: QuizCheckpoint, excerpt: String, earlier: [QuizAttempt]) async throws -> QuizFeedback {
-        log.add(model)
-        return QuizFeedback(verdict: .partial, feedback: model.rawValue)
+        log.add(choice)
+        return QuizFeedback(verdict: .partial, feedback: choice.model.rawValue)
     }
 }
 
-@Test func theGraderUsesTheModelChosenWhenTheAnswerIsSent() async throws {
+@Test func theGraderUsesTheModelAndEffortChosenWhenTheAnswerIsSent() async throws {
     let defaults = ThrowawayDefaults()
     defer { defaults.remove() }
     let log = GradingLog()
     let settings = defaults.defaults
     let grader = SettingsQuizGrader(
-        model: QuizSettings.gradingModelReader(settings),
-        makeGrader: { ModelNamingGrader(model: $0, log: log) }
+        choice: QuizSettings.gradingReader(settings),
+        makeGrader: { ModelNamingGrader(choice: $0, log: log) }
     )
     let checkpoint = fakeQuiz().checkpoints[0]
 
@@ -140,19 +141,25 @@ private struct ModelNamingGrader: QuizGrading {
     settings.set(ClaudeModel.haiku.rawValue, forKey: QuizSettings.gradingModelKey)
     _ = try await grader.grade("second", to: checkpoint, excerpt: "", earlier: [])
     settings.set(ClaudeModel.fable.rawValue, forKey: QuizSettings.gradingModelKey)
+    settings.set(ClaudeEffort.xhigh.rawValue, forKey: QuizSettings.gradingEffortKey)
     _ = try await grader.grade("third", to: checkpoint, excerpt: "", earlier: [])
 
-    #expect(log.models == [.sonnet, .haiku, .fable])
+    #expect(log.choices == [
+        ClaudeChoice(model: .sonnet, effort: .low),
+        ClaudeChoice(model: .haiku, effort: .low),
+        ClaudeChoice(model: .fable, effort: .xhigh),
+    ])
 }
 
 @Test func quizSettingsDefaults() {
     let defaults = ThrowawayDefaults()
     defer { defaults.remove() }
     #expect(QuizSettings.isEnabled(defaults.defaults))
-    #expect(QuizSettings.gradingModel(defaults.defaults) == .sonnet)
-    #expect(QuizSettings.writingModel(defaults.defaults) == .opus)
+    #expect(QuizSettings.grading(defaults.defaults) == ClaudeChoice(model: .sonnet, effort: .low))
+    #expect(QuizSettings.writing(defaults.defaults) == ClaudeChoice(model: .opus, effort: .high))
     defaults.defaults.set("not a model", forKey: QuizSettings.gradingModelKey)
-    #expect(QuizSettings.gradingModel(defaults.defaults) == .sonnet)
+    defaults.defaults.set("not an effort", forKey: QuizSettings.gradingEffortKey)
+    #expect(QuizSettings.grading(defaults.defaults) == .defaultGrading)
 }
 
 // MARK: - Attaching to the player

@@ -53,12 +53,18 @@ struct CourseMigration {
         }
 
         var entries: [LibraryEntry] = []
+        // Numbers whose transcript Lectern publishes itself, so their decks still count as matched.
+        var lectureNumbers = Set<Int>()
+        var discussionNumbers = Set<Int>()
         for (number, pair) in lectureCopies.sorted(by: { $0.key < $1.key }) {
             let deck = decks.first { !$0.isDiscussion && $0.name.lectures?.contains(number) == true }
             let built = try transcriptItem(recording: .lecture, number: number, pair: pair, deck: deck)
             result.items.append(built.item)
             if let entry = built.entry {
                 entries.append(entry)
+            }
+            if built.leftToLectern {
+                lectureNumbers.insert(number)
             }
         }
         for (number, pair) in discussionCopies.sorted(by: { $0.key < $1.key }) {
@@ -68,13 +74,16 @@ struct CourseMigration {
             if let entry = built.entry {
                 entries.append(entry)
             }
+            if built.leftToLectern {
+                discussionNumbers.insert(number)
+            }
         }
         for entry in entries {
             result.files.append(MigrationFile(path: entry.path, content: .text(entry.markdown)))
         }
 
-        let lectureNumbers = Set(entries.filter { $0.kind == .lecture }.map(\.number))
-        let discussionNumbers = Set(entries.filter { $0.kind == .discussion }.map(\.number))
+        lectureNumbers.formUnion(entries.filter { $0.kind == .lecture }.compactMap(\.number))
+        discussionNumbers.formUnion(entries.filter { $0.kind == .discussion }.compactMap(\.number))
         for deck in decks {
             let status = deckStatus(deck, among: decks, lectureNumbers: lectureNumbers, discussionNumbers: discussionNumbers)
             if case .skipped = status {
@@ -90,13 +99,13 @@ struct CourseMigration {
         return result
     }
 
-    /// The item and entry for one lecture or discussion number. Its timestamped copy is the body, checked against its plain copy and its front matter, and linked to its slide deck.
-    private func transcriptItem(recording: RecordingKind, number: Int, pair: TranscriptPair, deck: SlideDeck?) throws -> (item: MigrationItem, entry: LibraryEntry?) {
+    /// The item and entry for one lecture or discussion number. Its timestamped copy is the body, checked against its plain copy and its front matter, and linked to its slide deck. A copy of a recording Lectern already has a final transcript for is left to Lectern, which publishes it under its own name; a copy of any other matched recording takes Lectern's number and topic.
+    private func transcriptItem(recording: RecordingKind, number: Int, pair: TranscriptPair, deck: SlideDeck?) throws -> (item: MigrationItem, entry: LibraryEntry?, leftToLectern: Bool) {
         let course = migration.course
         let kind: MigrationKind = recording == .lecture ? .lecture : .discussion
         let sources = pair.paths
-        func skip(_ reason: String) -> (item: MigrationItem, entry: LibraryEntry?) {
-            (MigrationItem(course: course.code, kind: kind, sources: sources, destination: nil, status: .skipped(reason)), nil)
+        func skip(_ reason: String, leftToLectern: Bool = false) -> (item: MigrationItem, entry: LibraryEntry?, leftToLectern: Bool) {
+            (MigrationItem(course: course.code, kind: kind, sources: sources, destination: nil, status: .skipped(reason)), nil, leftToLectern)
         }
 
         if recording == .discussion, course.discussionChoice == .none {
@@ -133,11 +142,9 @@ struct CourseMigration {
         if timed.untimedLines > 0 {
             reasons.append("\(timed.untimedLines) lines have no timestamp")
         }
-        if deck == nil {
-            reasons.append("no slide deck, so the topic is Untitled")
-        }
         var section: String?
         var start = MigrationStatus.ready
+        var matched: Recording?
         if recording == .discussion {
             switch course.discussionChoice {
             case .all:
@@ -148,25 +155,41 @@ struct CourseMigration {
                 if let reason = match.unmatchedReason {
                     start = .unmatched(reason)
                 }
+                matched = match.recording
             case .none:
                 break
+            }
+        } else {
+            let lectures = recordings.filter { $0.courseID == course.id && $0.kind == .lecture && $0.number == number && !$0.isJunk }
+            matched = lectures.count == 1 ? lectures[0] : nil
+        }
+        if let matched {
+            if matched.isHidden {
+                return skip("hidden in Lectern")
+            }
+            if matched.transcriptState == .final {
+                return skip("Lectern publishes its own transcript of this recording, under Lectern's name", leftToLectern: true)
             }
         }
 
         let entry = LibraryEntry(
             course: course,
             kind: recording,
-            number: number,
+            number: matched?.number ?? number,
             section: section,
-            topic: deck?.name.topic,
+            // Lectern's name for a matched recording, so its later publish lands on the same file.
+            topic: matched.map { $0.renameOverride ?? $0.topic } ?? deck?.name.topic,
             date: date,
             duration: timed.segments.last?.start ?? 0,
             slidesPath: deck?.destination,
             slideTextPath: deck?.textDestination,
             transcript: timed.segments
         )
+        if entry.topic == nil {
+            reasons.append("no topic, so it is Untitled")
+        }
         let status = reasons.reduce(start) { $0.adding($1) }
-        return (MigrationItem(course: course.code, kind: kind, sources: sources, destination: entry.path, status: status), entry)
+        return (MigrationItem(course: course.code, kind: kind, sources: sources, destination: entry.path, status: status), entry, false)
     }
 
     /// Whether a slide deck pairs with a transcript. A deck with no transcript is unmatched, and a deck that overlaps another deck is flagged.

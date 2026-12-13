@@ -63,7 +63,7 @@ You can change any of these later in Settings.
   - the **slides** panel,
   - the **whiteboard** panel, when that room records one,
   - the **transcript** beside the video, with the current line highlighted.
-    Click any line to jump there.
+    Click a line's time to jump there; the text can be selected and copied.
 
   You can resize panels, hide them, or make any one the big view. Keys 1, 2,
   and 3 toggle them, like Leccap. Usual controls: play/pause, skip 10
@@ -142,15 +142,25 @@ question about what was just covered.
   lectures stops the writing; it starts again next time. When the transcript
   changes (temporary → final), the next open writes new questions; the
   lecture on screen keeps the ones it has.
+- **On the seek bar:** an orange question mark marks each question still
+  ahead and a small grey tick each one you've answered. Hovering over the bar
+  lists the question times. With questions off, the bar shows none.
+- **Jumping around is free.** Dragging the bar, ±10 s, or clicking a
+  transcript line never stops at a question, answered or not; only playing up
+  to one does. Jumping while a question is open closes it and plays on; it
+  comes back if you play up to it again. Skip on the question card gets you
+  past one without jumping.
 - **No questions** for recordings under about 4 minutes or without a
   transcript.
 - **Answered questions stay answered.** One you passed or revealed doesn't
   stop you again; a skipped one does. Every outcome is logged for later
   review.
 - **Settings > Lecture questions:** Pause for questions (on by default), the
-  grading model (Sonnet by default; a change applies to the next answer, even
-  mid-lecture), the question model (Opus by default; applies to questions
-  written from then on), and a "Check Claude Code" button. Q turns questions
+  grading model and its thinking effort (Sonnet at low effort by default; a
+  change applies to the next answer, even mid-lecture), the question model and
+  its effort (Opus at high effort by default; applies to questions written from
+  then on), and a "Check Claude Code" button. Effort runs low, medium, high,
+  extra high, and max: more effort is more careful but slower. Q turns questions
   on or off for the lecture on screen.
 - **How Claude is reached:** through your installed Claude Code (`claude`),
   using your Claude login. No API key. If Claude Code is missing, signed out,

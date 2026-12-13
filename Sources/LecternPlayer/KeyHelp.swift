@@ -1,9 +1,10 @@
+import AppKit
 import SwiftUI
 
 /// Every action the player answers to from the keyboard or the Playback menu.
 public enum PlayerAction: CaseIterable, Hashable, Sendable {
     case playPause, skipBack, skipForward, slower, faster, captions, transcript, search
-    case camera, slides, whiteboard, mute, focus, miniPlayer, quiz, keyHelp
+    case camera, slides, whiteboard, mute, fullScreen, focus, miniPlayer, quiz, keyHelp
 }
 
 /// One line of key help: the action, its title in the Playback menu, and its key as shown to the viewer.
@@ -55,7 +56,8 @@ public enum KeyHelp {
         KeyHelpEntry(action: .slides, title: "Slides Panel", keys: "2"),
         KeyHelpEntry(action: .whiteboard, title: "Whiteboard Panel", keys: "3"),
         KeyHelpEntry(action: .mute, title: "Mute", keys: "M"),
-        KeyHelpEntry(action: .focus, title: "Focus", keys: "F"),
+        KeyHelpEntry(action: .fullScreen, title: "Full Screen", keys: "F"),
+        KeyHelpEntry(action: .focus, title: "Focus", keys: "⇧F"),
         KeyHelpEntry(action: .miniPlayer, title: "Mini Player", keys: "P"),
         KeyHelpEntry(action: .quiz, title: "Questions", keys: "Q"),
         KeyHelpEntry(action: .keyHelp, title: "Keyboard Shortcuts", keys: "?"),
@@ -81,11 +83,17 @@ public struct PlaybackTarget {
 
     private let model: PlayerModel
     private let showsKeyHelp: Binding<Bool>
+    private let toggleFullScreen: () -> Void
     private let enabled: Set<PlayerAction>
 
-    init(model: PlayerModel, showsKeyHelp: Binding<Bool>) {
+    init(
+        model: PlayerModel,
+        showsKeyHelp: Binding<Bool>,
+        toggleFullScreen: @escaping () -> Void = { NSApp.keyWindow?.toggleFullScreen(nil) }
+    ) {
         self.model = model
         self.showsKeyHelp = showsKeyHelp
+        self.toggleFullScreen = toggleFullScreen
         self.enabled = Set(PlayerAction.allCases.filter { Self.isAvailable($0, in: model) })
     }
 
@@ -110,6 +118,7 @@ public struct PlaybackTarget {
         case .slides: model.layout.toggle(.slides)
         case .whiteboard: model.layout.toggle(.whiteboard)
         case .mute: model.toggleMute()
+        case .fullScreen: toggleFullScreen()
         case .focus: model.toggleFocus()
         case .miniPlayer: MiniPlayerWindow.shared.toggle(for: model)
         case .quiz: model.toggleQuiz()

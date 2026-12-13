@@ -60,28 +60,29 @@ actor FakeQuizStore: QuizStoring {
     func finishedCheckpoints(in quiz: LectureQuiz) -> Set<String> { finished }
 }
 
-/// Counts writes and the models they used. Each write waits `delay`, then returns `fakeQuiz` for the request, or throws `error`.
+/// Counts writes and the models and efforts they used. Each write waits `delay`, then returns `fakeQuiz` for the request, or throws `error`.
 final class FakeQuizWriterLog: @unchecked Sendable {
     private let lock = NSLock()
-    private var _models: [ClaudeModel] = []
+    private var _choices: [ClaudeChoice] = []
     private var _cancelled = 0
 
-    var models: [ClaudeModel] { lock.withLock { _models } }
-    var writes: Int { models.count }
+    var choices: [ClaudeChoice] { lock.withLock { _choices } }
+    var models: [ClaudeModel] { choices.map(\.model) }
+    var writes: Int { choices.count }
     var cancelled: Int { lock.withLock { _cancelled } }
 
-    func started(_ model: ClaudeModel) { lock.withLock { _models.append(model) } }
+    func started(_ choice: ClaudeChoice) { lock.withLock { _choices.append(choice) } }
     func wasCancelled() { lock.withLock { _cancelled += 1 } }
 }
 
 struct FakeQuizWriter: QuizWriting {
-    let model: ClaudeModel
+    let choice: ClaudeChoice
     let log: FakeQuizWriterLog
     var delay: Duration = .zero
     var error: ClaudeError?
 
     func writeQuiz(for request: QuizRequest) async throws -> LectureQuiz {
-        log.started(model)
+        log.started(choice)
         do {
             try await Task.sleep(for: delay)
         } catch {
@@ -89,11 +90,11 @@ struct FakeQuizWriter: QuizWriting {
             throw error
         }
         if let error { throw error }
-        return fakeQuiz(recordingID: request.recordingID, transcript: request.transcript, model: model.cliAlias)
+        return fakeQuiz(recordingID: request.recordingID, transcript: request.transcript, model: choice.model.cliAlias)
     }
 }
 
-/// A `QuizService` on a fake store and writer, with the question model read from `defaults`.
+/// A `QuizService` on a fake store and writer, with the question model and effort read from `defaults`.
 func fakeQuizService(
     store: FakeQuizStore = FakeQuizStore(),
     log: FakeQuizWriterLog = FakeQuizWriterLog(),
@@ -104,8 +105,8 @@ func fakeQuizService(
     QuizService(
         store: store,
         grader: PassingQuizGrader(),
-        writingModel: QuizSettings.writingModelReader(defaults),
-        writer: { FakeQuizWriter(model: $0, log: log, delay: delay, error: error) }
+        writing: QuizSettings.writingReader(defaults),
+        writer: { FakeQuizWriter(choice: $0, log: log, delay: delay, error: error) }
     )
 }
 

@@ -40,6 +40,18 @@ struct ServiceStateTests {
         #expect(model.banners.isEmpty)
     }
 
+    @Test("An expired UMich sign-in clears itself once the owner signs in to UMich in a browser")
+    func browserSignInClearsExpiry() async {
+        let (model, defaults) = makeTestModel(umichSignedIn: true, umichBrowserSignsIn: true)
+        defer { defaults.remove() }
+        model.serviceReported(.sessionExpired(.umich))
+        for _ in 0..<20 where !model.expiredSignIns.isEmpty {
+            await Task.yield()
+        }
+        #expect(model.expiredSignIns.isEmpty)
+        #expect(model.banners.isEmpty)
+    }
+
     @Test("Signing in to one service leaves the other service's expired sign-in showing")
     func otherServiceKeepsExpiry() async {
         let (model, defaults) = makeTestModel(umichSignedIn: true, googleSignedIn: true)

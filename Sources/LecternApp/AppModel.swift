@@ -49,6 +49,8 @@ final class AppModel {
     private(set) var jobFailed = false
     /// Sign-ins that stopped working while the app was running, until the owner signs in to that service again or out of it.
     private(set) var expiredSignIns: Set<SignInService> = []
+    /// Waits for the owner to sign in to UMich in a browser while the UMich sign-in has expired.
+    private var umichBrowserWatch: Task<Void, Never>?
     /// Each course's latest slide review that still needs the owner, by course id. A clean sync removes the course's review.
     private(set) var slideReviews: [Int: SlideReview] = [:]
     /// Required command-line tools that weren't found at launch. Optional tools are never listed.
@@ -117,9 +119,20 @@ final class AppModel {
         courses.filter(\.isFollowed)
     }
 
-    /// Opens the library and picks the first screen: onboarding until a course is followed, then the library.
+    /// The one launch of the library, which every caller of `start` waits on.
+    private var startup: Task<Void, Never>?
+
+    /// Opens the library and picks the first screen: onboarding until a course is followed, then the library. Runs once; later calls wait for that run, so the player window macOS restores at launch can wait for the background work too.
     func start() async {
+        if startup == nil {
+            startup = Task { await open() }
+        }
+        await startup?.value
+    }
+
+    private func open() async {
         guard phase == .loading else { return }
+        VideoCache.shared.removeUnfinishedDownloads()
         // Publish outcomes and background events are watched for the rest of the run, not only while the first screen loads.
         Task { await watchPublishing() }
         Task { await watchServices() }
@@ -191,6 +204,8 @@ final class AppModel {
 
     /// What the player window shows for a recording: its standard name with the transcript's state, its playback info, its transcript, and what the player remembers for it. Without a saved transcript, Leccap's captions show as they are.
     func playerContent(recordingID: Int) async throws -> PlayerContent {
+        // A player window restored at launch can ask before the library has opened, or without the library window at all.
+        await start()
         guard let recording = try await store.recording(id: recordingID) else {
             throw ServiceError.notBuilt("This recording")
         }
@@ -239,13 +254,15 @@ final class AppModel {
                 }
                 player.quizStatus = "Writing questions…"
                 let slideText = await lectureSlideText(recordingID: recordingID, courseID: content.courseID)
+                let kind = (try? await store.recording(id: recordingID))?.kind ?? .lecture
                 guard !Task.isCancelled else { return }
                 quiz = try await quizzes.quiz(for: QuizRequest(
                     recordingID: recordingID,
                     title: content.name,
                     transcript: content.transcript,
                     slideTimes: content.info.slideTimes,
-                    slideText: slideText
+                    slideText: slideText,
+                    kind: kind
                 ))
             }
             guard !Task.isCancelled else { return }
@@ -337,6 +354,9 @@ final class AppModel {
         case .sessionExpired(let service):
             if isSignedIn(service) {
                 expiredSignIns.insert(service)
+                if service == .umich {
+                    watchForBrowserSignIn()
+                }
             }
         case .jobFailedRepeatedly:
             jobFailed = true
@@ -362,6 +382,23 @@ final class AppModel {
         return true
     }
 
+    /// Clears the UMich expiry once the owner signs in to UMich in a browser such as Brave, so they needn't sign in again in Lectern.
+    private func watchForBrowserSignIn() {
+        guard umichBrowserWatch == nil else { return }
+        umichBrowserWatch = Task {
+            guard await environment.umich.renewWhenBrowserSignsIn(), !Task.isCancelled else { return }
+            umichBrowserWatch = nil
+            expiredSignIns.remove(.umich)
+            environment.background.setSignedIn(true, service: .umich)
+        }
+    }
+
+    /// Stops waiting for a browser sign-in.
+    private func stopWatchingForBrowserSignIn() {
+        umichBrowserWatch?.cancel()
+        umichBrowserWatch = nil
+    }
+
     /// Clears the job-failure banner.
     func dismissJobFailure() {
         jobFailed = false
@@ -372,6 +409,7 @@ final class AppModel {
         let signedIn = await attempt { try await self.environment.umich.signIn() }
         umichSignedIn = environment.umich.isSignedIn
         if signedIn {
+            stopWatchingForBrowserSignIn()
             expiredSignIns.remove(.umich)
         }
         environment.background.setSignedIn(umichSignedIn, service: .umich)
@@ -379,6 +417,7 @@ final class AppModel {
 
     /// Signs out of UMich.
     func signOutUMich() {
+        stopWatchingForBrowserSignIn()
         environment.umich.signOut()
         umichSignedIn = environment.umich.isSignedIn
         expiredSignIns.remove(.umich)

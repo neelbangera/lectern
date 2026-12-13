@@ -1,19 +1,25 @@
+import Foundation
 import LecternCore
 
 /// Generated README indexes: one for each course, and one at the root of the library.
 public enum LibraryIndex {
-    /// Course README: tables of lectures and discussions, with links to transcripts and slides.
+    /// Course README: tables of lectures and discussions, with links to transcripts, and to slides when any entry has them.
     public static func course(_ course: Course, entries: [LibraryEntry]) -> String {
         let here = LibraryPath.courseIndex(course)
-        let lectures = entries.filter { $0.kind == .lecture }.sorted { $0.number < $1.number }
+        // By number, and extras without one go last.
+        func order(_ entry: LibraryEntry) -> (Int, Date) { (entry.number ?? .max, entry.date) }
+        let lectures = entries.filter { $0.kind == .lecture }.sorted { order($0) < order($1) }
         let discussions = entries.filter { $0.kind == .discussion }
-            .sorted { ($0.section ?? "", $0.number) < ($1.section ?? "", $1.number) }
+            .sorted { ($0.section ?? "", order($0).0, order($0).1) < ($1.section ?? "", order($1).0, order($1).1) }
+        let hasSlides = entries.contains { $0.slidesPath != nil || $0.slideTextPath != nil }
+        let lastColumns = ["Date", "Topic", "Transcript"] + (hasSlides ? ["Slides"] : [])
+        func number(_ entry: LibraryEntry) -> String { entry.number.map { LibraryFormat.pad($0) } ?? "" }
 
         let lectureRows = lectures.map { entry in
-            cells(entry, from: here, leading: [LibraryFormat.pad(entry.number)])
+            cells(entry, from: here, leading: [number(entry)], hasSlides: hasSlides)
         }
         let discussionRows = discussions.map { entry in
-            cells(entry, from: here, leading: [entry.section ?? "unsorted", LibraryFormat.pad(entry.number)])
+            cells(entry, from: here, leading: [entry.section ?? "unsorted", number(entry)], hasSlides: hasSlides)
         }
 
         var lines = [
@@ -24,9 +30,9 @@ public enum LibraryIndex {
             "## Lectures",
             "",
         ]
-        lines += table(["#", "Date", "Topic", "Transcript", "Slides"], rows: lectureRows)
+        lines += table(["#"] + lastColumns, rows: lectureRows)
         lines += ["", "## Discussions", ""]
-        lines += table(["Section", "#", "Date", "Topic", "Transcript", "Slides"], rows: discussionRows)
+        lines += table(["Section", "#"] + lastColumns, rows: discussionRows)
         return lines.joined(separator: "\n") + "\n"
     }
 
@@ -54,8 +60,8 @@ public enum LibraryIndex {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// Table cells for one entry: its leading columns, then date, topic, transcript link, and slide links.
-    private static func cells(_ entry: LibraryEntry, from here: String, leading: [String]) -> [String] {
+    /// Table cells for one entry: its leading columns, then date, topic, transcript link, and slide links when `hasSlides`.
+    private static func cells(_ entry: LibraryEntry, from here: String, leading: [String], hasSlides: Bool) -> [String] {
         var slides: [String] = []
         if let slideTextPath = entry.slideTextPath {
             slides.append("[text](\(LibraryPath.relative(from: here, to: slideTextPath)))")
@@ -67,8 +73,7 @@ public enum LibraryIndex {
             LibraryFormat.day(entry.date),
             LibraryFormat.cell(entry.displayTopic),
             "[transcript](\(LibraryPath.relative(from: here, to: entry.path)))",
-            slides.joined(separator: " · "),
-        ]
+        ] + (hasSlides ? [slides.joined(separator: " · ")] : [])
     }
 
     /// Markdown table lines, or `None yet.` when there are no rows.

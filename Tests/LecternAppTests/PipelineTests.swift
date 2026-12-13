@@ -4,6 +4,7 @@ import LecternLeccap
 import LecternLibrary
 import LecternSlides
 import LecternWorker
+import Synchronization
 import Testing
 @testable import LecternApp
 
@@ -75,6 +76,36 @@ struct PipelineWorkTests {
         #expect(harness.leccap.requests == 0)
     }
 
+    @Test("Recordings past two days old have their captions checked every six hours, newer ones every time")
+    func captionBackoff() async throws {
+        var clock = septemberDate(day: 10)
+        let now = Mutex(clock)
+        let harness = try PipelineHarness(now: clock)
+        var work = harness.work
+        work.now = { now.withLock { $0 } }
+        try harness.database.upsertRecordings([
+            pipelineRecording(id: 1, title: "01 Older Lecture", day: 5),
+            pipelineRecording(id: 2, title: "02 Fresh Lecture", day: 9),
+        ])
+        let pending = try parseProduct(appFixture("product-captions-pending.json"))
+        try harness.database.cachePlaybackInfo(pending, recordingID: 1)
+        try harness.database.cachePlaybackInfo(pending, recordingID: 2)
+        harness.leccap.answer(try appFixture("product-captions-pending.json"))
+
+        _ = try await work.run(.checkCaptions, publisher: nil)
+        #expect(harness.leccap.requests == 2)
+
+        clock.addTimeInterval(30 * 60)
+        now.withLock { $0 = clock }
+        _ = try await work.run(.checkCaptions, publisher: nil)
+        #expect(harness.leccap.requests == 3)
+
+        clock.addTimeInterval(6 * 3_600)
+        now.withLock { $0 = clock }
+        _ = try await work.run(.checkCaptions, publisher: nil)
+        #expect(harness.leccap.requests == 5)
+    }
+
     @Test("An Okta page from the product API is a session expiry, and nothing is cached")
     func productExpiry() async throws {
         let harness = try PipelineHarness()
@@ -131,6 +162,32 @@ struct PipelineWorkTests {
         #expect(second.entry.path == "fall-2030/demo101/lectures/01-course-introduction.md")
         #expect(second.renamedFrom == "fall-2030/demo101/lectures/01-untitled.md")
         #expect(second.entry.slidesPath == "fall-2030/demo101/slides/01-intro.pdf")
+    }
+
+    @Test("topics.tsv titles recordings and holds some back, and an extra without a number is published under its title")
+    func publishTopics() async throws {
+        let harness = try PipelineHarness()
+        let database = harness.database
+        try database.upsertRecordings([
+            pipelineRecording(id: 1, title: "Lecture recorded on 9/2/2030", day: 2),
+            pipelineRecording(id: 2, title: "02 Second Topic", day: 4),
+            pipelineRecording(id: 3, title: "Lecture recorded on 9/6/2030", day: 6),
+            pipelineRecording(id: 4, title: "Midterm Review Session", day: 8),
+        ])
+        for id in 1...4 {
+            try database.saveTranscript([TranscriptSegment(start: 0, end: 5, text: "Final words.", source: .leccap)], state: .final, recordingID: id)
+        }
+        let context = harness.folder.appending(path: "context/fall-2030/demo101", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: context, withIntermediateDirectories: true)
+        try Data("# comment\n1\tGraph Walks\n3\t-\n".utf8).write(to: context.appending(path: "topics.tsv"))
+        let publisher = FakePublisher()
+
+        _ = try await harness.work.run(.publish, publisher: publisher)
+        #expect(publisher.lastEntries.map(\.entry.path) == [
+            "fall-2030/demo101/lectures/01-graph-walks.md",
+            "fall-2030/demo101/lectures/02-second-topic.md",
+            "fall-2030/demo101/lectures/midterm-review-session.md",
+        ])
     }
 
     @Test("With no publisher, publishing does nothing")
@@ -191,6 +248,23 @@ struct PipelineSchedulingTests {
         #expect(!Pipeline.lectureSoon([discussion], at: septemberDate(day: 3, hour: 11), timeZone: detroit))
     }
 
+    @Test("Waking the idle pipeline runs newly queued work at once, not after the idle wait")
+    func wakeEndsTheIdleWait() async throws {
+        let harness = try PipelineHarness()
+        let pipeline = Pipeline(database: harness.database, work: harness.work, events: PipelineEvents(), signedIn: [.umich, .google])
+        await pipeline.start()
+        defer { Task { await pipeline.stop() } }
+        // The launch cycle's discovery has ended, so nothing but `wake` starts another cycle within the minute.
+        let discover = { try harness.database.job(kind: "discover", key: "all") }
+        #expect(try await eventually { try discover().map { $0.state != .running } == true })
+
+        try harness.database.upsertRecordings([pipelineRecording(id: 1, title: "01 Lecture", day: 9)])
+        _ = try harness.database.enqueueJob(kind: "resolve", key: "1", runAt: Date.distantPast)
+        await pipeline.wake()
+
+        #expect(try await eventually { try harness.database.job(kind: "resolve", key: "1")?.state == .succeeded })
+    }
+
     @Test("An expired UMich session is reported, and Leccap jobs then wait without using attempts")
     func expiryPausesJobs() async throws {
         let harness = try PipelineHarness()
@@ -227,6 +301,27 @@ struct PipelineSchedulingTests {
         #expect(try resolve()?.attempts == 0)
         #expect(try resolve()?.state == .queued)
         #expect(harness.leccap.requests == requests)
+    }
+
+    @Test("A job that failed for good runs again when queued an hour after its last run, but not sooner")
+    func failedJobsRetryAfterCoolOff() async throws {
+        let harness = try PipelineHarness()
+        let database = harness.database
+        try database.upsertRecordings([
+            pipelineRecording(id: 1, title: "01 Failed long ago", day: 9),
+            pipelineRecording(id: 2, title: "02 Failed just now", day: 10),
+        ])
+        for (key, lastRun) in [("1", Date().addingTimeInterval(-2 * 3_600)), ("2", Date())] {
+            _ = try database.enqueueJob(kind: "resolve", key: key, runAt: lastRun)
+            let claimed = try #require(try database.claimJob(kind: "resolve", now: lastRun))
+            try database.failJob(id: claimed.id, message: "unexpected response", retryAt: nil)
+        }
+        let pipeline = Pipeline(database: database, work: harness.work, events: PipelineEvents(), signedIn: [.umich, .google])
+        await pipeline.start()
+        defer { Task { await pipeline.stop() } }
+
+        #expect(try await eventually { try database.job(kind: "resolve", key: "1")?.state == .succeeded })
+        #expect(try database.job(kind: "resolve", key: "2")?.state == .failed)
     }
 }
 

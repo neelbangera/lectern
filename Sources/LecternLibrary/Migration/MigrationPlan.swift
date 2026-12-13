@@ -19,7 +19,7 @@ public struct MigrationPlan: Sendable {
         self.courses = courses
     }
 
-    /// Creates the planned files under `library`, such as `~/Documents/lectern-library`, and returns the paths written. Throws before writing anything if a path already exists. Slide text is written only when `slideText` is given. Git isn't touched, so the owner commits the result.
+    /// Creates the planned files under `library`, such as `~/Documents/lectern-library`, and returns the paths written. Throws before writing anything if a path already exists, except the root index, which replaces the placeholder `README.md` a new repository starts with. Slide text is written only when `slideText` is given. Git isn't touched, so the owner commits the result.
     public func write(to library: URL, slideText: SlideTextExtractor? = nil) throws -> [String] {
         let targets = files.filter { file in
             if case .slideText = file.content {
@@ -31,7 +31,7 @@ public struct MigrationPlan: Sendable {
         for file in targets where !seen.insert(file.path).inserted {
             throw MigrationError.alreadyExists(file.path)
         }
-        for file in targets where FileManager.default.fileExists(atPath: library.appending(path: file.path).path) {
+        for file in targets where file.path != LibraryPath.rootIndex && FileManager.default.fileExists(atPath: library.appending(path: file.path).path) {
             throw MigrationError.alreadyExists(file.path)
         }
 
@@ -49,7 +49,7 @@ public struct MigrationPlan: Sendable {
                 data = Data(try slideText(source).utf8)
             }
             try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: destination, options: .withoutOverwriting)
+            try data.write(to: destination, options: file.path == LibraryPath.rootIndex ? .atomic : .withoutOverwriting)
             written.append(file.path)
         }
         return written

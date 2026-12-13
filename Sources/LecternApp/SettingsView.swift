@@ -16,7 +16,9 @@ struct SettingsView: View {
     @AppStorage(AppNotifications.enabledKey) private var notifyNewRecordings = true
     @AppStorage(QuizSettings.enabledKey) private var quizEnabled = true
     @AppStorage(QuizSettings.gradingModelKey) private var gradingModel: ClaudeModel = .defaultGrading
+    @AppStorage(QuizSettings.gradingEffortKey) private var gradingEffort: ClaudeEffort = .defaultGrading
     @AppStorage(QuizSettings.writingModelKey) private var writingModel: ClaudeModel = .defaultWriting
+    @AppStorage(QuizSettings.writingEffortKey) private var writingEffort: ClaudeEffort = .defaultWriting
     /// The last Claude Code check's result, or nil before one.
     @State private var claudeCheck: (ok: Bool, message: String)?
     @State private var checkingClaude = false
@@ -42,12 +44,22 @@ struct SettingsView: View {
                         Text(model.displayName).tag(model)
                     }
                 }
+                Picker("Grading effort", selection: $gradingEffort) {
+                    ForEach(ClaudeEffort.allCases) { effort in
+                        Text(effort.displayName).tag(effort)
+                    }
+                }
                 Picker("Question model", selection: $writingModel) {
                     ForEach(ClaudeModel.allCases) { model in
                         Text(model.displayName).tag(model)
                     }
                 }
-                Text("Uses your Claude Code login. Transcript excerpts and your answers are sent to Anthropic. Questions are written once per lecture; a new grading model applies to the next answer.")
+                Picker("Question effort", selection: $writingEffort) {
+                    ForEach(ClaudeEffort.allCases) { effort in
+                        Text(effort.displayName).tag(effort)
+                    }
+                }
+                Text("Uses your Claude Code login. Transcript excerpts and your answers are sent to Anthropic. Questions are written once per lecture; a new grading model or effort applies to the next answer. More effort gives more careful replies but slower ones.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 HStack {

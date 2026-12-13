@@ -7,6 +7,18 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 ## Owns
 
 - **One `AVPlayer`** streaming the S3 MP4 (fast-start, range requests).
+- **Download while playing:** the player reads through `VideoLoader`, an
+  `AVAssetResourceLoader` delegate, instead of streaming the MP4 itself. It
+  downloads the file in ranges, 4 at a time, from the playback position on, then
+  wraps to the start until the whole file is in `~/Library/Caches/Lectern/videos`
+  (named by a hash of the URL). A range the player waits on, after a seek for
+  example, starts at once beside the others. One connection to S3 gets only
+  about 0.5 MB/s, and unevenly, while 4 get about 1.3 MB/s, the line's limit to
+  S3 (2026-11-21), and 2× needs about 0.36 MB/s. That's why AVPlayer's own
+  single stream buffered at 2×. A downloaded recording opens from the file. The
+  folder keeps up to 6 GB, removing the least recently opened files first.
+  Closing the window cancels an unfinished download and deletes its `.part`
+  file.
 - **Camera and slides panels:** crops of the same video frame, using the
   rectangles from `PlaybackInfo` (never hard-coded). One `AVPlayerLayer` per
   panel on the same player, positioned behind a clipping layer. The notes
@@ -51,14 +63,18 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 - **Lecture quiz:** the app attaches a `QuizSession` with `attachQuiz`, possibly
   mid-playback. Ordinary playback that crosses an unfinished checkpoint pauses
   and opens the question card (`crossedCheckpoint`: a forward step of at most
-  1.5 s, with the quiz on and no question open). Seeks, skips, transcript
-  clicks, resuming to the saved position, and time jumps never open one: every
-  seek clears the previous tick until it lands. While a question is open,
-  play/pause, space, and the media keys can't resume; the card's buttons are the
-  way out. Replay This Part seeks to `coversFrom` and plays, leaving the
+  1.5 s, with the quiz on and no question open); every seek clears the
+  previous tick until it lands, so a jump (the bar, ±10 s, transcript clicks,
+  Skip to start, media keys) passes questions freely. While a question is open,
+  play/pause and space can't resume; the way out is the card's buttons or a
+  jump, which closes the question without ending it (it opens again if playback
+  reaches it) and resumes. Replay This Part seeks to `coversFrom` and plays, leaving the
   checkpoint pending. Q (in `KeyHelp.entries`) turns questions on or off, and
-  off closes an open one as skipped. `quizStatus` is the app's note, shown as
-  the quiz button's tooltip. Debug builds have `DevelopmentQuizGrader` (eight or
+  off closes an open one as skipped. The seek bar marks each checkpoint: an
+  orange question mark while it's unfinished and a grey tick once finished,
+  with a tooltip listing the times. With questions off there are no marks. The
+  marks don't take clicks, which go to the slider. `quizStatus` is the app's
+  note, shown as the quiz button's tooltip. Debug builds have `DevelopmentQuizGrader` (eight or
   more words pass) and its `sampleQuiz` for the test lecture.
 - **Layout state:** sizes, visibility, which panel is big (saved by the app
   per course).
@@ -67,8 +83,10 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 
 | File | What it holds |
 | --- | --- |
-| `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions; the open question's card over the video; the `?` key help overlay; publishes the `PlaybackTarget` for the Playback menu |
+| `PlayerView.swift` | `PlayerView`: the window's contents, dividers, panels, and captions; the open question's card over the video; the `?` key help overlay; full screen (the controls float over the bottom, fading while the lecture plays and the pointer rests, with bottom captions lifted above them while they show; the window is allowed full screen here, because `windowFullScreenBehavior` in `LecternApp.swift` alone doesn't take, and handles `F`, `⇧F`, and `⌃⌘F` directly at the window); publishes the `PlaybackTarget` for the Playback menu |
 | `KeyHelp.swift` | `PlayerAction`, `KeyHelpEntry`, `KeyHelp.entries` (the one key list), `KeyHelpLine` with `KeyHelp.transcriptEntries` (the transcript's j, k, and Return, under their own heading in the overlay; the library's are in `KeyHelp.libraryEntries`, in `LecternApp`), `ListHighlight.moved` (the clamped step for j and k), `PlaybackTarget` (enables and performs each action, the same conditions as the controls), and the `FocusedValues.playbackTarget` key |
+| `VideoCache.swift` | `VideoCache`: whole recordings on disk (`cachedFile`, `storedFile` for readers other than the player, the `.part` file, `store`); `byteRanges`; `videosToRemove`, the pure rule that trims the folder to its limit |
+| `VideoLoader.swift` | `VideoLoader`, the resource loader the player reads through; `VideoDownload`, the actor that fetches ranges into the `.part` file and answers reads as they arrive; `nextRange`, the pure rule for which range to fetch next |
 | `PlayerModel.swift` | `PlayerModel`: the one `AVPlayer`, the clock, controls, volume and mute, the attached quiz and when playback pauses for it, and focus (`frames(in:)` derives a one-panel layout from a copy, so the saved layout never changes); `nextMatch`, the pure rule that picks the next or previous search match and wraps at both ends; `skipToStartTime`, where "Skip to start" jumps (nil when it isn't offered) |
 | `NowPlaying.swift` | `NowPlaying`: the remote command handlers (media keys, headphones, Control Center) that send commands to the player, and the Now Playing info; `nowPlayingInfo`, the pure builder for that info |
 | `PlayerMemory.swift` | `PlayerMemory`: a course's saved layout, a recording's saved position, the shared caption style, and the shared volume, in UserDefaults |
@@ -79,11 +97,11 @@ as the prototype in `docs/PLAYER_PROTOTYPE.md`. Plan: IMPLEMENTATION_PLAN.md
 | `CroppedVideoView.swift` | One crop: a full-frame `AVPlayerLayer` inside a clipping layer |
 | `MiniPlayer.swift` | `MiniPlayerWindow`: the floating mini player, one panel of the shared video in a small panel above other windows, closed with its player window; `MiniPlayerView`: its contents and bar; `MiniPlayerChoice`: the saved panel (slides or camera, `miniPlayerPanel`) |
 | `WhiteboardStore.swift` | Loads, prefetches, and caches the whiteboard images |
-| `TranscriptPanel.swift` | Transcript sidebar: search with next and previous match, copy or save, highlighted, clickable, auto-scrolling lines, and "Back to current line"; j and k move a highlighted line (while the lines have focus, never while the search field does), and Return seeks to it |
+| `TranscriptPanel.swift` | Transcript sidebar: search with next and previous match, copy or save, highlighted, auto-scrolling lines (click a time to seek; the text is selectable), and "Back to current line"; j and k move a highlighted line (while the lines have focus, never while the search field does), and Return seeks to it |
 | `QuizSession.swift` | `QuizSession`: the open question, draft, graded attempts, grading in flight, reveal, and how each question ends (recorded once through `record`); `crossedCheckpoint`, the pure rule for when playback reaches a checkpoint; `DevelopmentQuizGrader` (debug only) |
 | `QuizCard.swift` | `QuizCard`: the question card over the dimmed video: header, question, answer field (⌘Return checks), earlier tries, feedback by verdict, Checking… and errors with Retry, the revealed answer, and Replay This Part, Skip, Show Answer, and Continue |
-| `PlayerControls.swift` | Buttons, seek bar, speed, the volume popover (`M` mutes), focus (`F`), panel toggles, the mini player (`P`), and questions (`Q`, or a dimmed icon with the app's status before a quiz is attached), with their shortcuts; ⌃⌘F toggles full screen; "Skip to start (m:ss)" while it's offered |
-| `PlaybackTimeline.swift` | Time lookup and clock text |
+| `PlayerControls.swift` | Buttons, seek bar (with a mark at each question), speed, the volume popover (`M` mutes), focus (`⇧F`), panel toggles, the mini player (`P`), and questions (`Q`, or a dimmed icon with the app's status before a quiz is attached), full screen (`F` or ⌃⌘F), with their shortcuts; "Skip to start (m:ss)" while it's offered |
+| `PlaybackTimeline.swift` | Time lookup, clock text, and `seekBarX` (where a time sits on the seek bar, at the knob's center) |
 | `ClassStart.swift` | `classStart(in:)`, where the class proper starts (the first three steady lines after 60 s, repeated filler ignored); `skipToStartTarget`, when "Skip to start" is offered (an unstarted recording, before the class) |
 
 See

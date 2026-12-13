@@ -88,6 +88,13 @@ final class FakePublisher: LibraryPublishing {
     }
 
     var batchCount: Int { batches.withLock { $0.count } }
+
+    /// The paths of every `.written` change, across all batches.
+    var writtenPaths: [String] {
+        batches.withLock { $0.flatMap { $0 } }.compactMap {
+            if case .written(let path) = $0 { path } else { nil }
+        }
+    }
 }
 
 /// A Detroit date in September 2030.

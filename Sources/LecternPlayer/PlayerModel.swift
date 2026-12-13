@@ -48,6 +48,8 @@ public final class PlayerModel {
     public private(set) var isPlaying = false
     /// Whether playback is waiting on the network.
     public private(set) var isBuffering = false
+    /// Whether the whole recording is on disk, so playback never waits on the network.
+    public private(set) var isDownloaded = false
     /// Whether a video frame has reached a panel.
     public private(set) var hasFrame = false
     /// Why the video can't play, or nil. Never holds the URL.
@@ -144,19 +146,22 @@ public final class PlayerModel {
     @ObservationIgnored private var speedNoteTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+    /// Downloads the recording while it plays. The asset holds it weakly, so the model keeps it.
+    @ObservationIgnored private var loader: VideoLoader?
     /// The media-key and Now Playing hooks, set up while the model is open. Hooks live in NowPlaying.swift.
     @ObservationIgnored var nowPlaying: NowPlaying?
     #if DEBUG
     @ObservationIgnored private var rateObserver: (any NSObjectProtocol)?
     #endif
 
-    /// Creates a model and starts buffering the video, paused. A layout saved for the course, or a position saved for the recording, wins over the defaults.
+    /// Creates a model and starts buffering the video, paused. A layout saved for the course, or a position saved for the recording, wins over the defaults. With a `cache`, a downloaded recording plays from disk, and any other plays while it downloads into the cache, several ranges at once, so fast speeds don't wait on one slow connection.
     public init(
         title: String,
         info: PlaybackInfo,
         transcript: [TranscriptSegment],
         transcriptState: TranscriptState = .none,
-        memory: PlayerMemory? = nil
+        memory: PlayerMemory? = nil,
+        cache: VideoCache? = nil
     ) {
         self.title = title
         self.transcript = transcript
@@ -171,10 +176,27 @@ public final class PlayerModel {
         whiteboard = WhiteboardStore(images: info.whiteboard, folder: info.whiteboardFolder)
         self.memory = memory
 
-        let item = AVPlayerItem(asset: AVURLAsset(url: info.mp4URL))
+        let asset: AVURLAsset
+        if info.mp4URL.isFileURL {
+            asset = AVURLAsset(url: info.mp4URL)
+            isDownloaded = true
+        } else if let cached = cache?.cachedFile(for: info.mp4URL) {
+            asset = AVURLAsset(url: cached)
+            isDownloaded = true
+        } else if let cache {
+            let loader = VideoLoader(source: info.mp4URL, cache: cache)
+            self.loader = loader
+            asset = loader.asset
+        } else {
+            asset = AVURLAsset(url: info.mp4URL)
+        }
+        let item = AVPlayerItem(asset: asset)
         // Keeps speech clear above 1×.
         item.audioTimePitchAlgorithm = .timeDomain
         player = AVPlayer(playerItem: item)
+        loader?.whenComplete { [weak self] in
+            Task { @MainActor in self?.isDownloaded = true }
+        }
         observe(item)
         // Leccap hides the whiteboard by default; the viewer can still show it, and a saved layout keeps what the viewer chose.
         let saved = memory?.savedLayout()
@@ -249,9 +271,24 @@ public final class PlayerModel {
     }
 
     /// Jumps to a time, exactly, and clamps it to the recording. A seek replaces the saved position.
+    /// Questions never stop a jump. One that's open closes without ending, so it opens again if playback reaches it, and playback resumes from the new place.
     public func seek(to seconds: Double) {
+        let wasOpen = isQuestionOpen
+        quiz?.closeForReplay()
+        move(to: clamped(seconds))
+        if wasOpen {
+            player.play()
+        }
+    }
+
+    /// A time inside the recording. Before the duration is known, only negative times change.
+    private func clamped(_ seconds: Double) -> Double {
+        max(0, duration > 0 ? min(seconds, duration) : seconds)
+    }
+
+    /// Jumps to a time, exactly, leaving any question as it is: for `seek`, and for returning to the saved position.
+    private func move(to target: Double) {
         resumeAt = nil
-        let target = max(0, duration > 0 ? min(seconds, duration) : seconds)
         clockChanged(target)
         // A seek never crosses a checkpoint: ticks count as playback again only once it has landed.
         lastTick = nil
@@ -332,6 +369,8 @@ public final class PlayerModel {
         }
         timeObserver = nil
         observations = []
+        loader?.stop()
+        loader = nil
         #if DEBUG
         if let rateObserver {
             NotificationCenter.default.removeObserver(rateObserver)
@@ -391,8 +430,9 @@ public final class PlayerModel {
             // The saved position waits for the video, so the seek happens once it can play.
             if let target = resumeAt {
                 resumeAt = nil
-                seek(to: target)
+                move(to: clamped(target))
             }
+
         case .failed:
             let error = item.error as NSError?
             failure = "The video couldn't be loaded (\(error?.domain ?? "unknown error") \(error?.code ?? 0))."
@@ -461,10 +501,8 @@ public final class PlayerModel {
 
     /// Replay This Part: closes the open question without ending it and plays from where its part starts, so it opens again when reached.
     func replayQuizPart() {
-        guard let quiz, let checkpoint = quiz.active else { return }
-        quiz.closeForReplay()
+        guard let checkpoint = quiz?.active else { return }
         seek(to: checkpoint.coversFrom)
-        player.play()
     }
 
     /// One tick of the playback clock. Moves the clock, and pauses for a question when ordinary playback crosses an unfinished checkpoint.

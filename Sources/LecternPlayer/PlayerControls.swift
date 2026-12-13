@@ -11,6 +11,10 @@ struct PlayerControls: View {
     @State private var dragPosition: Double?
     /// Whether the volume popover is open.
     @State private var showsVolume = false
+    /// Whether the player window is in full screen, for the button's icon.
+    var isFullScreen = false
+    /// Toggles full screen on the player's window.
+    var toggleFullScreen: () -> Void = { NSApp.keyWindow?.toggleFullScreen(nil) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -57,11 +61,11 @@ struct PlayerControls: View {
                 .help("Show captions (C)")
             captionMenu
 
+            // `⇧F` is handled by `FullScreenWindow`, because SwiftUI `.keyboardShortcut` with `.shift` on `"f"` steals plain `F` on macOS.
             Toggle("Focus", systemImage: "viewfinder", isOn: focusBinding)
                 .toggleStyle(.button)
-                .keyboardShortcut(plainKey("f"))
                 .disabled(!model.canFocus)
-                .help("Show only the big panel (F). Leaving focus restores the layout.")
+                .help("Show only the big panel (⇧F). Leaving focus restores the layout.")
 
             Toggle("Transcript", systemImage: "sidebar.right", isOn: Bindable(model).showsTranscript)
                 .toggleStyle(.button)
@@ -72,6 +76,13 @@ struct PlayerControls: View {
                 .keyboardShortcut(plainKey("p"))
                 .help("Open a small floating player (P)")
             quizToggle
+            // `F` and `⌃⌘F` are handled by `FullScreenWindow`, so they keep working across full-screen transitions and control fading.
+            Button(
+                isFullScreen ? "Exit Full Screen" : "Full Screen",
+                systemImage: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                action: toggleFullScreen
+            )
+                .help(isFullScreen ? "Exit full screen (F)" : "Full screen (F)")
             // Hidden: only its shortcut is needed, to open the transcript with the cursor in its search field.
             Button("Search Transcript", action: model.requestSearch)
                 .keyboardShortcut("f", modifiers: .command)
@@ -148,7 +159,9 @@ struct PlayerControls: View {
     }
 
     private func quizHelp(isOn: Bool) -> String {
-        let base = isOn ? "Questions are on: playback pauses for a question every few minutes (Q)" : "Questions are off (Q)"
+        let base = isOn
+            ? "Questions are on: playback pauses at each orange question mark on the seek bar (Q)"
+            : "Questions are off (Q)"
         guard let status = model.quizStatus else { return base }
         return "\(base). \(status)"
     }
@@ -179,7 +192,7 @@ struct PlayerControls: View {
         Binding(get: { model.isFocused }, set: { _ in model.toggleFocus() })
     }
 
-    /// Hidden: `<` slows the speed down a step and `>` speeds it up, clamped at the ends. Both keys are typed with Shift. `m` mutes, and ⌃⌘F toggles full screen.
+    /// Hidden: `<` slows the speed down a step and `>` speeds it up, clamped at the ends. Both keys are typed with Shift. `m` mutes.
     private var hiddenKeys: some View {
         Group {
             Button("Slower") { model.setSpeed(PlayerModel.speed(after: model.speed, steppingBy: -1)) }
@@ -188,13 +201,14 @@ struct PlayerControls: View {
                 .keyboardShortcut(plainKey(">"))
             Button("Mute") { model.toggleMute() }
                 .keyboardShortcut(plainKey("m"))
-            Button("Full Screen") { NSApp.keyWindow?.toggleFullScreen(nil) }
-                .keyboardShortcut("f", modifiers: [.control, .command])
         }
         .frame(width: 0, height: 0)
         .opacity(0)
         .accessibilityHidden(true)
     }
+
+    /// The seek bar's range ends here, at least 1 s so the range is never empty.
+    private var seekBarEnd: Double { max(model.duration, 1) }
 
     private var seekBar: some View {
         Slider(
@@ -202,7 +216,7 @@ struct PlayerControls: View {
                 get: { dragPosition ?? model.currentTime },
                 set: { dragPosition = $0 }
             ),
-            in: 0...max(model.duration, 1),
+            in: 0...seekBarEnd,
             onEditingChanged: { dragging in
                 if !dragging, let dragPosition {
                     model.seek(to: dragPosition)
@@ -211,6 +225,34 @@ struct PlayerControls: View {
             }
         )
         .disabled(model.duration == 0)
+        .overlay { quizMarkers }
+        .help(quizMarkersHelp ?? "")
+    }
+
+    /// A mark on the track at each question while questions are on: a question mark for one still ahead, a small tick for one passed or revealed. Clicks go through to the slider.
+    @ViewBuilder
+    private var quizMarkers: some View {
+        if let quiz = model.quiz, quiz.isOn, model.duration > 0 {
+            GeometryReader { geometry in
+                ForEach(quiz.quiz.checkpoints) { checkpoint in
+                    if let x = seekBarX(of: checkpoint.time, end: seekBarEnd, width: geometry.size.width) {
+                        QuizMarker(isFinished: quiz.finished.contains(checkpoint.id))
+                            .position(x: x, y: geometry.size.height / 2)
+                    }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// The seek bar's tooltip while questions are on, such as "Questions at 8:22, 14:13 (answered), 18:19", or nil.
+    private var quizMarkersHelp: String? {
+        guard let quiz = model.quiz, quiz.isOn, !quiz.quiz.checkpoints.isEmpty else { return nil }
+        let times = quiz.quiz.checkpoints.map { checkpoint in
+            clockText(checkpoint.time) + (quiz.finished.contains(checkpoint.id) ? " (answered)" : "")
+        }
+        return "Questions at " + times.joined(separator: ", ")
     }
 
     private func visibility(of panel: PanelKind) -> Binding<Bool> {
@@ -218,5 +260,25 @@ struct PlayerControls: View {
             get: { model.availablePanels.contains(panel) && model.layout.visible.contains(panel) },
             set: { _ in model.layout.toggle(panel) }
         )
+    }
+}
+
+/// One question's mark on the seek bar.
+private struct QuizMarker: View {
+    /// Whether the question was passed or revealed, so it won't pause again.
+    let isFinished: Bool
+
+    var body: some View {
+        if isFinished {
+            Capsule()
+                .fill(.secondary)
+                .frame(width: 2, height: 8)
+        } else {
+            Image(systemName: "questionmark.circle.fill")
+                .font(.system(size: 11, weight: .bold))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color.white, Color.orange)
+                .shadow(color: .black.opacity(0.25), radius: 0.5, y: 0.5)
+        }
     }
 }

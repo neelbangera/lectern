@@ -24,7 +24,8 @@ in `Parsing/`; the session is in `Session/`.
   (MP4 URL from `mediaPrefix` + `sitekey` + `movie_exported_name`, panel
   rectangles, thumbnails `[n, seconds]`, whiteboard `aux_sources` and
   `info.showWhiteboard`, captions).
-- **Politeness:** one request at a time, small delays, backoff. Discovery reads
+- **Politeness:** one request at a time, small delays (2 s before anything
+  that reaches Leccap, 0.25 s before a Canvas API call), backoff. Discovery reads
   `Retry-After` from the real fetcher's headers (T-32).
 
 ## Never

@@ -157,6 +157,12 @@ everything the player needs:
   buffers far ahead of playback; see `docs/PLAYER_NOTES.md`.
 - Size: 862,830,153 bytes for 4979.7 s (83 min), about 10 MB per minute.
 - Audio only (`ffmpeg -vn -c:a copy`): 48 MB.
+- Audio over the network (checked 2026-11-21, an 817 MB, 78-minute
+  recording): `ffmpeg -vn` on the URL reads the whole file on one connection,
+  about 0.35 MB/s, so about 40 minutes. The audio is about 6% of the file, in
+  9,421 chunks of about 5 KB interleaved with video, and the `moov` (2.8 MB)
+  lists them. Fetching just those chunks as range requests took 108 s on 8
+  connections, 59 s on 16, and 39 s on 32; each request is latency-bound.
 
 ## One file, all views
 

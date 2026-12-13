@@ -2,40 +2,55 @@ import Foundation
 import LecternCore
 import LecternQuiz
 
-/// The lecture quiz's settings in UserDefaults: whether to pause for questions, and which Claude models grade answers and write questions.
+/// The lecture quiz's settings in UserDefaults: whether to pause for questions, and which Claude model grades answers and writes questions, and how hard each thinks.
 enum QuizSettings {
     /// Whether playback pauses for questions. On by default.
     static let enabledKey = "quizEnabled"
     /// The `ClaudeModel` raw value that grades answers.
     static let gradingModelKey = "quizGradingModel"
+    /// The `ClaudeEffort` raw value for grading.
+    static let gradingEffortKey = "quizGradingEffort"
     /// The `ClaudeModel` raw value that writes questions.
     static let writingModelKey = "quizWritingModel"
+    /// The `ClaudeEffort` raw value for writing questions.
+    static let writingEffortKey = "quizWritingEffort"
 
     /// Whether Pause for questions is on.
     static func isEnabled(_ defaults: UserDefaults) -> Bool {
         defaults.object(forKey: enabledKey) as? Bool ?? true
     }
 
-    /// The grading model, Sonnet unless the owner picked another.
-    static func gradingModel(_ defaults: UserDefaults) -> ClaudeModel {
-        defaults.string(forKey: gradingModelKey).flatMap(ClaudeModel.init(rawValue:)) ?? .defaultGrading
+    /// The grading model and effort: Sonnet at low effort unless the owner picked otherwise.
+    static func grading(_ defaults: UserDefaults) -> ClaudeChoice {
+        ClaudeChoice(
+            model: stored(ClaudeModel.self, gradingModelKey, defaults) ?? .defaultGrading,
+            effort: stored(ClaudeEffort.self, gradingEffortKey, defaults) ?? .defaultGrading
+        )
     }
 
-    /// The question model, Opus unless the owner picked another.
-    static func writingModel(_ defaults: UserDefaults) -> ClaudeModel {
-        defaults.string(forKey: writingModelKey).flatMap(ClaudeModel.init(rawValue:)) ?? .defaultWriting
+    /// The question model and effort: Opus at high effort unless the owner picked otherwise.
+    static func writing(_ defaults: UserDefaults) -> ClaudeChoice {
+        ClaudeChoice(
+            model: stored(ClaudeModel.self, writingModelKey, defaults) ?? .defaultWriting,
+            effort: stored(ClaudeEffort.self, writingEffortKey, defaults) ?? .defaultWriting
+        )
     }
 
-    /// Reads the grading model from `defaults` each time it's called, from any task.
-    static func gradingModelReader(_ defaults: UserDefaults) -> @Sendable () -> ClaudeModel {
+    /// Reads the grading choice from `defaults` each time it's called, from any task.
+    static func gradingReader(_ defaults: UserDefaults) -> @Sendable () -> ClaudeChoice {
         let box = DefaultsBox(defaults: defaults)
-        return { gradingModel(box.defaults) }
+        return { grading(box.defaults) }
     }
 
-    /// Reads the question model from `defaults` each time it's called, from any task.
-    static func writingModelReader(_ defaults: UserDefaults) -> @Sendable () -> ClaudeModel {
+    /// Reads the question choice from `defaults` each time it's called, from any task.
+    static func writingReader(_ defaults: UserDefaults) -> @Sendable () -> ClaudeChoice {
         let box = DefaultsBox(defaults: defaults)
-        return { writingModel(box.defaults) }
+        return { writing(box.defaults) }
+    }
+
+    /// A stored raw value, or nil when it's missing or no longer a case.
+    private static func stored<Value: RawRepresentable<String>>(_ type: Value.Type, _ key: String, _ defaults: UserDefaults) -> Value? {
+        defaults.string(forKey: key).flatMap(Value.init(rawValue:))
     }
 
     /// UserDefaults is documented as thread-safe, but the SDK doesn't mark it Sendable.
@@ -44,16 +59,16 @@ enum QuizSettings {
     }
 }
 
-/// Grades with whichever model Settings names at the moment an answer is sent, so a change applies to the next answer, even in an open lecture.
+/// Grades with whichever model and effort Settings names at the moment an answer is sent, so a change applies to the next answer, even in an open lecture.
 struct SettingsQuizGrader: QuizGrading {
-    /// Reads the grading model now.
-    let model: @Sendable () -> ClaudeModel
-    /// Makes a grader for a model.
-    let makeGrader: @Sendable (ClaudeModel) -> any QuizGrading
+    /// Reads the grading model and effort now.
+    let choice: @Sendable () -> ClaudeChoice
+    /// Makes a grader for a model and effort.
+    let makeGrader: @Sendable (ClaudeChoice) -> any QuizGrading
 
-    /// Grades with a grader for the model chosen right now.
+    /// Grades with a grader for the choice made right now.
     func grade(_ answer: String, to checkpoint: QuizCheckpoint, excerpt: String, earlier: [QuizAttempt]) async throws -> QuizFeedback {
-        try await makeGrader(model()).grade(answer, to: checkpoint, excerpt: excerpt, earlier: earlier)
+        try await makeGrader(choice()).grade(answer, to: checkpoint, excerpt: excerpt, earlier: earlier)
     }
 }
 

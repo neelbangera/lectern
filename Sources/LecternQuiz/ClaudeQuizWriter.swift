@@ -3,8 +3,6 @@ import LecternCore
 
 /// Writes a recording's checkpoints and questions with Claude, once per lecture, ahead of time.
 public struct ClaudeQuizWriter: QuizWriting {
-    /// Writing favors care over speed.
-    public static let effort: ClaudeEffort = .high
     /// Ten minutes: a long transcript and a careful model take a while.
     public static let defaultTimeout: TimeInterval = 600
     /// Slide text past this many characters is cut off.
@@ -12,18 +10,21 @@ public struct ClaudeQuizWriter: QuizWriting {
 
     private let runner: any ClaudeRunning
     private let model: ClaudeModel
+    private let effort: ClaudeEffort
     private let timeout: TimeInterval
     private let now: @Sendable () -> Date
 
-    /// Creates a writer that calls `runner` with `model`.
+    /// Creates a writer that calls `runner` with `model` thinking at `effort`.
     public init(
         runner: any ClaudeRunning = ClaudeCodeRunner(),
         model: ClaudeModel = .defaultWriting,
+        effort: ClaudeEffort = .defaultWriting,
         timeout: TimeInterval = ClaudeQuizWriter.defaultTimeout,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.runner = runner
         self.model = model
+        self.effort = effort
         self.timeout = timeout
         self.now = now
     }
@@ -35,7 +36,7 @@ public struct ClaudeQuizWriter: QuizWriting {
             systemPrompt: Self.systemPrompt,
             schema: Self.schema,
             model: model,
-            effort: Self.effort,
+            effort: effort,
             timeout: timeout
         )
         let reply = try await runner.run(call)
@@ -62,6 +63,9 @@ public struct ClaudeQuizWriter: QuizWriting {
             "Lecture: \(request.title)",
             "Recording length: \(seconds(length)) seconds",
         ]
+        if request.kind == .discussion {
+            parts.append(discussionRules)
+        }
 
         let slides = request.slideTimes.sorted { $0.seconds < $1.seconds }
         if slides.isEmpty {
@@ -83,6 +87,19 @@ public struct ClaudeQuizWriter: QuizWriting {
         parts.append("Write the checkpoints for this lecture.")
         return parts.joined(separator: "\n\n")
     }
+
+    /// Added to the prompt for a discussion section, where these rules replace the spacing rules.
+    static let discussionRules = """
+    This recording is a discussion section, not a lecture: mostly worked problems, practice questions, and \
+    review that apply ideas from the lectures. For it, these rules replace the spacing rules:
+    - Stop once per whole worked problem or review topic, right after its answer is reached. Never stop partway \
+    through a problem. Expect about one stop every 8 to 12 minutes; a long problem can run longer. Fewer, deeper \
+    questions beat many shallow ones.
+    - Ask the student to redo the step the problem hinged on, explain why the method works, or apply it to a \
+    slightly changed version of the problem, so the lecture idea underneath sticks. Put any numbers or setup the \
+    question needs in the question itself.
+    - No stops for project, homework, or exam logistics.
+    """
 
     /// Seconds with one decimal, such as `312.5`.
     static func seconds(_ value: Double) -> String {

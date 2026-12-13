@@ -53,13 +53,6 @@ final class LibraryModel {
         rows(for: courses, kind: kindFilter, unwatchedOnly: unwatchedOnly)
     }
 
-    /// How many lectures and discussions the owner hasn't finished, among those the section and hidden toggles show.
-    func unwatchedCounts(for courses: [Course]) -> (lectures: Int, discussions: Int) {
-        let unwatched = rows(for: courses, kind: nil, unwatchedOnly: true)
-        let lectures = unwatched.count { $0.kind == .lecture }
-        return (lectures, unwatched.count - lectures)
-    }
-
     /// How many recordings of one course the owner hasn't finished, for its sidebar badge. Hidden recordings and discussion sections the course doesn't attend are left out, whatever the list toggles say.
     func sidebarUnwatchedCount(for course: Course) -> Int {
         _ = watchRevision

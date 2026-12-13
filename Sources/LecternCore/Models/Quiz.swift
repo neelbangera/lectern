@@ -138,14 +138,24 @@ public struct QuizRequest: Sendable, Hashable {
     public var slideTimes: [SlideTime]
     /// The text of the lecture's slides, when known.
     public var slideText: String?
+    /// Lecture or discussion. A discussion gets fewer, deeper stops, one per worked problem.
+    public var kind: RecordingKind
 
     /// Creates a request.
-    public init(recordingID: Int, title: String, transcript: [TranscriptSegment], slideTimes: [SlideTime], slideText: String? = nil) {
+    public init(
+        recordingID: Int,
+        title: String,
+        transcript: [TranscriptSegment],
+        slideTimes: [SlideTime],
+        slideText: String? = nil,
+        kind: RecordingKind = .lecture
+    ) {
         self.recordingID = recordingID
         self.title = title
         self.transcript = transcript
         self.slideTimes = slideTimes
         self.slideText = slideText
+        self.kind = kind
     }
 }
 

@@ -14,11 +14,12 @@ let backoffRetryLimit = 3
 
 /// One discovery pass: Canvas courses with the recordings tool, then Leccap's site page for each followed course.
 ///
-/// Requests run one at a time, with `spacing` between them. The view-tracking `statsURL` is never requested. A pass stops at the first expired session or failed request. Whatever it already saved stays saved, and the next pass continues from there.
+/// Requests run one at a time, with `spacing` before each one that reaches Leccap and the shorter `canvasSpacing` before each Canvas API call. The view-tracking `statsURL` is never requested. A pass stops at the first expired session or failed request. Whatever it already saved stays saved, and the next pass continues from there.
 public struct LeccapDiscovery: Sendable {
     private let fetcher: any LeccapSessionFetcher
     private let store: any DiscoveryStore
     private let spacing: Duration
+    private let canvasSpacing: Duration
     private let pause: @Sendable (Duration) async throws -> Void
     private let now: @Sendable () -> Date
     private let timeZone: TimeZone
@@ -28,6 +29,7 @@ public struct LeccapDiscovery: Sendable {
         fetcher: any LeccapSessionFetcher,
         store: any DiscoveryStore,
         spacing: Duration = .seconds(2),
+        canvasSpacing: Duration = .milliseconds(250),
         pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         now: @escaping @Sendable () -> Date = { Date() },
         timeZone: TimeZone = TimeZone(identifier: "America/Detroit") ?? .current
@@ -35,6 +37,7 @@ public struct LeccapDiscovery: Sendable {
         self.fetcher = fetcher
         self.store = store
         self.spacing = spacing
+        self.canvasSpacing = min(canvasSpacing, spacing)
         self.pause = pause
         self.now = now
         self.timeZone = timeZone
@@ -42,20 +45,25 @@ public struct LeccapDiscovery: Sendable {
 
     /// Refreshes every Canvas course that has the recordings tool, and returns the recordings that weren't saved before, in site-page order.
     ///
-    /// Each such course is saved with its catalog fields, whether or not the owner follows it. Only followed courses get Leccap requests. A followed course with no `sitekey` yet goes through first contact: the tool page, then one product call for the `sitekey`.
+    /// Each such course is saved with its catalog fields, whether or not the owner follows it. A course already saved skips its tabs request. Only followed courses get Leccap requests. A followed course with no `sitekey` yet goes through first contact: the tool page, then one product call for the `sitekey`.
     public func discover() async throws -> [Recording] {
-        var requests = Requests(fetcher: fetcher, spacing: spacing, pause: pause, now: now)
+        var requests = Requests(fetcher: fetcher, spacing: spacing, canvasSpacing: canvasSpacing, pause: pause, now: now)
         var newRecordings: [Recording] = []
         for canvas in try await requests.canvasCourses() {
             guard let term = canvas.termName, let code = courseCode(canvas.code) else { continue }
-            guard let toolPath = try await requests.recordingsToolPath(courseID: canvas.id) else { continue }
 
             let savedCourse = try await storage { try await store.course(id: canvas.id) }
             let followed = savedCourse?.isFollowed ?? false
             var sitekey = savedCourse?.sitekey ?? ""
+            // A saved course already had the recordings tool, so its tabs are read again only when first contact needs the tool page.
+            var toolPath: String?
+            if savedCourse == nil || (followed && sitekey.isEmpty) {
+                toolPath = try await requests.recordingsToolPath(courseID: canvas.id)
+                guard toolPath != nil else { continue }
+            }
             var site: [SiteRecording] = []
             if followed {
-                if sitekey.isEmpty {
+                if sitekey.isEmpty, let toolPath {
                     // First contact: the tool page's launch returns the list, and one product call names the sitekey.
                     site = try await requests.sitePage(toolPath: toolPath)
                     if let first = site.first {
@@ -123,10 +131,12 @@ public struct LeccapDiscovery: Sendable {
     }
 }
 
-/// The Canvas and Leccap calls one pass makes, one at a time. Every call after the first waits `spacing`.
+/// The Canvas and Leccap calls one pass makes, one at a time. Every call after the first waits `spacing`, or `canvasSpacing` for a Canvas API call.
 private struct Requests {
     let fetcher: any LeccapSessionFetcher
     let spacing: Duration
+    /// The wait before a Canvas API call, which never reaches Leccap. Canvas tool pages launch into Leccap, so they wait `spacing`.
+    let canvasSpacing: Duration
     let pause: @Sendable (Duration) async throws -> Void
     let now: @Sendable () -> Date
     var sent = 0
@@ -195,12 +205,12 @@ private struct Requests {
         return try readable("site page") { try parseSitePage(html: String(decoding: data, as: UTF8.self)).recordings }
     }
 
-    /// Fetches one page and returns its body. Waits `spacing` before every request but the first, and throws `sessionExpired` when the response shows the session has ended.
+    /// Fetches one page and returns its body. Waits `spacing` (or `canvasSpacing` for a Canvas API call) before every request but the first, and throws `sessionExpired` when the response shows the session has ended.
     ///
     /// A 429 or 503 is retried for the same URL up to `backoffRetryLimit` times. Each retry waits through `pause` for the `Retry-After` header when present, capped at the longest backoff, and otherwise for `spacing` times 1, 2, then 4. Session expiry is checked first and never retried. Any other status outside 2xx throws `requestFailed`.
     private mutating func fetch(_ url: URL) async throws -> Data {
         if sent > 0 {
-            try await pause(spacing)
+            try await pause(url.host == canvasDomain && url.path.hasPrefix("/api/") ? canvasSpacing : spacing)
         }
         var retries = 0
         while true {

@@ -61,7 +61,7 @@ import Testing
     #expect(second.isEmpty)
     let paths = Array(await session.requestedPaths.dropFirst(before))
     #expect(paths == [
-        "/api/v1/courses", "/api/v1/courses/100001/tabs", sitePath,
+        "/api/v1/courses", sitePath,
         "/api/v1/courses/100002/tabs", "/api/v1/courses/100003/tabs", "/api/v1/courses/100004/tabs",
     ])
 }
@@ -84,15 +84,30 @@ import Testing
     let session = FakeSession(pages: try fixturePages())
     let store = FakeStore(courses: [courseRow(sitekey: "", followed: true)])
 
-    _ = try await makeDiscovery(session: session, store: store, spacing: .seconds(5)).discover()
+    _ = try await makeDiscovery(session: session, store: store, spacing: .seconds(5), canvasSpacing: .seconds(1)).discover()
 
     let events = await session.events
-    let requestCount = events.filter(isRequest).count
     let maxInFlight = await session.maxInFlight
     #expect(maxInFlight == 1)
     #expect(events.first.map(isRequest) == true)
     #expect(!zip(events, events.dropFirst()).contains { isRequest($0) && isRequest($1) })
-    #expect(events.filter { !isRequest($0) } == Array(repeating: .pause(.seconds(5)), count: requestCount - 1))
+    // Each request after the first waits: the full spacing before anything that reaches Leccap, the short one before a Canvas API call.
+    for (pause, request) in zip(events.dropFirst(), events.dropFirst(2)) where !isRequest(pause) {
+        guard case .request(let path) = request else { continue }
+        #expect(pause == .pause(path.hasPrefix("/api/v1/") ? .seconds(1) : .seconds(5)), "before \(path)")
+    }
+}
+
+@Test func savedCoursesSkipTheirTabsRequest() async throws {
+    let session = FakeSession(pages: try fixturePages())
+    let store = FakeStore(courses: [courseRow(sitekey: fixtureSitekey, followed: false)])
+
+    _ = try await makeDiscovery(session: session, store: store).discover()
+
+    let paths = await session.requestedPaths
+    #expect(!paths.contains("/api/v1/courses/100001/tabs"))
+    #expect(!paths.contains(sitePath))
+    #expect(paths.contains("/api/v1/courses/100002/tabs"))
 }
 
 @Test func statsURLIsNeverRequested() async throws {

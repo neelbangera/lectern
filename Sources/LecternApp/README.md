@@ -20,8 +20,8 @@ with fake sample courses and no background work (below).
 | `CourseColor.swift` | `CourseColor`: the twelve course colours (light and dark shades), the first-unused default for new courses, saved in UserDefaults by course id |
 | `LibrarySettings.swift` | `LibrarySettings`: the library folder and GitHub repository, checked and saved in UserDefaults; `LibrarySettingsError` |
 | `AppEnvironment.swift` | `AppEnvironment`: database path, services, event sources, background work, tool lookup, and the lecture quiz service for this run; `live`, `current()`, `supportFolder`, `quizFolder` |
-| `QuizService.swift` | `QuizProviding` (what the player window needs from the quiz), `QuizStoring` (`QuizStore`'s calls, so tests can fake it), and `QuizService`: the saved quiz while its transcript fingerprint matches, otherwise one written with the question model and saved; one write per recording and transcript however many callers wait, cancelled when the last one stops waiting; nothing for transcripts under 4 minutes |
-| `QuizSettings.swift` | `QuizSettings` (Pause for questions, grading and question models in UserDefaults, with readers that work from any task), `SettingsQuizGrader` (reads the grading model when each answer is sent), `ClaudeCodeCheck` (Settings' check: finds the CLI, then a tiny Haiku call) |
+| `QuizService.swift` | `QuizProviding` (what the player window needs from the quiz), `QuizStoring` (`QuizStore`'s calls, so tests can fake it), and `QuizService`: the saved quiz while its transcript fingerprint matches, otherwise one written with the question model and effort and saved; one write per recording and transcript however many callers wait, cancelled when the last one stops waiting; nothing for transcripts under 4 minutes |
+| `QuizSettings.swift` | `QuizSettings` (Pause for questions, the grading and question models and efforts in UserDefaults, with readers that work from any task), `SettingsQuizGrader` (reads the grading model and effort when each answer is sent), `ClaudeCodeCheck` (Settings' check: finds the CLI, then a tiny Haiku call) |
 | `Pipeline/` | The background jobs, their schedule, the database adapters, and their events. See its README |
 | `UserMessage.swift` | `UserMessage`: fixed banner and form text for errors (including `ClaudeError`'s); unknown errors get a generic message |
 | `ImportModel.swift`, `ImportView.swift` | The one-time `lecture-transcripts` import from Settings: dry run, review, then write and publish |
@@ -33,18 +33,18 @@ with fake sample courses and no background work (below).
 | `LibraryModel.swift` | `LibraryModel`: the selected course's recordings, the filters, unwatched counts, the sidebar's per-course unwatched count (visible recordings only), mark watched, hide, and rename |
 | `LibraryCalendar.swift` | Month-grid logic for the calendar: the days of a month in whole weeks, recordings grouped by local day, short names such as `Lecture 16` |
 | `LibraryCalendarView.swift` | The library as a month calendar: each recording on its day, with its course's colour and number when several courses share it, marked unwatched, started, or watched; click to open, right-click for the list's menu, ⌘← and ⌘→ change month |
-| `LibraryView.swift` | Sidebar with All Courses (the default: every followed course on one list or calendar, each in its own colour) and each course (right-click for its Colour menu, a badge with its unwatched count), List or Calendar switch (remembered), recordings list with clickable watch marks (click to mark watched or unwatched), All/Lectures/Discussions, Unwatched only, Show hidden, Show all sections; multi-select with open, mark watched or unwatched, mark this and all older watched, hide, rename (sheet); keys: j and k move the selection, Return opens it, x toggles watched, g and G go to the top and bottom (`listKey`, which `KeyHelp.libraryEntries` lists); empty state with no followed course |
+| `LibraryView.swift` | Sidebar with All Courses (the default: every followed course on one list or calendar, each in its own colour) and each course (right-click for its Colour menu, a badge with its unwatched count), List or Calendar switch (remembered), recordings list grouped by week with clickable watch marks (click to mark watched or unwatched) (click or right-click a week's title to mark the whole week watched or unwatched), All/Lectures/Discussions, Unwatched only, Show hidden, Show all sections; multi-select with open, mark watched or unwatched, mark this and all older watched, hide, rename (sheet); keys: j and k move the selection, Return opens it, x toggles watched, g and G go to the top and bottom (`listKey`, which `KeyHelp.libraryEntries` lists); empty state with no followed course |
 | `PlayerPlaceholderView.swift` | `PlayerWindowState` (the recording ID the player window shows, set by the library and the Next card), `PlayerUpNext`, and the player window: the recording's cached or freshly resolved playback info and its best transcript, titled and labelled with the transcript's state. While it shows a temporary transcript, it watches library updates and swaps in the final transcript in place (keeping the position), with a "Final transcript loaded" note at the top for 3 s. The window title keeps its opening text. It also remembers the course's layout and the recording's position, tinted with the course's colour, with a "‹ Library" button at the top left that closes the video and brings the library forward. In the last 30 s (or at the end) an `UpNextCard` shows "Next: <name>" with Play and a 10 s cancellable countdown that loads the next to watch into the same window. After loading, it attaches the lecture quiz through `AppModel.attachQuiz` (writing the questions first when needed, in the same task, so it stops when the window closes or changes recording). The Dev menu's test lecture still plays in a debug build, with `DevelopmentQuizGrader`'s sample questions |
 | `OnboardingModel.swift` | `OnboardingStep` (step order, skipping sections), `OnboardingChoices`, `OnboardingModel` |
 | `OnboardingView.swift` | The wizard, one step at a time |
 | `SectionChoices.swift` | `SectionChoices`: discussion choices and labels such as `012 · Fri 12:30` |
 | `OfferedSections.swift` | `OfferedSections`: the discussion section numbers offered per course, saved in UserDefaults, so a new-section prompt doesn't repeat |
 | `PublishEvents.swift` | `PublishEvent` (succeeded or failed; the error's text is never kept) and `PublishEventSource`; the live source is `PipelinePublishEvents` |
-| `SettingsView.swift` | General (Open at login, showing `SMAppService.mainApp`'s real status), Notifications (the new-recording switch), Lecture questions (Pause for questions, grading and question models, what's sent to Anthropic, Check Claude Code), Accounts, library folder and GitHub repository, follow toggles, each course's colour, discussion section, and slide folder |
+| `SettingsView.swift` | General (Open at login, showing `SMAppService.mainApp`'s real status), Notifications (the new-recording switch), Lecture questions (Pause for questions, grading and question models and efforts, what's sent to Anthropic, Check Claude Code), Accounts, library folder and GitHub repository, follow toggles, each course's colour, discussion section, and slide folder |
 | `DevelopmentMode.swift` | Debug only: `LECTERN_DEV_HOME`, the development environment |
 | `DevelopmentSessionCheck.swift` | Debug only: the Dev menu (including **Open Test Lecture**) and the real-session check |
 | `DevelopmentLecture.swift` | Debug only: reads the test lecture from the ignored `media/dev/lecture.json`; errors never carry the URL |
-| `DevelopmentPlayerCheck.swift` | Debug only: `LECTERN_DEV_PLAYER_CHECK` plays the test lecture muted and writes timings to standard error (`soak` runs 10 minutes instead) |
+| `DevelopmentPlayerCheck.swift` | Debug only: `LECTERN_DEV_PLAYER_CHECK` plays the test lecture muted and writes timings to standard error (`soak` runs 10 minutes instead; `cache` plays at 3× while the whole file downloads and logs any waiting) |
 | `DevelopmentStubs.swift` | Debug only: `StubUMichSession`, `StubGoogleDriveSession` |
 | `SampleCatalog.swift` | Debug only: fake courses `FAKE 101` and `FAKE 202`, with fake recordings |
 
@@ -59,16 +59,19 @@ with fake sample courses and no background work (below).
   the settings of the followed ones, through one `LibraryStore` call. Nothing is
   saved before Finish, so quitting mid-onboarding starts it again.
 - **Library window:** followed courses, the chosen course's recordings with
-  standard names, transcript state, and a watch mark (blue dot unwatched, ring
-  started, check watched), with a count of unwatched lectures and discussions.
+  standard names and a watch mark (blue dot unwatched, ring started, check
+  watched). With one course on show, rows drop the course code; every row drops
+  the `Untitled` placeholder (`LibraryListing.shortName`). Only a temporary or
+  missing transcript is labelled; a final one has no label. The list is grouped
+  by week (`LibraryListing.weekGroups`: This Week, Last Week, `Oct 18 – 24`).
   Each row shows its length (`1 h 18 min`), and a started one adds its time
   left at 1× (`· 39 min left`). When the course has a saved playback speed
   other than 1×, the started row adds the faster time (`· 39 min left · 20 at 2×`).
   Each sidebar course shows its unwatched count
   as a badge, and the sidebar loads every followed course so the counts are
   complete.
-  Toolbar: All/Lectures/Discussions, Unwatched only, Show hidden, Show all
-  sections. Double-click or Open goes to the player window, replacing the recording
+  Toolbar: List/Calendar, All/Lectures/Discussions, Play Next, and a View menu
+  holding Unwatched Only, Show Hidden, Show All Sections, and Check Now (⌘R). Double-click or Open goes to the player window, replacing the recording
   it shows (a multi-selection opens the topmost). Play Next (⌘↩) opens the next to
   watch in the one course on show: the oldest in-progress recording, else the oldest
   unwatched (`LibraryListing.nextToWatch`). Mark as Watched or
@@ -93,7 +96,7 @@ with fake sample courses and no background work (below).
   write over existing files.
 - **Settings:** open at login (`SMAppService.mainApp`, showing the system's
   status), the new-recording notification switch, lecture questions (on or off,
-  grading model, question model, Check Claude Code), sign-ins, the library folder
+  grading and question models and efforts, Check Claude Code), sign-ins, the library folder
   and GitHub repository (checked, then saved in UserDefaults; no tokens), follow
   toggles, each course's discussion section and slide folder.
 - **Notices:** after each library update, the followed recordings that are new
@@ -106,7 +109,9 @@ with fake sample courses and no background work (below).
   sign-in expired, Google sign-in needed, new discussion sections, and slide
   review (decks whose names need a check, files that didn't sync), one per
   followed course, kept in memory. Each has fixed text, never an error's text,
-  token, URL, or cookie.
+  token, URL, or cookie. While UMich's expired banner shows, the app watches
+  for the owner to sign in to UMich in a browser (Brave) and clears the banner
+  and resumes the work by itself when they do.
 - **Library, no courses:** with no followed course, the library says to follow
   one in Settings.
 

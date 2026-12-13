@@ -60,8 +60,9 @@ knows about SwiftUI.
 **`LecternQuiz`** (the lecture quiz, outside the diagram) depends only on
 `LecternCore`, where the shared quiz types live (`Models/Quiz.swift`). It
 runs Claude Code (`ClaudeCodeRunner`), writes a lecture's checkpoints
-(`ClaudeQuizWriter`, Opus by default, high effort, 10 min limit), grades
-answers (`ClaudeQuizGrader`, Sonnet by default, low effort, 90 s limit), and
+(`ClaudeQuizWriter`, Opus at high effort by default, 10 min limit), grades
+answers (`ClaudeQuizGrader`, Sonnet at low effort by default, 90 s limit;
+Settings picks each model and effort, a `ClaudeChoice`), and
 keeps quizzes and the outcome log in `Application Support/Lectern/quizzes`
 (`QuizStore`). `LecternPlayer` owns the card and when playback stops
 (`QuizSession`); it sees only the `QuizGrading` protocol. `LecternApp` joins
@@ -294,8 +295,8 @@ logs/                          no transcript text, no tokens
   re-sign-in needed, push failing.
 - Settings: courses followed, discussion section, slide folder, show hidden,
   library path, sign-out buttons, "Open lectern-library on GitHub", and
-  Lecture questions (on or off, grading and question models, Check Claude
-  Code).
+  Lecture questions (on or off, grading and question models and their
+  efforts, Check Claude Code).
 
 ## 11. Dependencies
 

@@ -24,8 +24,15 @@ struct PipelineWork: Sendable {
     var pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     var now: @Sendable () -> Date = { Date() }
     var timeZone = TimeZone(identifier: "America/Detroit") ?? .current
+    /// A whole copy of a recording already on disk, such as the player's video cache, so its audio needs no download.
+    var localVideo: @Sendable (URL) -> URL? = { _ in nil }
     /// How long after a recording starts its captions are still checked for.
     var captionWindow: TimeInterval = 21 * 86_400
+    /// Recordings older than this have their captions checked only every `slowCaptionCheck`, since captions usually arrive within a day.
+    var freshCaptionAge: TimeInterval = 2 * 86_400
+    var slowCaptionCheck: TimeInterval = 6 * 3_600
+    /// When each recording's captions were last checked in this run of the app.
+    let captionChecks = CaptionCheckLog()
     /// Hears each slide sync's report for its course, so the app can show what the owner needs to check.
     var slideReport: @Sendable (Course, SlideSyncReport) -> Void = { _, _ in }
 
@@ -119,7 +126,7 @@ struct PipelineWork: Sendable {
         return recording.transcriptState == .none ? [.fetchAudio(recordingID: id)] : []
     }
 
-    /// Fetches and compresses the audio, unless it is already on disk, then transcribes it.
+    /// Fetches and compresses the audio, unless it is already on disk, then transcribes it. A recording the player cached is read from disk instead of the network.
     private func fetchAudio(_ id: Int) async throws -> [PipelineJob] {
         guard let recording = try database.recording(id: id), recording.transcriptState == .none,
               let course = try course(id: recording.courseID) else { return [] }
@@ -128,7 +135,7 @@ struct PipelineWork: Sendable {
         if !FileManager.default.fileExists(atPath: destination.path) {
             let scratch = try folders.scratch()
             defer { try? FileManager.default.removeItem(at: scratch) }
-            let made = try await audio.fetchSpeechAudio(from: info.mp4URL, into: scratch)
+            let made = try await audio.fetchSpeechAudio(from: localVideo(info.mp4URL) ?? info.mp4URL, into: scratch)
             try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: made, to: destination)
         }
@@ -157,15 +164,19 @@ struct PipelineWork: Sendable {
         return [.publish]
     }
 
-    /// Reads the product API again for recent kept recordings still without captions. Those that have them now are finalized.
+    /// Reads the product API again for recent kept recordings still without captions. Those that have them now are finalized. Recordings past `freshCaptionAge` are asked about only every `slowCaptionCheck`.
     private func checkCaptions() async throws -> [PipelineJob] {
         var jobs: [PipelineJob] = []
-        let oldest = now().addingTimeInterval(-captionWindow)
+        let current = now()
+        let oldest = current.addingTimeInterval(-captionWindow)
         for course in try database.courses() where course.isFollowed {
             for (recording, _) in try kept(course) where recording.transcriptState != .final && recording.start >= oldest {
                 guard let cached = try database.cachedPlaybackInfo(recordingID: recording.id), cached.captions.isEmpty else {
                     continue
                 }
+                let fresh = current.timeIntervalSince(recording.start) < freshCaptionAge
+                guard fresh || captionChecks.isDue(recording.id, every: slowCaptionCheck, now: current) else { continue }
+                captionChecks.record(recording.id, at: current)
                 let info = try await product(for: recording)
                 try database.cachePlaybackInfo(info, recordingID: recording.id)
                 if !info.captions.isEmpty {
@@ -328,17 +339,18 @@ struct PipelineWork: Sendable {
                 }
             }
             changes += contextChanges(course, folder: folder)
+            let topics = PublishTopics(folder: folders.context(course: course))
             for (recording, name) in try kept(course) where recording.transcriptState == .final {
-                guard let number = name.number,
+                guard !topics.withheld.contains(recording.id),
                       let transcript = try database.transcript(recordingID: recording.id), !transcript.isEmpty else { continue }
-                let slides = recording.kind == .lecture ? slidePaths[number] : nil
+                let slides = recording.kind == .lecture ? name.number.flatMap { slidePaths[$0] } : nil
                 let entry = LibraryEntry(
                     course: course,
                     kind: recording.kind,
-                    number: number,
+                    number: name.number,
                     section: recording.section,
-                    // The owner's rename is the topic, so renaming a recording moves its file.
-                    topic: recording.renameOverride ?? name.topic,
+                    // The owner's rename is the topic, so renaming a recording moves its file. `topics.tsv` comes next, ahead of the title and slides.
+                    topic: recording.renameOverride ?? topics.byRecording[recording.id] ?? name.topic,
                     date: recording.start,
                     duration: max(recording.duration, transcript.compactMap { $0.end ?? $0.start }.max() ?? 0),
                     instructor: name.instructor,
@@ -385,5 +397,19 @@ private final class WatchedDrive: DriveClient {
             sawSignInNeeded.withLock { $0 = true }
             throw GoogleError.signInNeeded
         }
+    }
+}
+
+/// When each recording's captions were last checked. Kept in memory, so the first check after launch asks about every recording.
+final class CaptionCheckLog: Sendable {
+    private let checked = Mutex<[Int: Date]>([:])
+
+    /// Whether `every` has passed since the last check of `recordingID`, or it was never checked.
+    func isDue(_ recordingID: Int, every interval: TimeInterval, now: Date) -> Bool {
+        checked.withLock { $0[recordingID].map { now.timeIntervalSince($0) >= interval } ?? true }
+    }
+
+    func record(_ recordingID: Int, at date: Date) {
+        checked.withLock { $0[recordingID] = date }
     }
 }
