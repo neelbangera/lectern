@@ -94,6 +94,12 @@ struct PlayerPlaceholderView: View {
                 }
                 .help("Close this video and go back to the library. Your place is saved. (⌘W)")
             }
+            ToolbarItem(placement: .primaryAction) {
+                SettingsLink {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .help("Open Settings (⌘,)")
+            }
         }
         .task(id: playerWindow.recordingID) { await load() }
         .task(id: playerWindow.recordingID) { await watchForFinalTranscript() }

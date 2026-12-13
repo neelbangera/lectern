@@ -90,6 +90,10 @@ struct LibraryView: View {
                         .keyboardShortcut("r", modifiers: .command)
                 }
                 .help("Filter the list, or check for new recordings, captions, and slides (⌘R)")
+                SettingsLink {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .help("Open Settings (⌘,)")
             }
         }
         .task(id: LoadKey(selection: selection, followed: app.followedCourses.map(\.id))) {
