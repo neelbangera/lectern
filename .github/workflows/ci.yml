@@ -32,4 +32,4 @@ jobs:
           test -x build/Lectern.app/Contents/MacOS/Lectern
           test -f build/Lectern.app/Contents/Resources/AppIcon.icns
           test -f build/Lectern.app/Contents/Resources/parakeet/transcribe.py
-          ! plutil -extract GoogleClientID raw -o - build/Lectern.app/Contents/Info.plist >/dev/null 2>&1
+          plutil -extract GoogleClientID raw -o - build/Lectern.app/Contents/Info.plist >/dev/null 2>&1

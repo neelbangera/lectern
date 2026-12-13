@@ -16,6 +16,7 @@ uv run tools/parakeet/transcribe.py <audio.m4a> <out.json>
 ```
 
 - Model `mlx-community/parakeet-tdt-0.6b-v2`, transcribed in 120 s chunks.
+- Audio decoding uses macOS's built-in `/usr/bin/afconvert` so `ffmpeg` is not required.
 - Output JSON: `{"segments": [{"start": s, "end": s, "text": "...",
   "words": [{"start": s, "end": s, "word": "..."}]}]}`. Times are seconds,
   rounded to milliseconds.

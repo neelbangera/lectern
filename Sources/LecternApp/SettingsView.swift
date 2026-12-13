@@ -120,24 +120,12 @@ struct SettingsView: View {
                     )
                 }
                 if !app.googleSignedIn {
-                    LabeledContent("Google Client ID") {
-                        HStack {
-                            TextField("Google Client ID", text: $googleClientID, prompt: Text("xxxx.apps.googleusercontent.com"))
-                                .labelsHidden()
-                                .onSubmit { Task { await saveGoogleClientID() } }
-                            Button("Save") { Task { await saveGoogleClientID() } }
+                    if app.googleConfigured {
+                        DisclosureGroup("Custom Google Client ID (optional)") {
+                            googleClientIDControls
                         }
-                    }
-                    if let googleClientError {
-                        Text(googleClientError).foregroundStyle(.red).font(.callout)
-                    } else if googleClientSaved {
-                        Text("Saved to Application Support. You can sign in to Google Drive now.")
-                            .foregroundStyle(.secondary)
-                            .font(.callout)
-                    } else if !app.googleConfigured {
-                        Text("Optional. Needed only for syncing course slides from Google Drive (see docs/SETUP.md).")
-                            .foregroundStyle(.secondary)
-                            .font(.callout)
+                    } else {
+                        googleClientIDControls
                     }
                 }
             }
@@ -291,6 +279,34 @@ struct SettingsView: View {
             loadLibraryFields()
         } catch {
             libraryError = UserMessage.text(for: error)
+        }
+    }
+
+    /// Input and status text for configuring or overriding the Google OAuth client ID.
+    @ViewBuilder
+    private var googleClientIDControls: some View {
+        LabeledContent("Client ID") {
+            HStack {
+                TextField("Google Client ID", text: $googleClientID, prompt: Text("xxxx.apps.googleusercontent.com"))
+                    .labelsHidden()
+                    .onSubmit { Task { await saveGoogleClientID() } }
+                Button("Save") { Task { await saveGoogleClientID() } }
+            }
+        }
+        if let googleClientError {
+            Text(googleClientError).foregroundStyle(.red).font(.callout)
+        } else if googleClientSaved {
+            Text("Saved. You can sign in to Google Drive now.")
+                .foregroundStyle(.secondary)
+                .font(.callout)
+        } else if app.googleConfigured {
+            Text("Lectern includes a built-in client ID. Clear and save to restore the default, or enter your own (see docs/SETUP.md).")
+                .foregroundStyle(.secondary)
+                .font(.callout)
+        } else {
+            Text("Optional. Needed only for syncing course slides from Google Drive (see docs/SETUP.md).")
+                .foregroundStyle(.secondary)
+                .font(.callout)
         }
     }
 

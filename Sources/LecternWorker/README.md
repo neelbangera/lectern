@@ -10,7 +10,7 @@ IMPLEMENTATION_PLAN.md §6.
 | `RetryPolicy.swift` | `RetryPolicy`: exponential backoff with a cap and a maximum number of failed runs |
 | `JobRunner.swift` | `JobRunner`: recovers interrupted jobs at launch and runs due jobs, one at a time per kind, with an injectable executor and pause check; `JobPaused` puts a job back without using an attempt |
 | `JobScheduler.swift` | `PeriodicJob`, `JobScheduler`: queues periodic jobs when they come due |
-| `ToolChecks/` | `ToolCheck`: launch check for `ffmpeg`, `uv`, and `git` (required) and `soffice` (optional), with an injected lookup. See its README |
+| `ToolChecks/` | `ToolCheck`: launch check for optional tools (`git`, `soffice`), with an injected lookup. See its README |
 
 The queue itself (rows, dedupe, claims) is in `LecternLibrary`'s database
 folder. The job bodies and their schedule are in `Sources/LecternApp/Pipeline/`,

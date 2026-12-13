@@ -1,11 +1,12 @@
-# Google Drive setup (optional)
+# Google Drive setup (optional — advanced)
 
-Lectern works without Google Drive. Set this up only if you want Lectern to
-sync your courses' slide folders from Google Drive and extract slide text for
-transcript vocabulary and your course library.
+Lectern ships with a built-in public Google iOS OAuth client ID, so most users
+can just click **Sign In** next to Google Drive in onboarding or **Settings →
+Accounts** without doing any setup here. Each person signs in to their own
+Google account and tokens stay strictly on their own Mac.
 
-These steps create your own Google Cloud OAuth client ID so Lectern can read
-your Drive folders directly from your Mac. Allow about 10–15 minutes.
+Follow these steps only if you want to create and use **your own** Google Cloud
+OAuth client ID instead of Lectern's built-in one. Allow about 10–15 minutes.
 
 ## What we use and why
 

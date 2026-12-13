@@ -7,30 +7,37 @@ private func lookup(_ installed: Set<String>) -> ToolCheck.Lookup {
     { installed.contains($0) }
 }
 
+private let sampleTools = [
+    ToolCheck.Tool(name: "tool-a", isRequired: true),
+    ToolCheck.Tool(name: "tool-b", isRequired: true),
+    ToolCheck.Tool(name: "soffice", isRequired: false),
+]
+
 @Test func allToolsPresentReportsNothingMissing() {
-    let check = ToolCheck(lookup: lookup(["ffmpeg", "uv", "git", "soffice"]))
+    let check = ToolCheck(tools: sampleTools, lookup: lookup(["tool-a", "tool-b", "soffice"]))
     #expect(check.check() == ToolCheck.Report(missingRequired: [], missingOptional: []))
 }
 
 @Test func oneRequiredToolMissingIsReportedAsRequired() {
-    let check = ToolCheck(lookup: lookup(["uv", "git", "soffice"]))
-    #expect(check.check() == ToolCheck.Report(missingRequired: ["ffmpeg"], missingOptional: []))
+    let check = ToolCheck(tools: sampleTools, lookup: lookup(["tool-b", "soffice"]))
+    #expect(check.check() == ToolCheck.Report(missingRequired: ["tool-a"], missingOptional: []))
 }
 
 @Test func onlyOptionalToolMissingIsReportedAsOptional() {
-    let check = ToolCheck(lookup: lookup(["ffmpeg", "uv", "git"]))
+    let check = ToolCheck(tools: sampleTools, lookup: lookup(["tool-a", "tool-b"]))
     #expect(check.check() == ToolCheck.Report(missingRequired: [], missingOptional: ["soffice"]))
 }
 
 @Test func severalMissingToolsKeepTheCheckOrder() {
-    let check = ToolCheck(lookup: lookup(["git"]))
-    #expect(check.check() == ToolCheck.Report(missingRequired: ["ffmpeg", "uv"], missingOptional: ["soffice"]))
+    let check = ToolCheck(tools: sampleTools, lookup: lookup([]))
+    #expect(check.check() == ToolCheck.Report(missingRequired: ["tool-a", "tool-b"], missingOptional: ["soffice"]))
 }
 
-@Test func launchToolsMarkOnlyLibreOfficeAsOptional() {
+@Test func launchToolsRequireNoExternalCLITools() {
     let tools = ToolCheck.launchTools
-    #expect(tools.map(\.name) == ["ffmpeg", "uv", "git", "soffice"])
-    #expect(tools.filter { !$0.isRequired }.map(\.name) == ["soffice"])
+    #expect(tools.map(\.name) == ["git", "soffice"])
+    #expect(tools.filter(\.isRequired).isEmpty)
+    #expect(tools.filter { !$0.isRequired }.map(\.name) == ["git", "soffice"])
 }
 
 private let localBin = NSHomeDirectory() + "/.local/bin"

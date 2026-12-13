@@ -12,11 +12,10 @@ Google sign-in and the read-only Drive client. Setup and scope choice:
 
 ## Rules
 
-- **Client ID:** Loaded from `Info.plist` (`GoogleClientID`) if bundled, or at
-  runtime from `~/Library/Application Support/Lectern/config/google-oauth.json`
-  (editable directly in Settings → Accounts). Clean release builds omit
-  `GoogleClientID` from `Info.plist` so no personal OAuth config is ever
-  distributed. With no client ID configured, sign-in reports `notConfigured`.
+- **Client ID:** Loaded from an optional user override in
+  `~/Library/Application Support/Lectern/config/google-oauth.json` (editable in
+  Settings → Accounts), falling back to the built-in public `GoogleClientID` in
+  `Info.plist`. With no client ID configured, sign-in reports `notConfigured`.
 - **Errors:** `GoogleError` never carries a token, URL, or client ID, because
   job errors are stored and shown. Google's error codes pass through
   `shortGoogleCode` first.

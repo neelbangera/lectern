@@ -8,7 +8,7 @@
 #
 # Options:
 #   --prefix <dir>   Install directory (default: /Applications, falls back to ~/Applications)
-#   --skip-deps      Do not check or install Homebrew dependencies (ffmpeg, uv)
+#   --skip-deps      Accepted for backwards compatibility (no external tools required)
 #   --sign-local     Create a self-signed local certificate so keychain prompts stay approved
 #   --repo <url>     Git repository URL when run outside a checkout
 #   --ref <ref>      Git branch or tag to install when run outside a checkout (default: main)
@@ -83,25 +83,9 @@ if ! command -v swift >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ "$SKIP_DEPS" -eq 0 ]]; then
-  echo "==> Checking runtime tools (ffmpeg, uv)"
-  # Ensure common Homebrew and user bin directories are checked.
-  export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
-  MISSING_TOOLS=()
-  command -v ffmpeg >/dev/null 2>&1 || MISSING_TOOLS+=(ffmpeg)
-  command -v uv >/dev/null 2>&1 || MISSING_TOOLS+=(uv)
-
-  if (( ${#MISSING_TOOLS[@]} > 0 )); then
-    if command -v brew >/dev/null 2>&1; then
-      echo "Installing missing tools via Homebrew: ${MISSING_TOOLS[*]}"
-      brew install "${MISSING_TOOLS[@]}"
-    else
-      echo "Warning: missing runtime tools: ${MISSING_TOOLS[*]}" >&2
-      echo "Lectern will still build, but audio extraction and local transcripts need them." >&2
-      echo "Install Homebrew (https://brew.sh) and run: brew install ${MISSING_TOOLS[*]}" >&2
-    fi
-  fi
-fi
+# No Homebrew or external CLI tools (ffmpeg/uv) are required:
+# - Audio extraction/compression uses Apple's built-in AVFoundation & afconvert.
+# - Local Parakeet transcription automatically downloads a SHA-256-verified standalone `uv` on first use.
 
 # Locate checkout or clone into a temporary directory that is deleted on exit.
 SOURCE_DIR=""
@@ -155,6 +139,6 @@ Next steps:
   1. Launch Lectern:  open "$INSTALLED_PATH"
   2. Sign in with your UMich account and pick your courses.
   3. (Optional) Connect Google Drive slides in Settings -> Accounts (see docs/SETUP.md).
-  4. (Optional) Install LibreOffice for .pptx slides: brew install --cask libreoffice
+  4. (Optional) Install LibreOffice (https://www.libreoffice.org) if you need .pptx slide conversion.
   5. (Optional) Install Claude Code for in-player lecture questions.
 EOF

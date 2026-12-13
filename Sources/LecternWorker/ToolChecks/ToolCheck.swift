@@ -27,11 +27,10 @@ public struct ToolCheck: Sendable {
     /// Answers whether an executable with this name is installed.
     public typealias Lookup = @Sendable (String) -> Bool
 
-    /// The tools checked at launch: `ffmpeg`, `uv`, and `git` are required, and `soffice` (LibreOffice) is optional.
+    /// The tools checked at launch. Core playback, audio extraction (AVFoundation), and local temporary transcripts (`uv`, auto-installed on first use) need no pre-installed CLI tools.
+    /// `git` (optional GitHub library mirror) and `soffice` (optional `.pptx` slide conversion) are optional.
     public static let launchTools: [Tool] = [
-        Tool(name: "ffmpeg", isRequired: true),
-        Tool(name: "uv", isRequired: true),
-        Tool(name: "git", isRequired: true),
+        Tool(name: "git", isRequired: false),
         Tool(name: "soffice", isRequired: false),
     ]
 

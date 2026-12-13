@@ -88,7 +88,7 @@ enum ServiceError: LocalizedError {
 
 extension UMichWebSession: UMichSession {}
 
-/// The real Google sign-in. Reads the client ID from `Info.plist` when bundled, or from `~/Library/Application Support/Lectern/config/google-oauth.json` at runtime.
+/// The real Google sign-in. Reads an optional user override from `~/Library/Application Support/Lectern/config/google-oauth.json`, falling back to the built-in `GoogleClientID` in `Info.plist`.
 @MainActor
 final class GoogleWebSession: GoogleDriveSession {
     private(set) var isSignedIn: Bool
@@ -106,7 +106,7 @@ final class GoogleWebSession: GoogleDriveSession {
         let transport = URLSessionGoogleTransport()
         let bundledID = (Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String)
             .flatMap { GoogleOAuthClient(clientID: $0)?.clientID }
-        let clientID = bundledID ?? configFile.loadClientID()
+        let clientID = configFile.loadClientID() ?? bundledID
         configuredClientID = clientID
         authorizer = GoogleAuthorizer(
             client: clientID.flatMap(GoogleOAuthClient.init(clientID:)),

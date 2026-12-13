@@ -10,8 +10,8 @@ Launch checks for the command-line tools that background jobs call.
 
 ## Tools checked
 
-- Required: `ffmpeg`, `uv`, `git`.
-- Optional: `soffice` (LibreOffice). Slide sync already reports its absence, so a missing `soffice` only limits that feature.
+- Required: none (audio extraction uses native macOS AVFoundation/`afconvert`, and `uv` is auto-installed on first transcription).
+- Optional: `git` (for the optional GitHub library mirror) and `soffice` (LibreOffice, for `.pptx` slide conversion). Missing optional tools never show a launch banner.
 
 ## Lookup
 

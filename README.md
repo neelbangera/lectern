@@ -17,11 +17,13 @@ locally on your Mac.
    ```sh
    xattr -dr com.apple.quarantine /Applications/Lectern.app
    ```
-4. Install the required command-line tools:
-   ```sh
-   brew install ffmpeg uv
-   ```
-5. Open **Lectern** from Applications.
+4. Open **Lectern** from Applications.
+
+No Homebrew, `ffmpeg`, Python, manual `uv` install, or Google Cloud setup is
+needed. Audio extraction uses macOS's built-in AVFoundation/Core Audio, local
+Parakeet transcription automatically downloads a SHA-256-verified standalone
+`uv` binary into `~/Library/Application Support/Lectern/bin/` on first use, and
+Google Drive sign-in works out of the box.
 
 ### Option 2: Install from source (one command)
 
@@ -40,11 +42,11 @@ cd lectern
 ./install.sh
 ```
 
-`install.sh` checks macOS 15+, installs missing `ffmpeg` and `uv` via Homebrew
-when available, compiles a clean release `Lectern.app`, and installs it to
-`/Applications/Lectern.app` (falling back to `~/Applications/Lectern.app` if
-`/Applications` is not writable). Pass `--sign-local` to create a local
-self-signed certificate so macOS keeps keychain approvals across rebuilds.
+`install.sh` checks macOS 15+, compiles a clean release `Lectern.app`, and
+installs it to `/Applications/Lectern.app` (falling back to
+`~/Applications/Lectern.app` if `/Applications` is not writable). Pass
+`--sign-local` to create a local self-signed certificate so macOS keeps keychain
+approvals across rebuilds. No Homebrew is required.
 
 ## Requirements
 
@@ -52,14 +54,16 @@ self-signed certificate so macOS keeps keychain approvals across rebuilds.
 - **Apple Silicon** (M1/M2/M3/M4) recommended — playback and Leccap transcripts
   work on Intel Macs, while local temporary transcription (`parakeet-mlx`)
   requires Apple Silicon
-- **Command-line tools:** `ffmpeg`, `uv`, and `git`
+- **No Homebrew or external CLI tools required** — audio extraction uses native
+  macOS AVFoundation/`afconvert`, and local temporary transcription
+  automatically downloads a verified standalone `uv` runtime on first use
 - **Optional:**
-  - **LibreOffice** (`brew install --cask libreoffice`) to convert `.pptx` slide
-    decks to PDF
+  - **Git** (Xcode Command Line Tools) only if you mirror your library to a
+    private GitHub repository
+  - **LibreOffice** (from [libreoffice.org](https://www.libreoffice.org) or
+    `brew install --cask libreoffice`) to convert `.pptx` slide decks to PDF
   - **Claude Code** (`claude`, signed in with your Claude account) for
     in-player lecture questions (can be turned off in Settings)
-  - **Google OAuth Client ID** if you want Lectern to sync course slide folders
-    from Google Drive (see [docs/SETUP.md](docs/SETUP.md))
 
 ## First launch
 
@@ -69,9 +73,10 @@ self-signed certificate so macOS keeps keychain approvals across rebuilds.
    sign-in window. Lectern never sees or stores your password.
 2. **Choose courses and discussion sections.** Pick which Canvas courses to
    follow and which discussion section you attend (or All / None).
-3. **Google Drive slides (optional).** Click **Skip for Now** during onboarding
-   to start watching lectures right away, or set up read-only Google Drive sync
-   later in **Settings → Accounts** ([docs/SETUP.md](docs/SETUP.md)).
+3. **Google Drive slides (optional).** Sign in with your Google account during
+   onboarding (or later in **Settings → Accounts**) to sync course slide
+   folders read-only — no Google Cloud setup needed. You can also click **Skip
+   for Now** to start watching right away.
 4. **Private GitHub library mirror (optional).** Point **Settings → Library** at
    your own private git repository checkout (for example
    `~/Documents/lectern-library`) to mirror final transcripts and slides for AI
@@ -103,8 +108,9 @@ self-signed certificate so macOS keeps keychain approvals across rebuilds.
 - **Built-in GitHub Releases updater.** Checks GitHub Releases automatically
   on launch (configurable in **Settings → General** or via **Lectern → Check
   for Updates…**). When a newer version is out, an update banner appears with
-  one-click **Update** that verifies `SHA256SUMS.txt`, swaps `Lectern.app`, and
-  relaunches while keeping all your library data intact.
+  one-click **Update** that verifies the `.dmg` against GitHub's SHA-256 digest,
+  swaps `Lectern.app`, and relaunches while keeping all your library data
+  intact.
 
 ## Keyboard shortcuts
 
@@ -130,8 +136,8 @@ Lectern (UMich session via browser or built-in sign-in)
   -> Leccap course pages: recordings, dates, sections, junk filtering
   -> Leccap product API: MP4 URL, camera/slides crop rects, whiteboard, captions
   -> Background worker:
-       - extracts compressed speech audio (ffmpeg)
-       - writes temporary local transcript (Parakeet via uv)
+       - extracts compressed speech audio (native AVFoundation)
+       - writes temporary local transcript (Parakeet via auto-installed `uv` + `afconvert`)
        - swaps in cleaned Leccap transcript once ready
        - optionally syncs course slides (Google Drive) & mirrors final text to your private git repo
 ```
@@ -146,24 +152,26 @@ embedded into release builds.
 | --- | --- |
 | Library database, transcripts, audio, slides, vocabulary | `~/Library/Application Support/Lectern/` |
 | Sign-in cookies & Google tokens (mode `0600`) | `~/Library/Application Support/Lectern/credentials/` |
-| Optional Google OAuth client ID (mode `0600`) | `~/Library/Application Support/Lectern/config/google-oauth.json` |
+| Optional custom Google OAuth client ID (mode `0600`) | `~/Library/Application Support/Lectern/config/google-oauth.json` |
 | Lecture quizzes & outcome logs | `~/Library/Application Support/Lectern/quizzes/` |
 | Temporary video cache (LRU, capped at 6 GB) | `~/Library/Caches/Lectern/videos/` |
 | App preferences & playback positions | `~/Library/Preferences/com.neelbangera.lectern.plist` |
 | Optional mirrored course library | Any private local git repo you choose in Settings |
 
 Release artifacts built by `tools/package-release.sh` and GitHub Actions are
-automatically audited to confirm they contain no local config, credentials, or
-machine paths.
+automatically audited to confirm they contain no private credentials, databases,
+or local machine paths.
 
 ## Troubleshooting & uninstall
 
 - **"Apple could not verify Lectern" / Gatekeeper warning:** Run
   `xattr -dr com.apple.quarantine /Applications/Lectern.app` once after
   downloading a `.dmg` release.
-- **"A tool Lectern needs is missing" banner:** Run `brew install ffmpeg uv`
-  (and ensure Xcode Command Line Tools are installed for `git`), then restart
-  Lectern.
+- **First temporary transcript takes a little longer:** The first time Lectern
+  generates a temporary local transcript on a fresh Mac, it automatically
+  downloads a verified standalone `uv` binary (~16 MB), a managed Python
+  runtime, `parakeet-mlx`, and the Parakeet model. Subsequent lectures reuse
+  them locally with no network.
 - **Browser keychain prompt during UMich sign-in:** When borrowing cookies from
   Chrome/Arc/Edge, macOS asks once to allow reading the browser's Safe Storage
   key. Click **Always Allow**, or use **Sign In Here Instead** to sign in inside
@@ -181,7 +189,7 @@ machine paths.
 swift build --build-tests && swift test --skip-build   # run unit tests (Swift Testing)
 tools/run-dev.sh                                       # debug app with isolated fake data
 tools/build-app.sh release --install                   # build and install to /Applications
-tools/package-release.sh 0.1.0                         # build clean .dmg and .zip in dist/
+tools/package-release.sh 0.3.0                         # build clean .dmg in dist/
 ```
 
 ### Project structure

@@ -11,8 +11,9 @@
 #   debug | release    Swift build configuration (default: release)
 #   --install          Install build/Lectern.app into /Applications (or --app-dir)
 #   --no-install       Do not copy to /Applications
-#   --clean-release    Distributable build: never embed local Google OAuth config,
-#                      never use the local dev cert, and do not install
+#   --clean-release    Distributable build: never read local files or dev
+#                      signing certs, and do not install (keeps built-in public
+#                      Google iOS OAuth client ID)
 #   --app-dir <dir>    Target Applications directory for --install (default: /Applications)
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -62,7 +63,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-VERSION="${LECTERN_VERSION:-0.2.0}"
+VERSION="${LECTERN_VERSION:-0.3.0}"
 BUILD_NUMBER="${LECTERN_BUILD_NUMBER:-1}"
 BUNDLE_ID="${LECTERN_BUNDLE_ID:-com.neelbangera.lectern}"
 
@@ -105,10 +106,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Google sign-in client ID (optional, never baked into --clean-release bundles).
-# Users can also configure this at runtime in Settings or
-# ~/Library/Application Support/Lectern/config/google-oauth.json without rebuilding.
-if [[ "$CLEAN_RELEASE" -eq 0 ]]; then
+# Built-in public Google iOS OAuth client ID (PKCE, no client secret).
+# Allows Google Drive slide sync to work out of the box in release builds;
+# users can still override it with their own client ID in Settings.
+DEFAULT_GOOGLE_CLIENT_ID="202219746848-bse3nci0hhctipab54615k0o47gigvs1.apps.googleusercontent.com"
+GOOGLE_ID="${LECTERN_GOOGLE_CLIENT_ID:-}"
+
+if [[ -z "$GOOGLE_ID" && "$CLEAN_RELEASE" -eq 0 ]]; then
   GOOGLE_CONFIG=""
   for candidate in \
     "${LECTERN_GOOGLE_OAUTH_CONFIG:-}" \
@@ -123,16 +127,19 @@ if [[ "$CLEAN_RELEASE" -eq 0 ]]; then
 
   if [[ -n "$GOOGLE_CONFIG" ]]; then
     GOOGLE_ID="$(plutil -extract clientId raw -o - "$GOOGLE_CONFIG" 2>/dev/null || true)"
-    if [[ "$GOOGLE_ID" =~ '^[a-z0-9-]+\.apps\.googleusercontent\.com$' ]]; then
-      GOOGLE_SCHEME="com.googleusercontent.apps.${GOOGLE_ID%.apps.googleusercontent.com}"
-      plutil -insert GoogleClientID -string "$GOOGLE_ID" "$APP/Contents/Info.plist"
-      plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"Google sign-in\",\"CFBundleURLSchemes\":[\"$GOOGLE_SCHEME\"]}]" "$APP/Contents/Info.plist"
-    else
-      echo "Note: $GOOGLE_CONFIG has no valid Google clientId; configure Google Drive later in Settings." >&2
-    fi
-  else
-    echo "Note: no local google-oauth.json found; Google Drive slides can be configured later in Settings." >&2
   fi
+fi
+
+if [[ -z "$GOOGLE_ID" ]]; then
+  GOOGLE_ID="$DEFAULT_GOOGLE_CLIENT_ID"
+fi
+
+if [[ "$GOOGLE_ID" =~ '^[a-z0-9-]+\.apps\.googleusercontent\.com$' ]]; then
+  GOOGLE_SCHEME="com.googleusercontent.apps.${GOOGLE_ID%.apps.googleusercontent.com}"
+  plutil -insert GoogleClientID -string "$GOOGLE_ID" "$APP/Contents/Info.plist"
+  plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"Google sign-in\",\"CFBundleURLSchemes\":[\"$GOOGLE_SCHEME\"]}]" "$APP/Contents/Info.plist"
+else
+  echo "Note: Google clientId '$GOOGLE_ID' is invalid; configure Google Drive later in Settings." >&2
 fi
 
 # Code signing.

@@ -8,20 +8,68 @@ Usage: uv run tools/parakeet/transcribe.py <audio.m4a> <out.json>
 
 Writes {"segments": [...]} as described in tools/parakeet/README.md. Runs
 locally on Apple silicon; the model downloads on first use, then no network.
+Decodes audio with macOS's built-in /usr/bin/afconvert so ffmpeg is not needed.
 """
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
+import wave
 from pathlib import Path
 
 MODEL = "mlx-community/parakeet-tdt-0.6b-v2"
 # Lecture-length audio is transcribed in chunks of this many seconds.
 CHUNK_SECONDS = 120
+AFCONVERT = "/usr/bin/afconvert"
 
 
 def secs(value):
     return round(float(value), 3)
+
+
+def load_audio_with_afconvert(filename, sampling_rate, dtype=None):
+    """Decode any Core Audio supported file (m4a, mp4, wav, ...) to mono float32
+    samples at `sampling_rate` Hz using macOS's built-in /usr/bin/afconvert."""
+    import mlx.core as mx
+    import numpy as np
+
+    with tempfile.TemporaryDirectory(prefix="lectern-afconvert-") as tmp:
+        wav_path = Path(tmp) / "audio.wav"
+        cmd = [
+            AFCONVERT,
+            "-f",
+            "WAVE",
+            "-d",
+            f"LEI16@{int(sampling_rate)}",
+            "-c",
+            "1",
+            str(filename),
+            str(wav_path),
+        ]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True)
+        except subprocess.CalledProcessError as e:
+            detail = (e.stderr or b"").decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"Failed to decode audio with afconvert: {detail}") from e
+
+        with wave.open(str(wav_path), "rb") as wf:
+            frames = wf.readframes(wf.getnframes())
+
+    return mx.array(np.frombuffer(frames, np.int16).flatten()).astype(mx.float32) / 32768.0
+
+
+def install_native_audio_loader():
+    """Patch parakeet_mlx to decode audio with /usr/bin/afconvert when present,
+    avoiding any external ffmpeg dependency on macOS."""
+    if not os.access(AFCONVERT, os.X_OK):
+        return
+    import parakeet_mlx.audio as pm_audio
+    import parakeet_mlx.parakeet as pm_parakeet
+
+    pm_audio.load_audio = load_audio_with_afconvert
+    pm_parakeet.load_audio = load_audio_with_afconvert
 
 
 def sentence_words(sentence):
@@ -65,6 +113,7 @@ def main(argv):
     try:
         from parakeet_mlx import from_pretrained
 
+        install_native_audio_loader()
         model = from_pretrained(MODEL)
         result = model.transcribe(str(audio), chunk_duration=CHUNK_SECONDS)
         payload = {"segments": to_segments(result)}

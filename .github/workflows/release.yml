@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 0.1.0)'
+        description: 'Release version (e.g. 0.3.0)'
         required: true
-        default: '0.1.0'
+        default: '0.3.0'
 
 permissions:
   contents: write
@@ -61,8 +61,6 @@ jobs:
                ```sh
                xattr -dr com.apple.quarantine /Applications/Lectern.app
                ```
-            4. Install the required runtime tools (if not already installed):
-               ```sh
-               brew install ffmpeg uv
-               ```
-            5. Open **Lectern** from Applications.
+            4. Open **Lectern** from Applications.
+
+            No Homebrew, `ffmpeg`, Python, or manual `uv` install is required. Audio extraction uses native macOS AVFoundation, and local temporary transcripts automatically download a verified standalone `uv` binary on first use.

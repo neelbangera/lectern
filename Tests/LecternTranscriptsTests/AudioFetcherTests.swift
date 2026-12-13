@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Foundation
 import Testing
 @testable import LecternTranscripts
@@ -5,96 +6,94 @@ import Testing
 // Made-up locations only. Real recording URLs are signed and must never be written here.
 private let signedURL = URL(string: "https://media.example.test/lecture.mp4?X-Amz-Signature=made-up")!
 
-@Test func downloadThenCompressWithArgumentArrays() async throws {
-    let tools = try makeToolFolder(["ffmpeg"])
+private actor FakeAudioConverter: AudioConverting {
+    struct Call: Sendable, Equatable {
+        let source: URL
+        let destination: URL
+    }
+
+    private(set) var calls: [Call] = []
+    private let error: (any Error)?
+
+    init(error: (any Error)? = nil) {
+        self.error = error
+    }
+
+    func convertToSpeechM4A(from source: URL, to destination: URL) async throws {
+        calls.append(Call(source: source, destination: destination))
+        if let error { throw error }
+        FileManager.default.createFile(atPath: destination.path, contents: Data("m4a".utf8))
+    }
+}
+
+@Test func localSourceIsConvertedDirectlyToSpeechM4A() async throws {
     let folder = try makeScratchFolder()
-    defer { try? FileManager.default.removeItem(at: tools); try? FileManager.default.removeItem(at: folder) }
-    let runner = ScriptedRunner()
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), downloadTimeout: 111, compressTimeout: 22)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let converter = FakeAudioConverter()
+    let source = URL(fileURLWithPath: "/tmp/made-up/lecture.mp4")
+    let fetcher = AudioFetcher(converter: converter)
 
-    let speech = try await fetcher.fetchSpeechAudio(from: URL(fileURLWithPath: "/tmp/made-up/lecture.mp4"), into: folder)
+    let speech = try await fetcher.fetchSpeechAudio(from: source, into: folder)
 
-    let track = folder.appending(path: "audio-track.m4a").path
-    let quiet = ["-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
     #expect(speech == folder.appending(path: "speech.m4a"))
-    let calls = await runner.calls
-    #expect(calls == [
-        ScriptedRunner.Call(
-            executable: "ffmpeg",
-            arguments: quiet + ["-i", "/tmp/made-up/lecture.mp4", "-vn", "-c:a", "copy", track],
-            timeout: 111
-        ),
-        ScriptedRunner.Call(
-            executable: "ffmpeg",
-            arguments: quiet + ["-i", track, "-vn", "-ac", "1", "-c:a", "aac", "-b:a", "32k", speech.path],
-            timeout: 22
-        ),
+    #expect(await converter.calls == [
+        FakeAudioConverter.Call(source: source, destination: speech),
     ])
 }
 
-@Test func networkSourceIsPassedAsOneArgumentWithReconnectFlags() async throws {
-    let tools = try makeToolFolder(["ffmpeg"])
-    defer { try? FileManager.default.removeItem(at: tools) }
-    let runner = ScriptedRunner()
+@Test func networkSourceWithoutDownloaderIsPassedDirectlyToConverter() async throws {
     let folder = try makeScratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: nil)
+    let converter = FakeAudioConverter()
+    let fetcher = AudioFetcher(converter: converter, trackDownload: nil)
 
-    _ = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
+    let speech = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
 
-    let calls = await runner.calls
-    let first = try #require(calls.first).arguments
-    let index = try #require(first.firstIndex(of: "-i"))
-    #expect(first[index + 1] == signedURL.absoluteString)
-    #expect(first.contains("-reconnect"))
-    #expect(first.contains("-vn"))
+    #expect(await converter.calls == [
+        FakeAudioConverter.Call(source: signedURL, destination: speech),
+    ])
 }
 
-@Test func networkSourceIsDownloadedFirstAndReadLocally() async throws {
-    let tools = try makeToolFolder(["ffmpeg"])
+@Test func networkSourceIsDownloadedFirstAndConvertedLocally() async throws {
     let folder = try makeScratchFolder()
-    defer { try? FileManager.default.removeItem(at: tools); try? FileManager.default.removeItem(at: folder) }
-    let runner = ScriptedRunner()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let converter = FakeAudioConverter()
     let download = FakeTrackDownload()
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: download)
+    let fetcher = AudioFetcher(converter: converter, trackDownload: download)
 
-    _ = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
+    let speech = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
 
     let local = folder.appending(path: "source.mp4")
     #expect(await download.calls == [signedURL])
-    let first = try #require(await runner.calls.first).arguments
-    let index = try #require(first.firstIndex(of: "-i"))
-    #expect(first[index + 1] == local.path)
-    #expect(!first.contains("-reconnect"))
-    // The local copy is removed once its audio is copied.
+    #expect(await converter.calls == [
+        FakeAudioConverter.Call(source: local, destination: speech),
+    ])
+    // The local sparse copy is removed once converted.
     #expect(!FileManager.default.fileExists(atPath: local.path))
 }
 
-@Test func unreadableLayoutFallsBackToReadingTheWholeFile() async throws {
-    let tools = try makeToolFolder(["ffmpeg"])
+@Test func unreadableLayoutFallsBackToReadingTheURLDirectly() async throws {
     let folder = try makeScratchFolder()
-    defer { try? FileManager.default.removeItem(at: tools); try? FileManager.default.removeItem(at: folder) }
-    let runner = ScriptedRunner()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let converter = FakeAudioConverter()
     let fetcher = AudioFetcher(
-        runner: runner, tools: ToolLocator(directories: [tools.path]),
+        converter: converter,
         trackDownload: FakeTrackDownload(error: MP4IndexError.unsupported)
     )
 
-    _ = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
+    let speech = try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
 
-    let first = try #require(await runner.calls.first).arguments
-    let index = try #require(first.firstIndex(of: "-i"))
-    #expect(first[index + 1] == signedURL.absoluteString)
-    #expect(first.contains("-reconnect"))
+    #expect(await converter.calls == [
+        FakeAudioConverter.Call(source: signedURL, destination: speech),
+    ])
 }
 
-@Test func failedTrackDownloadStopsWithoutRunningFFmpeg() async throws {
-    let tools = try makeToolFolder(["ffmpeg"])
+@Test func failedTrackDownloadStopsWithoutConverting() async throws {
     let folder = try makeScratchFolder()
-    defer { try? FileManager.default.removeItem(at: tools); try? FileManager.default.removeItem(at: folder) }
-    let runner = ScriptedRunner()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let converter = FakeAudioConverter()
     let fetcher = AudioFetcher(
-        runner: runner, tools: ToolLocator(directories: [tools.path]),
+        converter: converter,
         trackDownload: FakeTrackDownload(error: URLError(.timedOut))
     )
 
@@ -103,81 +102,94 @@ private let signedURL = URL(string: "https://media.example.test/lecture.mp4?X-Am
     }
 
     #expect(error == .failed(stage: "download", status: -1, detail: "URL error \(URLError.Code.timedOut.rawValue)"))
-    #expect(await runner.calls.isEmpty)
+    #expect(await converter.calls.isEmpty)
 }
 
-@Test func missingFFmpegFailsBeforeAnyProcessRuns() async throws {
+@Test func failedConversionPropagatesCompressErrorAndCleansUpTempCopy() async throws {
     let folder = try makeScratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
-    let runner = ScriptedRunner()
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: []), trackDownload: nil)
+    let converter = FakeAudioConverter(error: AudioError.failed(stage: "compress", status: -1, detail: "No audio track found"))
+    let download = FakeTrackDownload()
+    let fetcher = AudioFetcher(converter: converter, trackDownload: download)
 
     let error = await #expect(throws: AudioError.self) {
         try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
     }
 
-    #expect(error == .toolMissing("ffmpeg"))
-    let calls = await runner.calls
-    #expect(calls.isEmpty)
+    #expect(error == .failed(stage: "compress", status: -1, detail: "No audio track found"))
+    #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "source.mp4").path))
 }
 
-@Test func failedDownloadReportsStatusAndLastStderrLine() async throws {
-    let tools = try makeToolFolder(["ffmpeg"])
-    defer { try? FileManager.default.removeItem(at: tools) }
+@Test func avFoundationConverterConvertsSyntheticWavToMonoM4A() async throws {
     let folder = try makeScratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
-    let runner = ScriptedRunner(ends: [.exited(status: 1, stderr: "Input changed\n\(signedURL.absoluteString): Server returned 403 Forbidden\n")])
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: nil)
+    let wav = folder.appending(path: "tone.wav")
+    try writeSyntheticSineWave(to: wav, sampleRate: 44_100, durationSeconds: 0.5)
 
-    let error = await #expect(throws: AudioError.self) {
-        try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
-    }
+    let fetcher = AudioFetcher(converter: AVFoundationAudioConverter(), trackDownload: nil)
+    let speech = try await fetcher.fetchSpeechAudio(from: wav, into: folder)
 
-    // The URL is removed from the detail, so the signature never reaches an error.
-    #expect(error == .failed(stage: "download", status: 1, detail: "Server returned 403 Forbidden"))
-    let calls = await runner.calls
-    #expect(calls.count == 1)
+    #expect(FileManager.default.fileExists(atPath: speech.path))
+    let asset = AVURLAsset(url: speech)
+    let tracks = try await asset.loadTracks(withMediaType: .audio)
+    #expect(tracks.count == 1)
+    let duration = try await asset.load(.duration)
+    #expect(duration.seconds > 0.35 && duration.seconds < 0.7)
 }
 
-@Test func failedCompressNamesTheCompressStage() async throws {
-    let tools = try makeToolFolder(["ffmpeg"])
-    defer { try? FileManager.default.removeItem(at: tools) }
-    let folder = try makeScratchFolder()
-    defer { try? FileManager.default.removeItem(at: folder) }
-    let runner = ScriptedRunner(ends: [.exited(status: 0, stderr: ""), .exited(status: 2, stderr: "Conversion failed!")])
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: nil)
-
-    let error = await #expect(throws: AudioError.self) {
-        try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
-    }
-
-    #expect(error == .failed(stage: "compress", status: 2, detail: "Conversion failed!"))
-}
-
-@Test func timedOutDownloadStopsWithoutCompressing() async throws {
-    let tools = try makeToolFolder(["ffmpeg"])
-    defer { try? FileManager.default.removeItem(at: tools) }
-    let folder = try makeScratchFolder()
-    defer { try? FileManager.default.removeItem(at: folder) }
-    let runner = ScriptedRunner(ends: [.timedOut])
-    let fetcher = AudioFetcher(runner: runner, tools: ToolLocator(directories: [tools.path]), trackDownload: nil)
-
-    let error = await #expect(throws: AudioError.self) {
-        try await fetcher.fetchSpeechAudio(from: signedURL, into: folder)
-    }
-
-    #expect(error == .timedOut(stage: "download"))
-    let calls = await runner.calls
-    #expect(calls.count == 1)
+@Test func avFoundationConverterScrubsSignedURLsFromErrorMessages() {
+    let raw = "Cannot open \(signedURL.absoluteString) server returned 403"
+    #expect(AVFoundationAudioConverter.scrub(raw) == "Cannot open server returned 403")
+    #expect(!AVFoundationAudioConverter.scrub(raw).contains("X-Amz-Signature"))
 }
 
 @Test func toolLocatorPicksTheFirstFolderWithTheExecutable() throws {
     let empty = try makeScratchFolder()
-    let tools = try makeToolFolder(["ffmpeg"])
+    let tools = try makeToolFolder(["uv"])
     defer { try? FileManager.default.removeItem(at: empty); try? FileManager.default.removeItem(at: tools) }
 
     let locator = ToolLocator(directories: [empty.path, tools.path])
 
-    #expect(locator.locate("ffmpeg") == tools.appending(path: "ffmpeg"))
-    #expect(locator.locate("uv") == nil)
+    #expect(locator.locate("uv") == tools.appending(path: "uv"))
+    #expect(locator.locate("missing-tool") == nil)
+    #expect(ToolLocator.standard.directories.contains(ToolLocator.managedBinDirectory.path))
+}
+
+/// Writes a valid 16-bit stereo PCM WAV file with a 440 Hz sine wave using pure Swift (no external tools).
+private func writeSyntheticSineWave(to url: URL, sampleRate: Int, durationSeconds: Double) throws {
+    let channels = 2
+    let bitsPerSample = 16
+    let frameCount = Int(Double(sampleRate) * durationSeconds)
+    let dataSize = frameCount * channels * (bitsPerSample / 8)
+    let chunkSize = 36 + dataSize
+
+    var wav = Data(capacity: 44 + dataSize)
+    func appendASCII(_ s: String) { wav.append(contentsOf: s.utf8) }
+    func appendLE<T: FixedWidthInteger>(_ v: T) {
+        var le = v.littleEndian
+        withUnsafeBytes(of: &le) { wav.append(contentsOf: $0) }
+    }
+
+    appendASCII("RIFF")
+    appendLE(UInt32(chunkSize))
+    appendASCII("WAVE")
+    appendASCII("fmt ")
+    appendLE(UInt32(16))
+    appendLE(UInt16(1)) // PCM
+    appendLE(UInt16(channels))
+    appendLE(UInt32(sampleRate))
+    appendLE(UInt32(sampleRate * channels * (bitsPerSample / 8)))
+    appendLE(UInt16(channels * (bitsPerSample / 8)))
+    appendLE(UInt16(bitsPerSample))
+    appendASCII("data")
+    appendLE(UInt32(dataSize))
+
+    for frame in 0..<frameCount {
+        let t = Double(frame) / Double(sampleRate)
+        let sample = Int16(sin(2.0 * .pi * 440.0 * t) * 12_000.0)
+        for _ in 0..<channels {
+            appendLE(sample)
+        }
+    }
+    try wav.write(to: url)
 }

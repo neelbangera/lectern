@@ -1,54 +1,28 @@
 import Foundation
 
-/// Makes a small speech-quality audio file from a lecture recording, using ffmpeg.
+/// Makes a small speech-quality audio file from a lecture recording using native macOS AVFoundation (no `ffmpeg` required).
 public struct AudioFetcher: Sendable {
-    private let runner: ProcessRunning
-    private let tools: ToolLocator
-    private let downloadTimeout: TimeInterval
-    private let compressTimeout: TimeInterval
-    /// Fetches only the audio of a network source before ffmpeg runs, or nil to let ffmpeg read the whole file.
+    private let converter: any AudioConverting
+    /// Fetches only the audio of a network source before converting, or nil to let AVFoundation read the URL directly.
     private let trackDownload: (any AudioTrackDownloading)?
 
-    /// Creates a fetcher. Time limits are in seconds: 30 minutes to copy the audio, 10 minutes to compress it.
+    /// Creates a fetcher using `converter` (native AVFoundation by default) and `trackDownload` (parallel MP4 audio range fetcher by default).
     public init(
-        runner: ProcessRunning = SubprocessRunner(),
-        tools: ToolLocator = .standard,
-        downloadTimeout: TimeInterval = 1800,
-        compressTimeout: TimeInterval = 600,
+        converter: any AudioConverting = AVFoundationAudioConverter(),
         trackDownload: (any AudioTrackDownloading)? = AudioTrackDownload()
     ) {
-        self.runner = runner
-        self.tools = tools
-        self.downloadTimeout = downloadTimeout
-        self.compressTimeout = compressTimeout
+        self.converter = converter
         self.trackDownload = trackDownload
     }
 
-    /// Copies the audio track of `source` (an https URL or a local file) and compresses it to mono AAC at 32 kbps in `directory`. Returns the compressed file. The caller owns `directory`.
+    /// Extracts the audio track of `source` (an https URL or a local file) and compresses it to mono AAC at 32 kbps in `directory`.
+    /// Returns the compressed `.m4a` file. The caller owns `directory`.
     public func fetchSpeechAudio(from source: URL, into directory: URL) async throws -> URL {
-        guard let ffmpeg = tools.locate("ffmpeg") else {
-            throw AudioError.toolMissing("ffmpeg")
-        }
-        let track = directory.appending(path: "audio-track.m4a")
         let speech = directory.appending(path: "speech.m4a")
-        let quiet = ["-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
-
         let local = try await localCopy(of: source, in: directory)
         defer { if local != source { try? FileManager.default.removeItem(at: local) } }
-        // Reconnect flags only apply to network inputs; ffmpeg rejects them for local files.
-        var reconnect: [String] = []
-        if !local.isFileURL {
-            reconnect = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
-        }
-        let input = local.isFileURL ? local.path : local.absoluteString
-        let copy = quiet + reconnect + ["-i", input, "-vn", "-c:a", "copy", track.path]
-        let download = try await runner.run(ffmpeg, arguments: copy, timeout: downloadTimeout)
-        try download.requireSuccess(stage: "download")
-        defer { try? FileManager.default.removeItem(at: track) }
 
-        let compress = quiet + ["-i", track.path, "-vn", "-ac", "1", "-c:a", "aac", "-b:a", "32k", speech.path]
-        let squeeze = try await runner.run(ffmpeg, arguments: compress, timeout: compressTimeout)
-        try squeeze.requireSuccess(stage: "compress")
+        try await converter.convertToSpeechM4A(from: local, to: speech)
         return speech
     }
 

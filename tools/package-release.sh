@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Package a clean, distributable Lectern release (.dmg, .zip, and SHA256SUMS.txt).
-# Guarantees zero local personal config (no GoogleClientID, no user paths) in the bundle.
+# Package a clean, distributable Lectern release (.dmg).
+# Guarantees zero private credentials, databases, or local user paths in the bundle.
 #
 # Usage:
 #   tools/package-release.sh [version]
@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 
-RAW_VERSION="${1:-${LECTERN_VERSION:-0.2.0}}"
+RAW_VERSION="${1:-${LECTERN_VERSION:-0.3.0}}"
 VERSION="${RAW_VERSION#v}"
 ARCH="$(uname -m)"
 DIST_DIR="dist"
@@ -21,12 +21,8 @@ echo "==> Building clean Release bundle for Lectern $VERSION ($ARCH)"
 LECTERN_VERSION="$VERSION" tools/build-app.sh release --clean-release --no-install
 
 echo "==> Auditing built bundle for personal data isolation"
-if plutil -extract GoogleClientID raw -o - "$APP/Contents/Info.plist" >/dev/null 2>&1; then
-  echo "error: GoogleClientID leaked into release Info.plist!" >&2
-  exit 1
-fi
-if grep -q "apps.googleusercontent.com" "$APP/Contents/Info.plist"; then
-  echo "error: Google OAuth scheme leaked into release Info.plist!" >&2
+if ! plutil -extract GoogleClientID raw -o - "$APP/Contents/Info.plist" >/dev/null 2>&1; then
+  echo "error: built-in GoogleClientID missing from release Info.plist!" >&2
   exit 1
 fi
 if find "$APP" \( -name "*.sqlite*" -o -name "google-oauth.json" -o -name "umich-session.plist" -o -name "google-drive.json" \) | grep -q .; then
@@ -39,15 +35,10 @@ if strings "$APP/Contents/MacOS/Lectern" | grep -q "/Users/"; then
 fi
 
 mkdir -p "$DIST_DIR"
-ZIP_NAME="Lectern-${VERSION}-macos-${ARCH}.zip"
 DMG_NAME="Lectern-${VERSION}-macos-${ARCH}.dmg"
-ZIP_PATH="$DIST_DIR/$ZIP_NAME"
 DMG_PATH="$DIST_DIR/$DMG_NAME"
 
-rm -f "$ZIP_PATH" "$DMG_PATH"
-
-echo "==> Creating $ZIP_PATH"
-ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
+rm -f "$DMG_PATH" "$DIST_DIR/Lectern-${VERSION}-macos-${ARCH}.zip" "$DIST_DIR/SHA256SUMS.txt"
 
 echo "==> Creating $DMG_PATH"
 STAGING="$(mktemp -d /tmp/lectern-dmg.XXXXXX)"
@@ -79,8 +70,5 @@ if [[ -n "${LECTERN_NOTARY_PROFILE:-}" ]]; then
   xcrun stapler staple "$DMG_PATH"
 fi
 
-echo "==> Writing $DIST_DIR/SHA256SUMS.txt"
-(cd "$DIST_DIR" && shasum -a 256 "$DMG_NAME" "$ZIP_NAME" > SHA256SUMS.txt)
-
-echo "Release artifacts ready in $DIST_DIR/:"
-ls -lh "$DMG_PATH" "$ZIP_PATH" "$DIST_DIR/SHA256SUMS.txt"
+echo "Release artifact ready in $DIST_DIR/:"
+ls -lh "$DMG_PATH"

@@ -1,6 +1,6 @@
 /// Why fetching, compressing, or transcribing a lecture's audio failed. Messages never include the recording URL.
 public enum AudioError: Error, Sendable, Equatable {
-    /// A required tool (`ffmpeg` or `uv`) isn't installed where Lectern looks.
+    /// A required tool (such as `uv`) isn't installed where Lectern looks.
     case toolMissing(String)
     /// A step ran past its time limit and was stopped. `stage` names the step.
     case timedOut(stage: String)

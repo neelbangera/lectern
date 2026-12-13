@@ -96,7 +96,7 @@ enum AppBanner: Hashable {
         case .failure(let text):
             text
         case .toolMissing:
-            "A tool Lectern needs is missing: ffmpeg, uv, or git. Install it, then restart Lectern."
+            "A tool Lectern needs is missing. Install it, then restart Lectern."
         case .publishFailed:
             "The last publish failed. This banner clears after the next successful publish."
         case .jobFailed:

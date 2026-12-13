@@ -52,9 +52,9 @@ struct ServiceBannerTests {
         ])
     }
 
-    @Test("The tool banner names the required tools and asks for a restart")
+    @Test("The tool banner asks for a restart")
     func toolMessage() {
-        #expect(AppBanner.toolMissing.message == "A tool Lectern needs is missing: ffmpeg, uv, or git. Install it, then restart Lectern.")
+        #expect(AppBanner.toolMissing.message == "A tool Lectern needs is missing. Install it, then restart Lectern.")
     }
 
     @Test("The job and session banners have fixed text")
