@@ -7,7 +7,7 @@ They never sign in, never use the network, and never look up the Mac's tools (a
 fake lookup is passed in). The SwiftUI views are checked by hand.
 
 - `AppBannerTests`: which banners show for a given app state.
-- `AppUpdaterTests`: semantic version comparison, GitHub Release JSON parsing and HTTPS host checks, `SHA256SUMS.txt` verification, and `AppModel` update banner behavior.
+- `AppUpdaterTests`: semantic version comparison, GitHub Release JSON parsing and HTTPS host checks, GitHub SHA-256 digest verification, `.dmg` extraction, and `AppModel` update banner behavior.
 - `NewSectionBannerTests` (in `AppBannerTests.swift`): the new-section banner, its text, and its order.
 - `OfferedSectionsTests`: the saved record of discussion sections the owner was offered.
 - `PublishStateTests`: a publish's outcome sets the app's publish state, with no error text kept.

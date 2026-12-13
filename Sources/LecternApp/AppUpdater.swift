@@ -52,12 +52,12 @@ struct AvailableRelease: Equatable, Hashable, Sendable {
     let version: String
     /// The GitHub release page for release notes or manual download.
     let releaseURL: URL
-    /// The `.zip` asset containing `Lectern.app`.
-    let zipURL: URL
-    /// The `.zip` asset's filename (used to look up its digest in `SHA256SUMS.txt`).
-    let zipName: String
-    /// The `SHA256SUMS.txt` asset URL, required before automatic replacement.
-    let checksumsURL: URL?
+    /// The `.dmg` asset containing `Lectern.app`.
+    let dmgURL: URL
+    /// The `.dmg` asset's filename.
+    let dmgName: String
+    /// Lowercase 64-character SHA-256 hex digest reported by GitHub for the `.dmg` asset.
+    let sha256Digest: String?
 }
 
 /// Errors from checking for or installing an app update.
@@ -73,9 +73,9 @@ enum AppUpdateError: LocalizedError, Equatable, Sendable {
         switch self {
         case .network: "Couldn't reach GitHub to check for updates."
         case .unreadableRelease: "GitHub returned a release Lectern couldn't read."
-        case .missingChecksum: "This release has no SHA256SUMS.txt file. Download it from GitHub instead."
+        case .missingChecksum: "This release has no SHA-256 digest. Download it from GitHub instead."
         case .checksumMismatch: "The downloaded update failed its SHA-256 verification and was discarded."
-        case .invalidArchive: "The downloaded archive didn't contain a valid Lectern.app."
+        case .invalidArchive: "The downloaded disk image didn't contain a valid Lectern.app."
         case .notInstallable: "Automatic update isn't available for this copy of Lectern. Download from GitHub instead."
         }
     }
@@ -87,10 +87,12 @@ enum GitHubReleaseParser {
         struct Asset: Decodable {
             let name: String
             let browserDownloadURL: URL
+            let digest: String?
 
             enum CodingKeys: String, CodingKey {
                 case name
                 case browserDownloadURL = "browser_download_url"
+                case digest
             }
         }
 
@@ -131,22 +133,19 @@ enum GitHubReleaseParser {
             throw AppUpdateError.unreadableRelease
         }
 
-        let archSuffix = "macos-\(architecture).zip"
-        let zipAsset = payload.assets.first { $0.name.hasSuffix(archSuffix) }
-            ?? payload.assets.first { $0.name.hasSuffix(".zip") && $0.name.contains("macos") }
-        guard let zipAsset, isAllowedGitHubURL(zipAsset.browserDownloadURL) else {
+        let archSuffix = "macos-\(architecture).dmg"
+        let dmgAsset = payload.assets.first { $0.name.hasSuffix(archSuffix) }
+            ?? payload.assets.first { $0.name.hasSuffix(".dmg") && $0.name.contains("macos") }
+        guard let dmgAsset, isAllowedGitHubURL(dmgAsset.browserDownloadURL) else {
             return nil
         }
-
-        let checksumsAsset = payload.assets.first { $0.name == "SHA256SUMS.txt" }
-        let checksumsURL = checksumsAsset.flatMap { isAllowedGitHubURL($0.browserDownloadURL) ? $0.browserDownloadURL : nil }
 
         return AvailableRelease(
             version: latest.description,
             releaseURL: payload.htmlURL,
-            zipURL: zipAsset.browserDownloadURL,
-            zipName: zipAsset.name,
-            checksumsURL: checksumsURL
+            dmgURL: dmgAsset.browserDownloadURL,
+            dmgName: dmgAsset.name,
+            sha256Digest: SHA256Checksum.parseGitHubDigest(dmgAsset.digest)
         )
     }
 
@@ -171,22 +170,20 @@ enum GitHubReleaseParser {
     }
 }
 
-/// SHA-256 parsing (`shasum -a 256` format) and streaming file hashing.
+/// SHA-256 digest parsing (GitHub's `sha256:<hex>` asset digest format) and streaming file hashing.
 enum SHA256Checksum {
-    /// Extracts the 64-character hex digest for `fileName` from `SHA256SUMS.txt`.
-    static func expectedDigest(in text: String, forFile fileName: String) -> String? {
-        for rawLine in text.split(whereSeparator: \.isNewline) {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            guard !line.isEmpty else { continue }
-            let parts = line.split(maxSplits: 1, whereSeparator: \.isWhitespace)
-            guard parts.count == 2 else { continue }
-            let hash = parts[0].lowercased()
-            var name = parts[1].trimmingCharacters(in: .whitespaces)
-            if name.hasPrefix("*") { name.removeFirst() }
-            guard name == fileName, hash.count == 64, hash.allSatisfy({ $0.isHexDigit }) else { continue }
-            return hash
+    /// Extracts a lowercase 64-character hex digest from a GitHub release asset `digest` string (such as `sha256:<hex>`).
+    static func parseGitHubDigest(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = "sha256:"
+        guard trimmed.count == prefix.count + 64,
+              trimmed.lowercased().hasPrefix(prefix) else {
+            return nil
         }
-        return nil
+        let hex = trimmed.dropFirst(prefix.count).lowercased()
+        guard hex.allSatisfy(\.isHexDigit) else { return nil }
+        return hex
     }
 
     /// Computes the lowercase hex SHA-256 digest of a file on disk in 64 KB chunks.
@@ -228,7 +225,7 @@ struct NoUpdateChecker: UpdateChecking {
     }
 }
 
-/// Checks GitHub Releases for `neelbangera/lectern` and installs verified `.zip` updates in place.
+/// Checks GitHub Releases for `neelbangera/lectern` and installs verified `.dmg` updates in place.
 struct GitHubAppUpdater: UpdateChecking {
     /// UserDefaults key for automatic launch update checks (enabled by default).
     static let automaticCheckKey = "checkForUpdatesAutomatically"
@@ -278,7 +275,7 @@ struct GitHubAppUpdater: UpdateChecking {
             NSWorkspace.shared.open(release.releaseURL)
             throw AppUpdateError.notInstallable
         }
-        guard let checksumsURL = release.checksumsURL else {
+        guard let expectedHash = release.sha256Digest else {
             NSWorkspace.shared.open(release.releaseURL)
             throw AppUpdateError.missingChecksum
         }
@@ -289,25 +286,16 @@ struct GitHubAppUpdater: UpdateChecking {
                 .appending(path: "lectern-update-\(UUID().uuidString)", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             do {
-                let checksumsRequest = URLRequest(url: checksumsURL)
-                let (checksumsData, checksumsResponse) = try await fetchData(checksumsRequest)
-                guard checksumsResponse.statusCode == 200,
-                      let checksumsText = String(data: checksumsData, encoding: .utf8),
-                      let expectedHash = SHA256Checksum.expectedDigest(in: checksumsText, forFile: release.zipName) else {
-                    throw AppUpdateError.missingChecksum
-                }
-
-                let downloadedZip = try await downloadFile(from: release.zipURL, into: folder.appending(path: release.zipName))
-                let actualHash = try SHA256Checksum.digest(of: downloadedZip)
+                let downloadedDMG = try await downloadFile(from: release.dmgURL, into: folder.appending(path: release.dmgName))
+                let actualHash = try SHA256Checksum.digest(of: downloadedDMG)
                 guard actualHash == expectedHash else {
                     throw AppUpdateError.checksumMismatch
                 }
 
                 let unpacked = folder.appending(path: "unpacked", directoryHint: .isDirectory)
                 try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
-                try runDittoExtract(zip: downloadedZip, into: unpacked)
+                let extractedApp = try Self.extractApp(fromDMG: downloadedDMG, into: unpacked)
 
-                let extractedApp = unpacked.appending(path: "Lectern.app", directoryHint: .isDirectory)
                 let executable = extractedApp.appending(path: "Contents/MacOS/Lectern")
                 guard FileManager.default.isExecutableFile(atPath: executable.path) else {
                     throw AppUpdateError.invalidArchive
@@ -373,16 +361,72 @@ struct GitHubAppUpdater: UpdateChecking {
         return URLSession(configuration: config)
     }
 
-    private func runDittoExtract(zip: URL, into directory: URL) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        process.arguments = ["-x", "-k", zip.path, directory.path]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
+    /// Mounts `dmg` read-only at a private temporary mount point, copies `Lectern.app` into `directory`, and detaches the image.
+    static func extractApp(fromDMG dmg: URL, into directory: URL) throws -> URL {
+        let mountPoint = FileManager.default.temporaryDirectory
+            .appending(path: "lectern-dmg-mount-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: mountPoint) }
+
+        let attach = Process()
+        attach.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        attach.arguments = [
+            "attach", dmg.path,
+            "-mountpoint", mountPoint.path,
+            "-nobrowse",
+            "-readonly",
+            "-noverify",
+            "-noautoopen",
+            "-quiet"
+        ]
+        attach.standardInput = FileHandle.nullDevice
+        attach.standardOutput = FileHandle.nullDevice
+        attach.standardError = FileHandle.nullDevice
+        try attach.run()
+        attach.waitUntilExit()
+        guard attach.terminationStatus == 0 else {
             throw AppUpdateError.invalidArchive
+        }
+        defer { detachDMG(at: mountPoint) }
+
+        let sourceApp = mountPoint.appending(path: "Lectern.app", directoryHint: .isDirectory)
+        guard FileManager.default.fileExists(atPath: sourceApp.path) else {
+            throw AppUpdateError.invalidArchive
+        }
+
+        let destinationApp = directory.appending(path: "Lectern.app", directoryHint: .isDirectory)
+        let copy = Process()
+        copy.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        copy.arguments = [sourceApp.path, destinationApp.path]
+        copy.standardInput = FileHandle.nullDevice
+        copy.standardOutput = FileHandle.nullDevice
+        copy.standardError = FileHandle.nullDevice
+        try copy.run()
+        copy.waitUntilExit()
+        guard copy.terminationStatus == 0 else {
+            throw AppUpdateError.invalidArchive
+        }
+        return destinationApp
+    }
+
+    private static func detachDMG(at mountPoint: URL) {
+        let detach = Process()
+        detach.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        detach.arguments = ["detach", mountPoint.path, "-quiet"]
+        detach.standardInput = FileHandle.nullDevice
+        detach.standardOutput = FileHandle.nullDevice
+        detach.standardError = FileHandle.nullDevice
+        try? detach.run()
+        detach.waitUntilExit()
+        if detach.terminationStatus != 0 {
+            let force = Process()
+            force.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            force.arguments = ["detach", mountPoint.path, "-force", "-quiet"]
+            force.standardInput = FileHandle.nullDevice
+            force.standardOutput = FileHandle.nullDevice
+            force.standardError = FileHandle.nullDevice
+            try? force.run()
+            force.waitUntilExit()
         }
     }
 
